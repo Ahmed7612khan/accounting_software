@@ -1,0 +1,55 @@
+[
+    {'name': 'Admin', 'app_label': 'admin', 'models': [
+            {'name': 'Log entries', 'object_name': 'LogEntry', 'admin_url': '/admin/admin/logentry/', 'add_url': '/admin/admin/logentry/add/'
+            }
+        ]
+    },
+    {'name': 'Admin_Interface', 'app_label': 'admin_interface', 'models': [
+            {'name': 'Themes', 'object_name': 'Theme', 'admin_url': '/admin/admin_interface/theme/', 'add_url': '/admin/admin_interface/theme/add/'
+            }
+        ]
+    },
+    {'name': 'App', 'app_label': 'app', 'models': [
+            {'name': 'Vendor ratings', 'object_name': 'VendorRating', 'admin_url': '/admin/app/vendorrating/', 'add_url': '/admin/app/vendorrating/add/'
+            },
+            {'name': 'Chart Of Accounts', 'object_name': 'Accounts', 'admin_url': '/admin/app/accounts/', 'add_url': '/admin/app/accounts/add/'
+            },
+            {'name': 'Open Accounts', 'object_name': 'OpenAccount', 'admin_url': '/admin/app/openaccount/', 'add_url': '/admin/app/openaccount/add/'
+            },
+            {'name': 'Company', 'object_name': 'Company', 'admin_url': '/admin/app/company/', 'add_url': '/admin/app/company/add/'
+            },
+            {'name': 
+'Currency List', 'object_name': 'CurrencyList', 'admin_url': '/admin/app/currencylist/', 'add_url': '/admin/app/currencylist/add/'
+            },
+            {'name': 'Journal entrys', 'object_name': 'JournalEntry', 'admin_url': '/admin/app/journalentry/', 'add_url': '/admin/app/journalentry/add/'
+            },
+            {'name': 'Zones', 'object_name': 'Zone', 'admin_url': 
+'/admin/app/zone/', 'add_url': '/admin/app/zone/add/'
+            },
+            {'name': '13 Destinations', 'object_name': 'Destination', 'admin_url': '/admin/app/destination/', 'add_url': 
+'/admin/app/destination/add/'
+            },
+            {'name': '22  Branches', 'object_name': 'Branche', 'admin_url': '/admin/app/branche/', 'add_url': '/admin/app/branche/add/'
+            },
+            {'name': '14 City', 'object_name': 'City', 'admin_url': '/admin/app/city/', 'add_url': '/admin/app/city/add/'
+            },
+            {'name': '03 Shipments', 'object_name': 'Shipment', 'admin_url': '/admin/app/shipment/', 'add_url': '/admin/app/shipment/add/'
+            },
+            {'name': '09 Employees', 'object_name': 'Employee', 'admin_url': '/admin/app/employee/', 'add_url': '/admin/app/employee/add/'
+            },
+            {'name': '12 Designations', 'object_name': 'Designation', 'admin_url': '/admin/app/designation/', 'add_url': '/admin/app/designation/add/'
+            },
+            {'name': '14 Departments', 'object_name': 'Department', 'admin_url': '/admin/app/department/', 'add_url': '/admin/app/department/add/'
+            },
+            {'name': '04 Manifest', 'object_name': 'Manifest', 'admin_url': '/admin/app/manifest/', 'add_url': '/admin/app/manifest/add/'
+            }
+        ]
+    },
+    {'name': 'Auth', 'app_label': 'auth', 'models': [
+            {'name': 'Users', 'object_name': 'User', 'admin_url': '/admin/auth/user/', 'add_url': '/admin/auth/user/add/'
+            },
+            {'name': 'Groups', 'object_name': 'Group', 'admin_url': '/admin/auth/group/', 'add_url': '/admin/auth/group/add/'
+            }
+        ]
+    }
+]

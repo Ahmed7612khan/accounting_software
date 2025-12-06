@@ -1,0 +1,166 @@
+body {
+    background: #c4c4c4;
+}
+.main_sale_invoice {
+    width: 72mm;
+    background: white;
+   
+    display: block;
+    margin: auto;
+    font-family: Arial, Helvetica, sans-serif;
+    padding: 10px 10px;
+}
+
+.main_logo {
+    text-align: center;
+
+}
+
+.bold {
+    font-weight: 600;
+}
+
+.data_invoice {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 10px 0px;
+}
+
+.sales_invoice_heading {
+    text-align: center;
+}
+
+.description > table {
+    width: -webkit-fill-available;
+}
+
+thead {
+    text-align: left;
+    font-size: 12px;
+}
+
+tbody {
+
+    font-size: 9px;
+    /* border-bottom: 1px solid black; */
+}
+tfoot{
+    font-size: 9px;
+
+}
+
+
+table {
+    margin: auto;
+}
+
+
+small {
+    display: block;
+        font-size: 10px;
+}
+td{
+    border-bottom: 1px solid black;
+}
+th{
+    
+    border-bottom: 1px solid black;
+}
+.bar_code{
+    text-align: center;
+    margin: 10px 0px 0px 0px;
+}
+.bar_code > img{
+
+    height: 24px;
+}
+footer{
+    text-align: center;
+
+}
+footer > p{
+    font-size: 12px;
+    margin: 2px 0px;
+}
+
+
+.main_ooter {display: flex;flex-direction: column;align-items: end;font-size: 10px;}
+
+.submain_footer {
+margin: 2px 0px;
+border-bottom: 1px solid black;
+}
+.submain_footer >span{
+margin: 0px 3px;
+}
+.date > p{
+margin: 2px 0px;
+}
+.invoice > p{
+
+margin: 2px 0px;
+}
+
+
+.main_logo > h3 {
+margin: 0px 0px;
+}
+
+.date > p {
+font-size: 13px;
+}
+
+.invoice > p {
+font-size: 13px;
+}
+
+thead th {
+background: black;
+color: white;
+font-size: 11px;
+padding: 0px 3px;
+}
+
+.customer_detail>p {
+font-size: 12px;
+margin: 0px 0px;
+border-bottom: 1px solid grey;
+padding: 3px 0px;
+}
+
+.sales_invoice_heading > h4 {
+    margin: 9px 0px 4px 0px;
+    text-transform: uppercase;
+}
+
+
+.powered_by_name {
+    margin: 6px 0px 0px 0px;
+    font-weight: bold;
+    font-size: 15px;
+}
+
+.website_link {
+    font-size: 12px;
+}
+
+p.shop_addre {
+    margin: 0px 0px;
+    font-size: 12px;
+}
+
+p.shop_mible {
+    margin: 2px 0px;
+    font-size: 12px;
+}
+
+
+small.inv_status {
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.logo > img {
+    width: 168px;
+}

@@ -1,0 +1,12 @@
+env
+Zex_Server_Access.txt
+app/__pycache__
+app/migrations
+ibp/settings.py
+ibp/__pycache__
+media/app/image/*
+media/app/files/*
+media/app/qr_code/*
+media/app/attachmnt/*
+media/admin-interface/favicon/*
+media/admin-interface/logo/*

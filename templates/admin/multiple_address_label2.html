@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fitty/2.3.6/fitty.min.js"></script>
+  <title>Order AWB</title>
+  <style>
+     @media print {
+        
+            body{
+                background:white;
+            }
+            .main_slip_container {
+                zoom: 1;
+            }
+
+            .main_slip_container {
+                width: -webkit-fill-available;
+                top: unset;
+                left: unset;
+                transform: unset;
+                border: 1px dashed;
+            }
+                
+
+
+        }
+        
+        
+        @media print {
+    
+            @page {
+                size:A4;
+                margin:10px;
+                
+            }
+        
+        }
+        
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+    }
+    /* .label-container {
+      border: 1px solid #000;
+      padding: 10px;
+
+    } */
+     .a4_label {
+        width: 8.27in;
+        height: 11.69in;
+        margin: auto;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .header img {
+          height: 45px;
+    }
+    img.cn_qr_img {
+    width: 115px;
+}
+    .barcode {
+      text-align: center;
+
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+     
+    }
+    th, td {
+      border: 1px solid #000;
+         padding:2px 4px;
+      text-align: left;
+    }
+    th {
+      background-color: #f0f0f0;
+    }
+    .section-title {
+      background: #d9d9d9;
+      font-weight: bold;
+    }
+    .right {
+      text-align: right;
+    }
+    .qr {
+      text-align: center;
+    }
+
+    .load_data_td {
+
+    height: 34px;              /* optional, if you want to limit height */
+
+    text-overflow: ellipsis;   /* show ... if text too long */
+    display: block !important; /* override fitty's inline-block if needed */
+
+}
+
+ .load_data_td.wd {
+
+    width: 200px;
+
+}
+
+.textFitAlignVert {
+
+    text-align: left !important;
+    margin: 0px !important;
+}
+td.amount_css {
+    font-weight: bold;
+}
+
+
+  </style>
+</head>
+<body>
+
+    {% for list in parcel_list %}
+
+    <div class="a4_label">
+        {% for parcel in list  %}
+
+            <div class="label-container">
+                <div class="header">
+                <div>
+                  {% if parcel.customer.Show_Shipper_Logo_in_label == "Yes" %}
+                        {% if parcel.customer.Shipper_Brand_Logo  %}
+                        <img class="main_logo" src="https://{{request.get_host}}/media/{{parcel.customer.Shipper_Brand_Logo}}" alt="">
+                        {% else  %}
+                            <img class="main_logo" src="https://{{request.get_host}}/media/{{logo}}" alt="">
+                        {% endif %}
+                    {% else  %}
+                    <img class="main_logo" src="https://{{request.get_host}}/media/{{logo}}" alt="">
+                    {% endif %}
+                </div>
+                
+                    <!-- <div class="barcode">
+                    <img src="https://via.placeholder.com/200x40?text=100000000050" alt="barcode"><br>
+                    100000000050
+                    </div> -->
+
+                    <div class="barcode">
+                    <img class="cn_barcode_img" src="https://{{request.get_host}}/media/{{parcel.Bar_code}}" alt="barcode"><br>
+                    {{parcel.customer_parcel_CN_NUMBER}}
+                    </div>
+
+                <div><strong>{{parcel.destination.name}}</strong></div>
+                </div>
+
+                <table>
+                <tr>
+                    <th colspan="2">Consignee Information</th>
+                    <th colspan="2">Shipment Information</th>
+                    <th colspan="2">Order Information</th>
+                </tr>
+                <tr>
+                    <td><strong>Name:</strong></td>
+                    <td>{{parcel.reciver_name}}</td>
+                    <td><strong>Pieces:</strong></td>
+                    <td>{{parcel.Number_of_Pisces}}</td>
+                    <td rowspan="5" class="qr" colspan="2">
+                    <img class="cn_qr_img" src="https://{{request.get_host}}/media/{{parcel.QR_code}}" alt="QR Code">
+                    </td>
+                </tr>
+                <tr>
+                    <td><strong>Contact:</strong></td>
+                    <td>{{parcel.reciver_phone}} {% if parcel.Alternate_Phone %}
+                      ,{{parcel.Alternate_Phone}}
+                    {% endif %} </td>
+                    <td><strong>Order Ref:</strong></td>
+                    <td>
+                        {% if parcel.order_number %}
+                            {{parcel.order_number}} <div class="replace_box">Replacement : {{parcel.Replacement_Parcel}}</div>
+                            {% else %}
+                             N/A <div class="replace_box">Replacement : {{parcel.Replacement_Parcel}}</div>
+                            {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <td><strong>Delivery Address:</strong></td>
+                    <td >
+                        <div class="load_data_td wd">
+                            {{parcel.Address}} 
+
+                        </div>
+                    </td>
+                    <td><strong>Tracking No:</strong></td>
+                    <td>{{parcel.customer_parcel_CN_NUMBER}}</td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="section-title">Shipper Information</td>
+                    <td><strong>Origin:</strong></td>
+                    <td>{{parcel.customer.Customer_branche.City.name}}</td>
+                </tr>
+                <tr>
+                    <td><strong>Name:</strong></td>
+                    <td>{{parcel.customer.Customer_brand_name}}</td>
+                    <td><strong>Destination:</strong></td>
+                    <td>{{parcel.destination.name}}</td>
+                </tr>
+                <tr>
+                    <td><strong>Contact:</strong></td>
+                    {% if parcel.customer.Return_Details_Show == "Yes" %}
+                        <td> {{parcel.customer.Customer_phone_Number}} </td>
+                    {% else %}
+                        <td> {{parcel.customer.Customer_branche.Branch_Company.contact_phone}}  </td>
+                    {% endif %}
+                    <td><strong>Return City:</strong></td>
+                    <td>{{parcel.customer.Customer_branche.City.name}}</td>
+                    <td><strong>Amount:</strong></td>
+                    <td class="amount_css">{{currency}}{{parcel.receive_cash}}/-</td>
+                </tr>
+                <tr>
+                    <td><strong>Pickup Address:</strong></td>
+                    
+                    <td >
+                        <div class="load_data_td wd">
+                            {{parcel.customer.Customer_branche.Branche_Address}}
+
+                        </div>
+
+                    </td>
+
+                    <td><strong>Remarks:</strong></td>
+                    <td rowspan="2">
+                        <div class="load_data_td wd">
+                            
+                            {% if parcel.Instructions == "No Instructions" or parcel.Instructions == None or parcel.Instructions == "No" or parcel.Instructions == "N/A" %}
+                                Handle With Care
+                            {% else %}
+                            {{parcel.Instructions|slice:"0:65"}}...
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td><strong>Date:</strong></td>
+                    <td>{{parcel.Shipment_Date | date:'Y-m-d'}}</td>
+                </tr>
+                <tr>
+                    <td><strong>Return Address:</strong></td>
+                    {% if parcel.customer.Return_Details_Show == "Yes" %}
+                        <td>
+                            <div class="load_data_td wd">{{parcel.customer.Customer_Address}}</div>
+                        </td>
+
+                    {% else %}
+                        <td >
+                            <div class="load_data_td wd">{{parcel.customer.Customer_branche.Branche_Address}}</div>
+                            
+                        </td>
+                    {% endif %}
+                    <td></td>
+
+                    <td><strong>Order Type:</strong></td>
+                    <td>{{parcel.Service_type}}</td>
+            
+                </tr>
+                <tr>
+                    <td><strong>Order Details:</strong></td>
+                    <td colspan="5" >
+                        <div class="load_data_td">
+                            {{parcel.Product}}
+                        </div>
+                    </td>
+
+
+                
+                </tr>
+                </table>
+            </div>
+            <hr>
+
+        {% endfor %}
+
+         
+    </div>
+
+    {% endfor %}
+
+
+
+    
+    <script>
+
+
+
+        var printWindow = window.open('', '_self', 'height=800,width=700');
+    
+
+        printWindow.document.close();
+        setTimeout(function () {
+            printWindow.print();
+
+        }, 1500)
+
+
+
+    </script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/textfit/2.4.0/textFit.min.js" integrity="sha512-vLs5rAqfvmv/IpN7JustROkGAvjK/L+vgVDFe7KpdtLztqF8mZDfleK2MZj/xuOrWjma0pW+lPCMcBbPKJVC7g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+<script>
+textFit(document.querySelectorAll('.load_data_td'), {
+    alignHoriz: true,
+    alignVert: true,
+    multiLine: true,
+    minFontSize: 6,
+    maxFontSize: 12
+});
+
+
+</script>
+
+</body>
+</html>

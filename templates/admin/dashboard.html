@@ -1,0 +1,674 @@
+
+{% extends "admin/base_site.html" %}
+
+
+
+{% block content %}
+<style>
+.account_current_bal.red {
+    color: unset !important;
+    background: none !important;
+}
+
+.account_current_bal{
+    text-align: unset !important;
+    padding: unset !important;
+    border-radius: unset !important;
+    font-weight: unset !important;
+}
+
+
+.account_current_bal.green {
+    color: unset !important;
+    background: none !important;
+}
+
+
+{%  if dashboard_lock == "YES" %}
+#Main_dashboard_form {
+    filter: blur(7px);
+}
+{% endif %}
+
+
+</style>
+    <form action="" id="Main_dashboard_form">
+
+
+    <div class="row">
+        
+        <div class="titel_row">
+            <h1> Welcome To {{com_name}} </h1>
+            <div class="filter_form">
+        
+
+                    <div class="flex_form">
+
+                        
+                        <div class="pos_window_btn">
+                            <a class="pos_icon" target="_blank" href="/api/pos/"><i class="fa fa-shopping-cart" aria-hidden="true"></i> OPEN POS</a>
+                        </div>
+                        <div class="date_grp">
+                            <div class="date_inp_box">
+                                <input type="date" value="{{date_from}}" name="From_date" id="From_date">
+                            </div>
+
+                            <div class="date_inp_box">
+                                <input type="date" value="{{date_to}}" name="To_date" id="To_date">
+                            </div>
+                            
+
+                        </div>
+
+                            <div class="date_inp_box">
+                            
+                            <select name="branch_data"  id="branch_data">
+                                <option value="All">All</option>
+                                {% for i in all_branch  %}
+                                {% if i.id == selected_id  %}
+                                <option selected value="{{i.id}}">{{i.Branche_Name}} | {{i.Branche_Code}}</option>
+                                {% else %}
+                                <option value="{{i.id}}">{{i.Branche_Name}} | {{i.Branche_Code}}</option>
+                                {% endif %}
+                                {% endfor %}
+                            </select>
+                                <div class="date_submit_btn">
+                                <button type="submit"><i class="fas fa-filter"></i> Filter</button>
+                            </div>
+                        </div>
+
+
+                    </div>
+
+            
+            </div>
+        </div>
+    </div>
+
+
+ 
+
+    <div class="container">
+      
+        
+        <div class="dashboard-grid">
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Active POS Sale</div>
+                        <div class="card-value">{{currency}}{{total_pos_sale}}</div>
+                        <div class="card-value value-sm value-info">Active POS : <span class="value-success">{{total_active_session}}</span></div>
+                    </div>
+                    <div class="card-icon total-shipment">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="10" cy="20.5" r="1"/><circle cx="18" cy="20.5" r="1"/><path d="M2.5 2.5h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6l1.6-8.4H7.1"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+            
+           
+            
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Cash in Hand</div>
+                        <div class="card-value">{{currency}}{{final_cash_balance}}</div>
+                        <div class="card-value value-sm value-success">Total: {{currency}}{{final_cash_balance_with_opening}}</div>
+
+                    </div>
+                    <div class="card-icon cash-in-hand">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                     {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Bank Balance</div>
+                        <div class="card-value">{{currency}}{{final_bank_balance}}</div>
+                         <div class="card-value value-sm value-success">Total: {{currency}}{{final_bank_balance_with_opening}}</div>
+                    </div>
+                    <div class="card-icon bank-balance">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-9-9 9 9 0 0 1 9-9 9 9 0 0 1 9 9z"></path><circle cx="12" cy="12" r="3"></circle><path d="M3 12h6"></path><path d="M15 12h6"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                     {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Total Sale</div>
+                        <div class="card-value value-success">{{currency}}{{final_sale_balance}}</div>
+                        <div class="card-value value-sm value-danger">S/R {{currency}}{{final_sale_return_balance}}</div>
+                    </div>
+                    <div class="card-icon total-debit">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Total Purchase</div>
+                        <div class="card-value value-danger">{{currency}}{{final_purchase_balance}}</div>
+                        <div class="card-value value-sm value-success">P/R {{currency}}{{final_purchase_return_balance}}</div>
+                    </div>
+                    <div class="card-icon total-credit">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                   {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+
+
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Total Receivable</div>
+                        <div class="card-value">{{currency}}{{final_receivable}}</div>
+                        <div class="card-value value-sm value-success">Total: {{currency}}{{final_receivable_with_opening}}</div>
+                    </div>
+                    <div class="card-icon total-receivable">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                     {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Total Payable</div>
+                        <div class="card-value">{{currency}}{{final_payable}} </div>
+                        <div class="card-value value-sm value-danger">Total: {{currency}}{{final_payable_with_opening}}</div>
+                    </div>
+                    <div class="card-icon total-payable">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Total Balance</div>
+                        <div class="card-value">{{currency}}{{net_balance}}</div>
+                        <div class="card-value value-sm value-info">Total: {{currency}}{{net_balance_with_opening}}</div>
+                    </div>
+                    <div class="card-icon total-payable">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                     {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+
+            
+        </div>
+        
+        <div class="main-content">
+            <div class="table-card">
+                <div class="table-header">
+                    <div class="table-title">Customer Summary</div>
+                    <div class="view-all"><a href="/app/openaccount/?Account_type__exact=Customer">View All</a></div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Customer</th>
+                            <th>Total Receivable</th>
+                            <th>Last Payment</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+
+                        {% for i in customer_summary %}
+                      
+                        <tr>
+                            <td>
+                                <div class="item_title">
+                                   {{i.Account_Name}}
+                                </div>
+                                <div class="item_code">
+                                    {{i.Code}}
+                                </div>
+
+                            </td>
+                            <td>
+                                <div class="amount_badge {% if i.balance > 0 %}badge_green {% else %}badge_red {% endif %}  ">
+                                  {{i.current_balance}}
+                                </div>
+                            </td>
+                            <td><a href="/api/je-report/?id={{i.id}}">View Report</a></td>
+                            
+                            {% if i.balance > 0 %}
+                            <td><span class="status status-overdue">Unpaid</span></td> 
+                            {% else %}
+                            <td><span class="status status-paid">Paid</span></td>
+                            {% endif %}
+                        </tr>
+
+                          
+                        {% endfor %}
+                    
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="table-card">
+                <div class="table-header">
+                    <div class="table-title">Vendor Summary</div>
+                    <div class="view-all"><a href="/app/openaccount/?Account_type__exact=Vendor">View All</a></div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Vendor</th>
+                            <th>Amount Due</th>
+                            <th>Last Payment</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+
+                         {% for i in vendor_summary %}
+                      
+                        <tr>
+                            <td>
+                                <div class="item_title">
+                                   {{i.Account_Name}}
+                                </div>
+                                <div class="item_code">
+                                    {{i.Code}}
+                                </div>
+
+                            </td>
+                            <td>
+                                <div class="amount_badge {% if i.balance > 0 %}badge_green {% else %}badge_red {% endif %}  ">
+                                  {{i.current_balance}}
+                                </div>
+                            </td>
+                            <td><a href="/api/je-report/?id={{i.id}}">View Report</a></td>
+                            
+                            {% if i.balance < 0 %}
+                            <td><span class="status status-overdue">Unpaid</span></td> 
+                            {% else %}
+                            <td><span class="status status-paid">Paid</span></td>
+                            {% endif %}
+                        </tr>
+
+                          
+                        {% endfor %}
+                        
+                    
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+
+        <div class="analytics-section">
+            <div class="analytics-card">
+                <div class="table-header">
+                    <div class="table-title">Receivable Analytics</div>
+                    <div class="time-filter">
+                    
+                            <select name="receivable_year" id="receivable_year">
+                              {% for year in year_list %}
+                                {% if year == get_receivable_year  %}
+                                <option selected value="{{ year }}">{{ year }}</option>
+                                {% else %}
+                                <option value="{{ year }}">{{ year }}</option>
+                                {% endif %}
+                              {% endfor %}
+                            </select>
+                      
+                    </div>
+                </div>
+                <div class="chart-container">
+           
+                    <canvas id="receivableChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="analytics-card">
+                <div class="table-header">
+                    <div class="table-title">Payable Analytics</div>
+                    <div class="time-filter">
+                 
+                            <select name="payable_year" id="payable_year">
+                              {% for year in year_list %}
+                                {% if year == payable_year  %}
+                                <option selected value="{{ year }}">{{ year }}</option>
+                                {% else %}
+                                <option value="{{ year }}">{{ year }}</option>
+                                {% endif %}
+                              {% endfor %}
+                            </select>
+             
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="payableChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="history-section">
+            <div class="table-card card-50">
+                <div class="table-header">
+                    <div class="table-title">Recent Cash Transactions</div>
+                    <!-- <div class="view-all">View All</div> -->
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Account</th>
+                            <th>Party</th>
+                            <th>Amount</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+
+                        {% for i in cash_transaction %}
+                          
+                        <tr>
+                            <td>
+                                <div class="account_flex">
+                                    {% if i.voucher.Voucher_Method == "Receipt Voucher" %}
+                                    <span class="transaction-type  type-income "><i class="fa fa-long-arrow-up"></i> </span>
+                                    {% else %}
+                                    <span class="transaction-type  type-expense  "><i class="fa fa-long-arrow-down"></i> </span>
+                                    {% endif %}
+   
+                                    <div class="account_name_and_voucher_name">
+                                       <a href="/app/cashbook/{{i.voucher.id}}/change/" class="voucher_link">
+                                           {{i.voucher.Account.Account_Name}}
+                                           <small class="vocher_code">{{i.voucher.cash_Voucher_code}}</small>
+   
+                                       </a>
+                                    </div>
+
+                                </div>
+                                
+                            </td>
+                            <td>
+                               
+                                {{i.account.Account_Name}}
+                            </td>
+                            <td><div class="tracn_amt">{{currency}}{{i.amount_in_humnaize}}</div></td>
+                            <td>{{i.date}}</td>
+                            <td>
+                                {% if i.voucher.Voucher_Method == "Receipt Voucher" %}
+                                <span class="Transactions-status status-green">Received</span>
+                                {% else %}
+                                <span class="Transactions-status status-red">Payment</span>
+                                {% endif %}
+                            </td>
+                              
+                          
+                        </tr>
+
+                        {% endfor %}
+
+                        
+
+             
+                      
+                    </tbody>
+                </table>
+            </div>
+            
+
+             <div class="table-card card-50">
+                <div class="table-header">
+                    <div class="table-title">Recent Bank Transactions</div>
+                    <!-- <div class="view-all">View All</div> -->
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Account</th>
+                            <th>Party</th>
+                            <th>Amount</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+
+                        {% for i in bank_transaction %}
+                          
+                        <tr>
+                            <td>
+                                <div class="account_flex">
+                                    
+                                     {% if i.voucher.Voucher_Method == "Receipt Voucher" %}
+                                    <span class="transaction-type  type-income "><i class="fa fa-long-arrow-up"></i> </span>
+                                    {% else %}
+                                    <span class="transaction-type  type-expense  "><i class="fa fa-long-arrow-down"></i> </span>
+                                    {% endif %}
+   
+                                    <div class="account_name_and_voucher_name">
+                                       <a href="/app/bankbook/{{i.voucher.id}}/change/" class="voucher_link">
+                                           {{i.voucher.Account.Account_Name}}
+                                           <small class="vocher_code">{{i.voucher.Bank_Voucher_code}}</small>
+   
+                                       </a>
+                                    </div>
+
+                                </div>
+                                
+                            </td>
+                            <td>
+                               
+                                {{i.account.Account_Name}}
+                            </td>
+                            <td><div class="tracn_amt">{{currency}}{{i.amount_in_humnaize}}</div></td>
+                            <td>{{i.date}}</td>
+                            <td>
+                                {% if i.voucher.Voucher_Method == "Receipt Voucher" %}
+                                <span class="Transactions-status status-green">Received</span>
+                                {% else %}
+                                <span class="Transactions-status status-red">Payment</span>
+                                {% endif %}
+                            </td>
+                              
+                          
+                        </tr>
+
+                        {% endfor %}
+
+                        
+
+             
+                      
+                    </tbody>
+                </table>
+            </div>
+           
+        </div>
+
+
+
+        
+        
+    </div>
+
+
+    </form>
+
+    {{ chart_Receivables_data|json_script:"chart-data-receivable" }}
+
+    {{ chart_payable_data|json_script:"chart-data-payable" }}
+
+
+    
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Time filter functionality
+            const timeFilters = document.querySelectorAll('.time-filter button');
+            timeFilters.forEach(filter => {
+                filter.addEventListener('click', function() {
+                    // Remove active class from all buttons in the same filter group
+                    this.parentNode.querySelectorAll('button').forEach(btn => {
+                        btn.classList.remove('active');
+                    });
+                    // Add active class to clicked button
+                    this.classList.add('active');
+                    
+                    // Update charts based on selected time period
+                    updateCharts(this.textContent);
+                });
+            });
+            
+          
+            
+            // Initialize charts
+            initializeCharts();
+            
+            function initializeCharts() {
+                const receivableChartEl = document.getElementById('receivableChart');
+                const payableChartEl = document.getElementById('payableChart');
+
+                const chartData_receivable = JSON.parse(document.getElementById('chart-data-receivable').textContent);
+
+                const chartData_payable = JSON.parse(document.getElementById('chart-data-payable').textContent);
+                
+                // Only initialize if elements exist
+                if (receivableChartEl) {
+                    new Chart(receivableChartEl.getContext('2d'), {
+                        type: 'line',
+                        data: {
+                            labels: chartData_receivable.labels,
+                            datasets: chartData_receivable.datasets
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                }
+                
+                if (payableChartEl) {
+                    new Chart(payableChartEl.getContext('2d'), {
+                        type: 'line',
+                        data: {
+                            labels: chartData_payable.labels,
+                            datasets: chartData_payable.datasets
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+            
+            function updateCharts(timePeriod) {
+                // In a real application, you would fetch new data based on the time period
+                console.log(`Updating charts for ${timePeriod} period`);
+                // You would then update the chart data here
+            }
+        });
+
+
+
+        $("#receivable_year").change(function(){
+            $('#Main_dashboard_form').submit()
+        })
+
+        $("#payable_year").change(function(){
+            $('#Main_dashboard_form').submit()
+        })
+
+
+
+    </script>
+    
+
+
+{% endblock %}

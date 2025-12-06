@@ -1,0 +1,11 @@
+
+
+<form id="redirectForm"  action="/api/multiply_address_label/"   method="post">
+    {% csrf_token %}
+    {% for i in selected_list %}
+        <input type="hidden" name="selected_id" value="{{i}}">
+    {% endfor %}
+</form>
+<script>
+    document.getElementById("redirectForm").submit();
+</script>

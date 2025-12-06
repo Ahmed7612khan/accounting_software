@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+{% load static %}
+{% now "dmY" as invocie_no %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet"  href="{% static 'admin/css/vendor/select2/select2.css' %}">
+
+    <link rel="stylesheet"  href="{% static 'app/css/report_style.css' %}">
+    {% if request.user.apparence_set.first.color_theme == "Dark" %}
+        <link href="/static/app/css/dark_report_style.css" type="text/css" rel="stylesheet">
+    {% elif request.user.apparence_set.first.color_theme == "System Color" %}
+        <link href="/static/app/css/dark_report_style.css" type="text/css" media="(prefers-color-scheme:dark)" rel="stylesheet">
+    {% endif %}
+    <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+    <title id="Main_page_title">JE-Reports-{{invocie_no}}</title>
+
+    <style>
+
+    
+
+        .select2-container{
+            width:100% !important;
+        }
+
+        td.cash_paid_bg {
+            background: #ecef3566;
+        }
+
+        td.col_total_bg10 {
+            background: #f3f76c;
+        }
+
+        td.single_vehicle_total_title {
+            background: #b9b9b9;
+        }
+
+        #id_id{
+            display: none;
+        }
+        label[for=id_id] {
+    display: none;
+}
+
+
+
+
+        
+    </style>
+
+  
+
+</head>
+<body>
+    
+    <div class="container">
+     
+        <div class="row">
+            <div class="col-md-4">
+                <div class="filter_side">
+                        <div class="side_title">
+                            <P class="title_theme">Report Panel</p>
+                        </div>
+                        <form  method="post" id="main_filter_form">
+                            {% csrf_token %}
+                            {% include 'admin/filter_select.html' %}
+                        </form>
+                    </div>
+                    <div id="filter_form_parent_div">
+                        <div class="filter_form_div">
+                            <form  method="get" class="filter_form_tag">
+                                <label for="id_select"> Account </label>
+                                <select name="id" id="id_select">
+                                    <option value="">All</option>
+                                    {% for i in all_account  %}
+                                     {% if i.id == Account_id %}  
+                                     <option selected value="{{i.id}}">{{i.Account_Name}} | {{i.Code}}</option>
+                                     {% else %}
+                                      <option value="{{i.id}}">{{i.Account_Name}} | {{i.Code}}</option>
+                                     {% endif %} 
+                                    {% endfor %}
+                                </select>
+                                {{all_acc_form.form.as_table}}
+                                {{filterclass.form.as_table}}
+
+                        
+                            <div class="btn_div">
+                                <button class="filter_submit">Filter</button>
+                                <div class="">
+                                    <div class="print_btn" id="printbtnforreport">Print</div>
+                                    <div class="report_download_btns">
+                                        <div class="print_btn" id="download_csv">CSV File</div>
+                                        <div class="print_btn" id="EXcel_csv">Excel File</div>
+
+                                    </div>
+
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                
+<!--                 
+                <div class="col-md-5">
+                    <div class="chart_main_box">
+                        <div class="card_title">
+                            Journal Ledger Total
+                        </div>
+                        <div class="chart_and_card">
+                            
+                            <div class="card_signle_box">
+                            
+                                <div class="chart_overall_card">
+                                    <div class="chart_card_title">Total Debits</div>
+                                    <div class="chart_card_details">
+                                        <div class="chart_card_icon"><i class="fa fa-long-arrow-up"></i></div>
+                                        <div class="chart_card_number" id="grand_total_debit">0</div>
+                                    </div>
+                                </div>
+    
+                                <div class="chart_overall_card">
+                                    <div class="chart_card_title">Total Credit</div>
+                                    <div class="chart_card_details">
+                                        <div class="chart_card_icon"><i class="fa fa-long-arrow-down"></i></div>
+                                        <div class="chart_card_number" id="grand_total_crebit">0</div>
+                                    </div>
+                                </div>
+    
+                                <div class="chart_overall_card">
+                                    <div class="chart_card_title">Total Balance</div>
+                                    <div class="chart_card_details">
+                                        <div class="chart_card_icon"><i class="fa fa-balance-scale"></i></div>
+                                        <div class="chart_card_number" id="grand_total_bal">0</div>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <div class="main_chart_canvas">
+                                <div id="main_chart"></div>
+                                <div id="chart_timeline"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div> -->
+
+
+                <div  id="pdf_main_div">
+               
+                 <div class="pff_main_div">
+    
+                    <div class="main_company_details">
+                        <div class="company_logo">
+                            <img src="/media/{{logo}}" alt="">
+                        </div>
+                        <div class="company_title">
+                            <h3>{{com_name}}</h3>
+                            <p>Address : {{com_address}}</p>
+                            <p>Phone: {{contact_phone}} | Email : {{email}}</p>
+                        </div>
+                    </div>
+    
+                    <div class="report_header">
+                        <div class="date_range">
+                            <p class="date_range_text">user: {{request.user}}</p>
+                            <p class="date_range_text">From: <span class="date_from">From Start </span></p>
+                            <p class="date_range_text">To: <span class="date_to">To End</span></p>
+                        </div>
+                        <div class="report_main_title">
+                            <p class="main_report_title">Journal Ledger Report</p>
+                        </div>
+                        <div class="current_date">
+                            {% now "d M Y " as current_date %}
+                            <p class="report_date">{{current_date}}</p>
+                        </div>
+
+          
+    
+                    </div>
+                    <div class="ledger_side" id="recorde_ledger">
+                        
+                    
+                        
+                        <table id="MainDataTable">
+    
+                            <tbody>
+                                <tr class="tr_d_none">
+                                    <th colspan="7" style="    background: {{web_color}};
+                                    font-size: 26px;
+                                    font-family: sans-serif;
+                                    color: white;
+                                    padding: 7px 0px;">Journal Entries Report</th>
+                                </tr> 
+                                <tr class="tr_d_none">
+                                    <th>user : {{request.user}} </th>
+                                </tr> 
+                                <tr class="tr_d_none">
+                                    <th>Date : {% now "d M Y " as current_date %} {{current_date}} </th>
+                                </tr> 
+                              
+                                <tr class="tr_d_none">
+                                    <th>From : <span class="date_from">From Start</span></th>
+                                </tr> 
+    
+                                <tr class="tr_d_none">
+                                    <th>To : <span class="date_to">To End</span></th>
+                                </tr> 
+                               
+                            </tbody>
+    
+                            {% for a in account_list %}
+
+                          
+                          
+                            
+                            <input type="hidden" value="{{a.opening}}" id="acc_open_bal_id_{{a.id}}">
+                            <thead  style="margin: 15px 0px;">
+                                <tr style="height: 17px;"></tr> 
+                                <tr class="group_head" >
+                                    <th colspan="2" style="white-space: nowrap;color: #2c2c2c; background: #bfbfbf ; padding: 9px 3px;font-size: 18px;">{{a.Account_Name}} | {{a.Code}} | {{a.Account_type}}</th> 
+                                </tr>
+                                <tr>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Date</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Voucher No#</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Party</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Narration</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Debit</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Credit</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Balance</th>
+                                </tr>
+                            </thead>
+                        
+                            <tbody>
+                                <tr>
+                                    <td  style="background: #89d4d1;
+                                    color: black;">Opening Balance</td>
+                                    <td>----------</td>
+                                    <td>----------</td>
+                                    <td>----------</td>
+                                    <td>----------</td>
+                                    <td>----------</td>
+                                    <!-- <td style="background: #88b84e;color: #ffffff;">{% if a.opening > 0 %}{{a.opening}}<input type="hidden"  class="all_debit_for_acc_id_{{a.id}}" value="{{a.opening}}">{% else %}<input type="hidden"  class="all_debit_for_acc_id_{{a.id}}" value="0">{% endif %}</td>
+                                    <td style=" background: #aa3b2c;color: white;">{% if a.opening < 0 %}{{a.opening}}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="{{a.opening}}">{% else %}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="0">{% endif %}</td> -->
+                                   
+                            
+                                    <td class="open_bal_first" style="background: #004e83;color: white;">{{a.opening}} <input type="hidden"  id="account_opening_bal" value="{{a.opening}}"></td>
+                                </tr>
+                                {% for i in a.je_data %}
+                              
+                                    <tr>
+                                        <td style="background: #89d4d1;color: black;">{{i.created_at.date}}</td>
+                                        <td>{{i.Voucher_No}}</td>
+                                        <td>{{i.party_account }}</td>
+                                        <td>{{i.description}}</td>
+                                        <td style="background: #88b84e;color: #ffffff;">{{currency}}{{i.DEBIT_TEXT}}<input type="hidden" class="all_debit_for_acc_id_{{a.id}}" value="{{i.debit}}"></td>
+                                        <td style=" background: #aa3b2c;color: white; ">{{currency}}{{i.CREDIT_TEXT}}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="{{i.credit}}"></td>
+                                        <td style="background: #004e83;color: white; "><div id="text_signle_row_bal_id_{{i.id}}" class="all_bal_for_acc_id_{{a.id}}"></div><input type="hidden" id="inp_signle_row_bal_id_{{i.id}}"  class="inp_all_bal_for_acc_id_{{a.id}}" ></td>
+                                    </tr>
+                               
+                                {% endfor %}
+                                <tr>
+                                    <td style="background: #00aea7;">OverAll Total</td>
+                                    <td>--</td>
+                                    <td>--</td>
+                        
+                                    <td>--</td>
+                                    <td style="background: #318600;
+                                    color: white;">
+                                    <div id="overall_debit_acc_id_{{a.id}}"></div>
+                                    <input type="hidden" id="overall_debit_acc_id_inp_{{a.id}}"  class="overall_debit_acc_id_inp" >
+                                    </td>
+                                    <td style="    background: #a11200;
+                                    color: white;">
+                                    <div id="overall_crebit_acc_id_{{a.id}}" ></div>
+                                    <input type="hidden" id="overall_credit_acc_id_inp_{{a.id}}"  class="overall_credit_acc_id_inp" >
+                                    </td>
+                                    <td  style="    background: #077ece;
+                                    color: white;">
+                                    <div id="overall_bal_acc_id_{{a.id}}"></div>
+                                    <input type="hidden" id="overall_bal_acc_id_inp_{{a.id}}"  class="overall_bal_acc_id_inp" >
+                                     </td>
+                                </tr>
+                            </tbody>
+                            
+                         
+                          
+
+                            {% endfor %}
+                                <tr><td colspan="7"></td></tr>
+                               <tbody>
+                                <tr>
+                                    <td colspan="4"> Grand Total</td>
+                                    <td style="background: #318600;
+                                    color: white;">
+                                      <div class="chart_card_number" id="grand_total_debit">0</div>
+
+                                    </td>
+                                    <td style="    background: #a11200;
+                                    color: white;">
+
+                                    <div class="chart_card_number" id="grand_total_crebit">0</div>
+
+                                    </td>
+                                    <!-- <td style="    background: #077ece;
+                                    color: white;">
+                                          <div class="chart_card_number" id="grand_total_bal">0</div>
+
+                                    </td> -->
+                                </tr>
+                                
+                            </tbody>
+                        
+                        </table>   
+
+                    
+
+    
+                    </div>
+                    <div class="signaute">
+                        <p>Signature</p>
+                    </div>
+    
+                </div>
+                </div>
+
+            </div>
+
+
+
+        </div>
+    </div>
+
+
+
+
+    <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="{% static 'app/js/tableToCsv.js' %}"></script>
+    <script src="{% static 'app/js/report.js' %}"></script>
+
+    <script src="{% static 'app/js/jquery.tableToExcel.js' %}"></script>
+
+    <script>
+
+        $("#download_csv").click(function(){
+            $('table').tableToCsv({
+                filename: '{{current_date}}.csv'
+            });
+            
+        }) 
+
+        $('#EXcel_csv').click(function () {
+            $('#MainDataTable').tblToExcel();
+        });
+        
+        
+    </script>
+
+{% for a in account_list %}
+{% if a.je_data %}
+
+{% for i in a.je_data  %}
+
+
+<script>
+    var Debit = parseFloat('{{i.debit}}').toFixed(2);
+    var Credit = parseFloat('{{i.credit}}').toFixed(2); 
+    var opening_bal = document.getElementById('acc_open_bal_id_{{a.id}}').value
+    var Debit_Num = Number(Debit);
+    var Credit_Num = Number(Credit);
+    var opening_bal_num = Number(opening_bal);
+    var row_bal = Debit_Num - Credit_Num
+    var row_total_bal = row_bal + opening_bal_num
+    var two_decimal_bal = parseFloat(row_total_bal).toFixed(2)
+    document.getElementById('text_signle_row_bal_id_{{i.id}}').innerText = `{{currency}}${two_decimal_bal.toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",")}`
+    document.getElementById('inp_signle_row_bal_id_{{i.id}}').value = two_decimal_bal
+    document.getElementById('acc_open_bal_id_{{a.id}}').value = two_decimal_bal
+
+</script>
+
+
+{% endfor %}
+
+
+<script>
+
+    var overAll_debit = 0
+    $( ".all_debit_for_acc_id_{{a.id}}" ).each(function( index ) {
+        overAll_debit += Number($(this).val())
+    });
+    var overAll_debit_decimal = parseFloat(overAll_debit).toFixed(2)
+    $("#overall_debit_acc_id_{{a.id}}").text(`{{currency}}${overAll_debit_decimal.toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",")}`)
+    $("#overall_debit_acc_id_inp_{{a.id}}").val(overAll_debit_decimal)
+
+
+    var overAll_crebit = 0
+    $( ".all_credit_for_acc_id_{{a.id}}" ).each(function( index ) {
+        overAll_crebit += Number($(this).val())
+    });
+    var overAll_crebit_decimal = parseFloat(overAll_crebit).toFixed(2)
+    $("#overall_crebit_acc_id_{{a.id}}").text(`{{currency}}${overAll_crebit_decimal.toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",")}`)
+    $("#overall_credit_acc_id_inp_{{a.id}}").val(overAll_crebit_decimal)
+
+
+    var overAll_bal = overAll_debit - overAll_crebit
+    var account_opening_bal = $("#account_opening_bal").val()
+    var overAll_bal_opebal = overAll_bal + Number(account_opening_bal)
+
+    var overAll_bal_opebal_decimal = parseFloat(overAll_bal_opebal).toFixed(2)
+
+  
+    
+    $("#overall_bal_acc_id_{{a.id}}").text(`{{currency}}${overAll_bal_opebal_decimal.toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",")}`)
+    $("#overall_bal_acc_id_inp_{{a.id}}").val(overAll_bal_opebal_decimal)
+    
+</script>
+
+
+
+{% endif %}
+{% endfor %}
+<!-- 
+
+<script>
+
+
+
+
+
+var chart_data = [{
+name: 'Debits',
+data: []
+}, {
+name: 'Credit',
+data: []
+},{
+name: 'Balance',
+data: []
+}
+]
+
+var data_categories = []
+
+{% for a in account_list %}
+{% if a.account_entries.all %}
+
+
+chart_data[0].data.push(Number($("#overall_debit_acc_id_inp_{{a.id}}").val()))
+chart_data[1].data.push(Number($("#overall_credit_acc_id_inp_{{a.id}}").val()))
+chart_data[2].data.push(Number($("#overall_bal_acc_id_inp_{{a.id}}").val()))
+
+
+data_categories.push('{{a.Account_Name}} | {{a.Code}}')
+
+{% endif %}
+{% endfor %}
+
+
+
+
+
+var from_date = $("#id_from_date").val()
+var to_date = $("#id_to_date").val()
+
+if(from_date){
+    var date_text = `From ${from_date} - To ${to_date}`
+}else{
+    var date_text = `From N/A - To N/A`
+}
+   
+var options = {
+        series: chart_data,
+        
+        colors: ['#318600', '#a11200', '#077ece'],
+       
+        chart: {
+          height:350,
+          type: 'line',
+          stacked: false
+        },
+        dataLabels: {
+          enabled: false,
+     
+        },
+        stroke: {
+        width: [5, 7, 5],
+          curve: 'smooth',
+          dashArray: [0, 8, 5]
+        },
+        plotOptions: {
+          bar: {
+            columnWidth: '70%'
+          }
+        },
+       
+        title: {
+          text: 'Journal Ledger Report '+date_text+'',
+          align: 'center',
+        //   offsetX: 70
+        },
+        xaxis: {
+          categories: data_categories,
+          
+        },
+        yaxis: [
+        {
+            seriesName: 'Debits',
+            opposite: true,
+            axisTicks: {
+              show: true,
+            },
+            axisBorder: {
+              show: true,
+              color: '#00E396'
+            },
+            labels: {
+              style: {
+                colors: '#00E396',
+              },
+            },
+            title: {
+              text: "Debits "+date_text+"",
+              style: {
+                color: '#00E396',
+              }
+            }
+          },
+          {
+            seriesName: 'Credits',
+            opposite: true,
+            axisTicks: {
+              show: true,
+            },
+            axisBorder: {
+              show: true,
+              color: '#aa3b2c'
+            },
+            labels: {
+              style: {
+                colors: '#aa3b2c',
+              }
+            },
+            title: {
+              text: "Credits "+date_text+"",
+              style: {
+                color: '#aa3b2c',
+              }
+            },
+          },
+          {
+            axisTicks: {
+              show: true,
+            },
+            axisBorder: {
+              show: true,
+              color: '#077ece'
+            },
+            labels: {
+              style: {
+                colors: '#077ece',
+              }
+            },
+            title: {
+              text: "A/C Balance "+date_text+"",
+              style: {
+                color: '#077ece',
+              }
+            },
+            tooltip: {
+              enabled: true
+            }
+          },
+        ],
+        tooltip: {
+          fixed: {
+            enabled: true,
+            position: 'topLeft', // topRight, topLeft, bottomRight, bottomLeft
+            offsetY: 30,
+            offsetX: 60
+          },
+        },
+        legend: {
+          horizontalAlign: 'left',
+          offsetX: 40
+        }
+        };
+
+        var chart = new ApexCharts(document.querySelector("#main_chart"), options);
+        chart.render();
+      
+
+</script>-->
+
+
+
+<script>
+
+var grand_debit = 0
+$( ".overall_debit_acc_id_inp" ).each(function( index ) {
+    grand_debit += Number($(this).val())
+});
+
+
+
+var grand_crebit = 0
+$( ".overall_credit_acc_id_inp" ).each(function( index ) {
+    grand_crebit += Number($(this).val())
+});
+
+
+//var grand_balance = grand_debit - grand_crebit
+
+
+
+// var Sum_debit_credit = 
+// var grand_bal = Sum_debit_credit + grand_balance
+
+
+$("#grand_total_debit").text(`{{currency}}${parseFloat(grand_debit).toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",")}`)
+
+$("#grand_total_crebit").text(`{{currency}}${parseFloat(grand_crebit).toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",")}`)
+
+//$("#grand_total_bal").text(`{{currency}}${parseFloat(grand_balance).toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",")}`)
+
+
+
+
+$("#id_select").change(function(){
+
+    $("#id_id").val($(this).val())
+
+})
+
+</script> 
+
+
+
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manifest Sheet Bulk Update</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        h1 {
+            color: #333;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+            position: sticky;
+            top: 0;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        select, input {
+            width: 100%;
+            padding: 5px;
+            box-sizing: border-box;
+        }
+        .action-buttons {
+            margin: 20px 0;
+        }
+        button {
+            padding: 8px 15px;
+            margin-right: 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .add-row {
+            background-color: #2196F3;
+        }
+        .add-row:hover {
+            background-color: #0b7dda;
+        }
+    </style>
+</head>
+<body>
+    <h1>Manifest Sheet Bulk Update</h1>
+    
+    <div class="action-buttons">
+        <button id="addRow">Add Row</button>
+        <button id="saveChanges">Save Changes</button>
+        <button id="exportExcel">Export to Excel</button>
+    </div>
+    
+    <table id="manifestTable">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>AWB</th>
+                <th>Weight</th>
+                <th>PCS</th>
+                <th>Type</th>
+                <th>Reference</th>
+                <th>Country</th>
+                <th>Consignee</th>
+                <th>Courier</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><input type="date" value="2023-11-01"></td>
+                <td><input type="text" placeholder="AWB Number"></td>
+                <td><input type="number" placeholder="Weight"></td>
+                <td><input type="number" placeholder="PCS"></td>
+                <td>
+                    <select>
+                        <option value="">Select Type</option>
+                        <option value="Document">Document</option>
+                        <option value="Parcel">Parcel</option>
+                        <option value="Express">Express</option>
+                        <option value="Freight">Freight</option>
+                    </select>
+                </td>
+                <td><input type="text" placeholder="Reference"></td>
+                <td>
+                    <select>
+                        <option value="">Select Country</option>
+                        <option value="USA">USA</option>
+                        <option value="UK">UK</option>
+                        <option value="Canada">Canada</option>
+                        <option value="Australia">Australia</option>
+                        <option value="Germany">Germany</option>
+                        <option value="France">France</option>
+                        <option value="Japan">Japan</option>
+                    </select>
+                </td>
+                <td><input type="text" placeholder="Consignee"></td>
+                <td>
+                    <select>
+                        <option value="">Select Courier</option>
+                        <option value="DHL">DHL</option>
+                        <option value="FedEx">FedEx</option>
+                        <option value="UPS">UPS</option>
+                        <option value="USPS">USPS</option>
+                        <option value="Aramex">Aramex</option>
+                        <option value="Local">Local Courier</option>
+                    </select>
+                </td>
+                <td><button class="removeRow">Remove</button></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Add new row
+            document.getElementById('addRow').addEventListener('click', function() {
+                const tbody = document.querySelector('#manifestTable tbody');
+                const newRow = document.createElement('tr');
+                
+                newRow.innerHTML = `
+                    <td><input type="date" value="${new Date().toISOString().substr(0, 10)}"></td>
+                    <td><input type="text" placeholder="AWB Number"></td>
+                    <td><input type="number" placeholder="Weight"></td>
+                    <td><input type="number" placeholder="PCS"></td>
+                    <td>
+                        <select>
+                            <option value="">Select Type</option>
+                            <option value="Document">Document</option>
+                            <option value="Parcel">Parcel</option>
+                            <option value="Express">Express</option>
+                            <option value="Freight">Freight</option>
+                        </select>
+                    </td>
+                    <td><input type="text" placeholder="Reference"></td>
+                    <td>
+                        <select>
+                            <option value="">Select Country</option>
+                            <option value="USA">USA</option>
+                            <option value="UK">UK</option>
+                            <option value="Canada">Canada</option>
+                            <option value="Australia">Australia</option>
+                            <option value="Germany">Germany</option>
+                            <option value="France">France</option>
+                            <option value="Japan">Japan</option>
+                        </select>
+                    </td>
+                    <td><input type="text" placeholder="Consignee"></td>
+                    <td>
+                        <select>
+                            <option value="">Select Courier</option>
+                            <option value="DHL">DHL</option>
+                            <option value="FedEx">FedEx</option>
+                            <option value="UPS">UPS</option>
+                            <option value="USPS">USPS</option>
+                            <option value="Aramex">Aramex</option>
+                            <option value="Local">Local Courier</option>
+                        </select>
+                    </td>
+                    <td><button class="removeRow">Remove</button></td>
+                `;
+                
+                tbody.appendChild(newRow);
+            });
+            
+            // Remove row
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('removeRow')) {
+                    if (document.querySelectorAll('#manifestTable tbody tr').length > 1) {
+                        e.target.closest('tr').remove();
+                    } else {
+                        alert("You need to have at least one row in the table.");
+                    }
+                }
+            });
+            
+            // Save changes (simulated)
+            document.getElementById('saveChanges').addEventListener('click', function() {
+                alert('Changes saved successfully!');
+                // In a real application, you would send data to server here
+            });
+            
+            // Export to Excel (simulated)
+            document.getElementById('exportExcel').addEventListener('click', function() {
+                alert('Exporting to Excel...');
+                // In a real application, you would use a library like SheetJS
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,751 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block content_title %}
+    <h1>Update Cash Voucher</h1>
+{% endblock %}
+
+
+{% block extrastyle %}
+{{ block.super }}
+
+<link rel="stylesheet" type="text/css" href="{% static "admin/css/forms.css" %}">
+
+<link rel="shortcut icon" href="{% static '/shop/img/fav_icon.jpeg'%}">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="{% static 'app/css/bank_book.css' %}">
+
+
+{% endblock %}
+
+
+{% block result_list %}
+    <!-- Our content goes here... -->
+{% endblock %}
+
+{% block content %} 
+
+<div class="container">
+    <form action="/api/cash_voucher_update/{{voucher.id}}/" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="cheque_row">
+            <div class="col-md-8">
+                <div class="check_Main_container">
+                    <div class="check_inner_container">
+                        <div class="check_header">
+                            <div class="check_brand">
+                                <div class="check_brand_details">
+                                    <div class="check_logo">
+                                        <img src="/media/{{logo}}" alt="">
+                                    </div>
+                                    <div class="check_company_details">
+                                        <div class="check_comp_name">
+                                            <p>{{com_name}}</p>
+                                        </div>
+                                        <div class="check__comp_number">
+                                            <p>{{contact_phone}}</p>
+                                        </div>
+                                    </div>
+                                    
+                                </div>
+                                <div class="check_date_and_voucher_num">
+                                    <div class="voucher_num_box">
+                                        <p id="voucher_number_txt_id">{{voucher_id}}</p>
+                                        <input type="hidden" value="{{voucher_id}}" id="voucher_id">
+                                    </div>
+                                    <div class="check_date_box">
+                                        <div class="check_input_box">
+                 
+                                            <label for="">Date:</label>
+                                            <input name="date" class="check_date_inp_cls" type="date" value="{{voucher.Date|date:'Y-m-d'}}">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="check_details_content">
+                            <div class="row_grp">
+                                <div class="signle_check_input_box w-100">
+                                 
+                                    <label for="">Cash:</label>
+                                    <select class="border_none" name="voucher_account" id="main_select_bank" required placeholder="Select Cash Account">
+                                        <option value="" disabled selected>Select Cash Account</option>
+                                        {% for i in all_bank %}
+                                        <option {% if i.id == voucher.Account.id %}
+                                          selected
+                                        {% endif %} value="{{i.id}}" data-bankbal="{{i.balance}}">{{i.Account_Name}} | {{i.Code}}</option>
+                                        
+                                        {% endfor %}
+
+                                        
+                                    </select>
+                                </div>
+
+                                <div class="child_row_grp"> 
+                                    <div class="signle_check_input_box mx-2 ml-2 mr-2">
+                                    
+                                        <div class="bank_balance_box">
+                                            <label for="">Cash Balance:</label>
+                                            <div class="bank_balance_amount" >
+                                                {{currency}}<span id="selected_bank_balance">{{voucher.Account.balance}}</span>
+                                                <input type="hidden" id="selected_bank_balance_inp">
+                                            </div>
+                                            
+                                        </div>
+                                        
+                                    </div>
+
+                                    <div class="signle_check_input_box border_none">
+                                        
+                                        <div class="main_amount_inp_box">
+                                            {% comment %} <span id="amt_msg"></span>  {% endcomment %}
+                                            
+                                            <div class="show_amount_symbol">
+                                                {{currency}}
+                                            </div>
+                                            <div class="overall_total_box" id="overall_total_pay">
+                                                {{voucher.Voucher_Total}}
+                                            </div>
+                                            <input type="hidden" name="amount" readonly min="0" value="{{voucher.Voucher_Total_Num}}" id="main_overall_amount" placeholder="0.0">
+                                        </div>
+                                        
+                                    </div>
+                                </div>
+
+                            </div>
+
+                           
+
+                            <div class="row_grp">
+
+                                <div class="signle_check_input_box w-100  mr-2">
+                             
+                                    <label for="">Voucher Method:</label>
+                                    <select class="border_none" name="voucher_method" id="main_select_voucher_method" required>
+                                        <option disabled selected>Select Method</option>
+
+                                        {% for i in voucher_method %}
+                                        
+                                            <option {% if i.0 == voucher.Voucher_Method %}
+                                              selected
+                                            {% endif %} value="{{i.0}}" {% if forloop.counter == 1 %}selected{% endif %}>{{i.1}}</option>
+                                        {% endfor %}
+                                        
+                                        
+                                        
+                                    </select>
+
+
+                                </div>
+
+                                <div class="signle_check_input_box border_none w-100">
+                             
+                                    <label for="">Description:</label>
+                                    <textarea name="description" id="main_description_inp" cols="30" rows="10">{{voucher.Description}}</textarea>
+                                </div>
+
+
+                            </div>
+
+                            <div class="row_grp">
+
+                                <div class="signle_check_input_box border_none">
+                                    
+                                    <div class="cheque_bar_code_box">
+                                        <div class="bar_code_svg">
+                                            <svg id="barcode"></svg>
+                                        </div>
+                                    </div>
+                                    
+                                </div>
+
+                                <div class="signle_check_input_box border_none">
+
+                                <div class="signature_main_parent_box">
+                                        <div class="signature_main_box">
+                                            <div id="signature"></div>
+                                            <div class="buttons">
+                                                <button id="reset" type="button"><i class="fa fa-edit"></i></button> 
+                                                <textarea  id="signature_capture" name="contractdata">{{voucher.Signature_image}}</textarea>
+                                            </div>
+
+                                        </div>
+                                        <div class="signature_bottom_line"></div>
+                                        <div class="signature_bottom_label">
+                                            Signature
+                                        </div>
+                                        </div>
+                                </div>
+
+
+                            </div>
+
+                            <div class="cheque_line_seprator">
+
+                            </div>
+
+
+
+                            <div class="main_container_for_payment_account">
+                                <div class="payemnt_account_inner">
+                                    <div class="payment_table_container">
+                                        <div class="voucher_msg_area" id="main_msg_id"></div>
+                                        <table id="main_account_table_id">
+                                        <thead>
+                                            <tr>
+                                                <th>Account</th>
+                                                <th>Narration</th>
+                                                <th>Amount</th>
+                                                <th>Cheque Number</th>
+                                                <th>Cheque Date</th>
+                                                <th>Method</th>
+                                                <th>Adjust</th>
+                                                <th>Balance</th>
+                                                <th>Delete</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="main_table_body">
+
+                                            {% for i in transaction  %}
+                                              
+                                     
+                                            <tr class="account_tr_row" id="acc_row_id_{{forloop.counter}}" data-rowid="{{forloop.counter}}">
+                                            <input type="hidden" name="transaction_id" id="transaction_id_{{i.id}}" value="{{i.id}}">
+                                            <td>
+                                                <div class="tbl_td_box">
+                                                    <select class="main_acc_cls_select" name="Account" id="main_acc_select_id_{{forloop.counter}}" data-rowid="{{forloop.counter}}" required>
+                                                        <option value="" disabled selected>Select Account</option>
+                                                        {% for a in All_Account %}
+                                                        <option {% if a.id == i.account.id %}
+                                                          selected
+                                                        {% endif %} value="{{a.id}}" data-acctype="{{a.Account_type}}" data-accountbal="{{a.balance}}">{{a.Account_Name}} | {{a.Code}}</option>
+                                                        {% endfor %}
+                                                    </select>
+                                                </div>
+                                            </td>
+
+                                            
+                                            <td>
+                                                <div class="tbl_td_box">
+                                                    <input class="inp_cls" type="text" placeholder="Narration" id="main_narr_id_{{forloop.counter}}" name="narr" value="{{i.description}}">
+                                                </div>
+                                            </td>
+
+                                            <td>
+                                                <div class="tbl_td_box">
+                                                    <input class="inp_cls amount_cls" type="number" value="{{i.amount}}" placeholder="Enter Amount" min="0" step="any" id="main_amt_id_{{forloop.counter}}" name="account_amount">
+                                                </div>
+                                            </td>
+                                            
+                                            <td>
+                                                <div class="tbl_td_box">
+                                                    <input class="inp_cls" type="text" placeholder="Enter a Cheque Number" id="main_chqno_id_{{forloop.counter}}" name="acc_chqno" value="{{i.ChequeNo}}">
+                                                </div>
+                                            </td>
+
+                                            <td>
+                                                <div class="tbl_td_box">
+                                                 
+                                                    <input class="inp_cls chq-date-cls" type="date"  id="main_chqdate_id_{{forloop.counter}}" name="acc_chqdate" value="{{i.ChequeDate|date:'Y-m-d'}}">
+                                                </div>
+                                            </td>
+
+
+                                            <td>
+                                                <div class="td_grp_row">
+                                                    <div class="tbl_td_box">
+                                                    <select class="formula_method" name="formula_method" data-rowid="{{forloop.counter}}" id="main_farmula_id_{{forloop.counter}}" >
+                                                            <option selected value="{{invoice_method}}" selected>{{invoice_method}}</option>
+                                                            
+                                                    </select>
+                                                    </div>
+
+                                                
+                                                </div>
+                                                
+                                            </td>
+                                            
+                                            <!-- <td>
+                                                {% if i.account.Account_type == "Customer" or i.account.Account_type == "Vendor" %}
+                                                <a href="/api/adjustment_voucher_add/{{i.id}}/{{i.voucher.id}}/cash/"  target="_blank"  class="Adjust_btn">Adjust</a>
+                                                 <button type="button" id="openIframeBtn" onclick="openIframePopup()" data-mode="add" data-transid="{{i.id}}" data-vid="{{i.voucher.id}}" data-type="cash">
+                                                  Adjust
+                                                </button>
+                                                {% else %}
+                                                ----------
+
+                                                {% endif %}
+
+                                            </td> -->
+                                            <td>
+                                                <div class="party_bal"  id="part_bal_id_{{forloop.counter}}" {% if i.account.balance > 0 %}  style="background: rgba(0, 128, 0, 0.15);color: green;" {% else %} style="    background: rgba(255, 185, 185, 0.43); color: red;" {% endif %}>{{i.account.balance}}</div>
+                                            </td>
+
+                                            <td>
+                                                <div class="del_row_btn_ajax"
+                                                    data-delrow="#acc_row_id_{{forloop.counter}}" data-rowid="{{i.id}}">
+                                                    <i class="fa fa-trash" aria-hidden="true"></i>
+                                                </div>
+
+                                            </td>
+
+                                            </tr>
+
+
+                                               {% endfor %}
+                                     
+                                        </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="addmore_tr_row">
+                                        <div class="add_container" style="margin: 10px 0px;">
+                                            <a href="javascript:" onclick="Account_addMore()"><i class='fas fa-plus-circle'></i> Add More </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+
+
+                            <!-- <div class="row_grp my-0">
+
+                                <div class="signle_check_input_box border_none ">
+                                    
+                                    <div class="seleted_bank_ibn_number_box w-100">
+                                        <div class="ibn_number_txt">
+                                            <span id="selected_bank_acc_name">Account Name</span> | <span id="selected_bank_ibn">ABCD0000000000000000</span> 
+                                        </div>
+                                    </div>
+                                    
+                                </div> 
+
+                                <div class="signle_check_input_box border_none ">
+
+                                    <div class="cheque_created_date w-100">
+                                        <div class="date_now">
+                                            {% now "M-d-Y" as current_date %}
+                                            Create Date : {{current_date}}
+                                        </div>
+                                    </div>
+                                        
+                                </div>
+
+
+                            </div> -->
+
+                        </div>
+                    </div>
+                </div>
+
+                
+                <div class="from_active_row">
+                    <div class="submit_btn_group">
+                        <div class="invoice_reset_and_cancel_btn">
+                            {% comment %} <div class="invoice_reset_btn">
+                                <button type="reset" class="invoice_reset"><i class="fa fa-refresh" aria-hidden="true"></i> Reset</button>
+                            </div> {% endcomment %}
+                            <div class="invoice_cancel_btn" onclick="goBack()">
+                                <a href="javascript:" class="invoice_cencel"><i class="fa fa-times" aria-hidden="true"></i> Cancel</a>
+                            </div>
+                        </div>
+
+                         <div class="custom_form_submit_btn">
+                            <input type="submit" value="Save" class="default" name="_save">
+                            <input type="submit" value="Save and add another" name="_addanother">
+                            <input type="submit" value="Save and continue editing" name="_continue">
+                        </div>
+
+                        <!-- <div class="invoice_save_btn">
+                            <button type="submit" class="invoice_save_button"><i class="fa fa-save"></i> Save</button>
+                        </div> -->
+                    </div>
+                </div> 
+
+            </div>
+       
+        </div>
+
+
+
+
+    </form>
+
+    
+<!-- Popup Background -->
+<div id="iframePopup">
+    
+    <!-- Popup Box -->
+    <div class="main_adjustment_popup_container" >
+
+        <button  class="adjust_popup_open_btn" onclick="closeIframePopup()">
+            X
+        </button>
+
+        <iframe id="popupIframe" src="" style="width:100%; height:100%; border:0;"></iframe>
+    </div>
+</div>
+</div>
+
+<script>
+// Open Popup
+function openIframePopup() {
+    let mode = document.getElementById("openIframeBtn").dataset.mode;
+    let transid = document.getElementById("openIframeBtn").dataset.transid;
+    let vid = document.getElementById("openIframeBtn").dataset.vid;
+    let _type = document.getElementById("openIframeBtn").dataset.type;
+
+    if (mode === "add") {
+        document.getElementById("popupIframe").src = `/api/adjustment_voucher_add/${transid}/${vid}/${_type}/`;
+    } else {
+        document.getElementById("popupIframe").src = "/form-url/edit/1/"; // dynamic id
+    }
+
+    document.getElementById("iframePopup").style.display = "block";
+}
+
+// Close Popup
+function closeIframePopup() {
+    document.getElementById("iframePopup").style.display = "none";
+}
+
+// Listen message from iframe
+window.addEventListener("message", function(event) {
+    if (event.data === "form-submitted") {
+        
+        // Close popup
+        closeIframePopup();
+
+        // Change button to Edit mode
+        let btn = document.getElementById("openIframeBtn");
+        btn.innerHTML = "Edit Details";
+        btn.dataset.mode = "edit";
+    }
+});
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jSignature/2.1.3/jSignature.min.js" integrity="sha512-lZ7GJNAmaXw7L4bCR5ZgLFu12zSkuxHZGPJdIoAqP6lG+4eoSvwbmKvkyfauz8QyyzHGUGVHyoq/W+3gFHCLjA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+
+
+   
+
+
+    function Account_addMore() {
+        var len_check = $(".account_tr_row").length
+
+        var nodes = document.querySelectorAll('.account_tr_row');
+        var first = nodes[0];
+        var last = nodes[nodes.length - 1];
+
+        if (last !== undefined) {
+            var length = parseInt(last.dataset.rowid)
+
+
+        }
+        else {
+            var length = 0
+
+        }
+         
+        var row_tr = `<tr class="account_tr_row" id="acc_row_id_${length + 1}" data-rowid="${length + 1}">
+            <input type="hidden" name="transaction_id" id="transaction_id_${length + 1}" value="None">
+            <td>
+                <div class="tbl_td_box">
+                    <select class="main_acc_cls_select" name="Account" id="main_acc_select_id_${length + 1}" data-rowid="${length + 1}" required>
+                        <option value="" disabled selected>Select Account</option>
+                        {% for i in All_Account %}
+                        <option value="{{i.id}}" data-acctype="{{i.Account_type}}" data-accountbal="{{i.balance}}">{{i.Account_Name}} | {{i.Code}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </td>
+
+            
+            <td>
+                <div class="tbl_td_box">
+                    <input class="inp_cls" type="text" placeholder="Narration" id="main_narr_id_${length + 1}" name="narr">
+                </div>
+            </td>
+
+            <td>
+                <div class="tbl_td_box">
+                    <input class="inp_cls amount_cls" type="number" value="0" placeholder="Enter Amount" min="0" step="any" id="main_amt_id_${length + 1}" name="account_amount">
+                </div>
+            </td>
+            
+            <td>
+                <div class="tbl_td_box">
+                    <input class="inp_cls" type="text" placeholder="Enter a Cheque Number" id="main_chqno_id_${length + 1}" name="acc_chqno">
+                </div>
+            </td>
+
+            <td>
+                <div class="tbl_td_box">
+                    {% now 'Y-m-d' as current_date %}
+                    <input class="inp_cls chq-date-cls" type="date"  id="main_chqdate_id_${length + 1}" name="acc_chqdate" value="{{current_date}}">
+                </div>
+            </td>
+
+
+            <td>
+                <div class="td_grp_row">
+                    <div class="tbl_td_box">
+                       <select class="formula_method" name="formula_method" data-rowid="${length + 1}" id="main_farmula_id_${length + 1}" >
+                             <option value="{{invoice_method}}" selected>{{invoice_method}}</option>
+                            
+                       </select>
+                    </div>
+
+                   
+                </div>
+                
+            </td>
+
+            <td>
+                <div class="party_bal" id="part_bal_id_${length + 1}">0</div>
+            </td>
+
+            <td>
+                <div class="del_row_btn"
+                    data-delrow="#acc_row_id_${length + 1}">
+                    <i class="fa fa-trash" aria-hidden="true"></i>
+                </div>
+
+            </td>
+
+
+
+
+        </tr>`
+
+
+        $("#main_table_body").append(row_tr)
+        $(`#main_table_body #main_acc_select_id_${length + 1}`).select2()
+        $(`#main_table_body #main_farmula_id_${length + 1}`).select2()
+        total_calu()
+        
+
+
+    }
+
+
+    // Account_addMore()
+
+
+    $('#main_table_body').on('click', '.del_row_btn', function () {
+        var target_row = $(this).data('delrow')
+        $(target_row).remove()
+        total_calu()
+
+    })
+
+
+    $("#main_table_body").on('change' , '.amount_cls' , function(){
+        total_calu()
+    })
+
+
+
+    // $("#main_table_body").on('change' , ".multi_select_bill" , function(){
+    //     var rowid = $(this).data('rowid')
+    //     var val  = $(this).val()
+    //     $("#main_table_body #bill_adjustment_inp_list_"+rowid+"").val(val)
+    //     var inplist_val = $("#main_table_body #bill_adjustment_inp_list_"+rowid+"").val()
+
+    // })
+
+
+
+    $("#main_select_voucher_method").change(function(){
+            var val = $(this).val()
+            if (val == 'Receipt Voucher'){
+                $("#overall_total_pay").css({'background':'#47a50052'})
+                $(".main_amount_inp_box").css({'color':'#37a500'})
+
+            }else{
+                $("#overall_total_pay").css({'background':'#a5000052'})
+                $(".main_amount_inp_box").css({'color':'#a52e00'})
+            }
+        })
+
+
+
+    function total_calu(){
+
+        var pay_total = 0
+        $("#main_table_body .amount_cls").each(function (index) {
+            var this_val = $(this).val()
+            if (parseInt(this_val) > 0) {
+                pay_total += parseFloat(this_val)
+            }
+
+        });
+
+        var amount_formet = pay_total.toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",");
+        $("#overall_total_pay").text(amount_formet)
+        $("#main_overall_amount").val(pay_total)
+
+    }
+
+
+
+$("#main_select_bank").change(function(){
+
+    var bal = $('#main_select_bank > option:selected').data('bankbal')
+    var bal_num = parseFloat(bal)
+    console.log(bal)
+    $('#selected_bank_balance').text(bal_num.toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ","))
+    
+
+})
+
+
+$("#main_table_body").on('change' , ".main_acc_cls_select" , function(){
+    var rowid = $(this).data('rowid')
+    var bal = $('#main_table_body #main_acc_select_id_'+rowid+' > option:selected').data('accountbal')
+    var bal_num = parseFloat(bal)
+    $('#main_table_body #part_bal_id_'+rowid+'').text(bal_num)
+    if (bal_num > 0){
+        $('#main_table_body #part_bal_id_'+rowid+'').css({'background':'#00800026' , 'color':'green'})
+    }else{
+         $('#main_table_body #part_bal_id_'+rowid+'').css({'background':'#ffb9b96e' , 'color':'red'})
+    }
+    
+
+})
+
+
+
+
+JsBarcode("#barcode", "{{voucher_id}}", {
+  format: "CODE128A",
+  width: 2,
+  height: 30,
+  displayValue: true,
+  fontSize:12
+});
+
+$("#main_select_vendor").select2()
+$("#main_select_bill_adjustment").select2()
+
+$("#main_account_table_id select").select2()
+
+
+
+$("#main_select_voucher_method").change(function(){
+
+    var voc_mth = $(this).val()
+    var current_vou_number = $('#voucher_id').val()
+    var current_vou_number_split = current_vou_number.split('-')
+    console.log(current_vou_number_split)
+    var change_vou_no = current_vou_number_split[1]
+    if (voc_mth == 'Receipt Voucher'){
+        $("#voucher_number_txt_id").text("CRV-"+change_vou_no+"")
+    }else{
+        $("#voucher_number_txt_id").text("CPV-"+change_vou_no+"")
+    }
+
+})
+
+
+
+
+$(document).ready(function() { 
+
+$('#signature').jSignature();
+var $sigdiv = $('#signature');
+var datapair = $sigdiv.jSignature('getData', 'svgbase64');
+
+$('#signature').bind('change', function(e) {
+  var data = $('#signature').jSignature('getData');
+  $("#signature_capture").val(data);
+ 
+});
+  
+$('#reset').click(function(e){
+  $('#signature').jSignature('clear');
+  var data = $('#signature').jSignature('getData');
+  $("#signature_capture").val('');
+  e.preventDefault();
+});
+
+
+
+var sig_data = "{{voucher.Signature_image}}"
+if(sig_data){
+    $sigdiv.jSignature("setData", sig_data)
+
+}
+  
+});
+
+
+
+
+
+
+function goBack(){
+    window.history.back()
+}
+
+ 
+
+
+$(".del_row_btn_ajax").click(function(){
+
+    var rowid = $(this).data('rowid')
+    var transaction_id = $("#transaction_id_"+rowid+"").val()
+    var del_row = $(this).data('delrow')
+    var target_btn = $(this)
+
+    $.ajax({
+        url:'/api/voucher_transaction_del_ajax/',
+        type:'POST',
+        data:{
+            trans_id:transaction_id,
+            get_call_for:"Cash",
+            csrfmiddlewaretoken: '{{ csrf_token }}' 
+            
+        },
+        dataType:'json',
+        beforeSend:function(){
+            $("#main_msg_id").css({'display':'none'})
+            target_btn.html('<i class="fa fa-spinner fa-spin" aria-hidden="true"></i>')
+
+        },
+        success:function(res){
+            if(res.response == "success"){
+                
+                $("#main_msg_id").css({'display':'none'})
+                $(del_row).remove()
+                total_calu()
+            }
+            else{
+             
+                $("#main_msg_id").text(res.msg)
+                $("#main_msg_id").css({'display':'block'})
+                target_btn.html('<i class="fa fa-trash" aria-hidden="true"></i>')
+            }
+        }
+    });
+
+    
+})
+
+
+
+
+</script>
+
+{% endblock %}
+
+
+
+
+{% block pagination %}{% endblock %}
+

@@ -1,0 +1,98 @@
+{% if perms.app.view_category %}
+
+{% for account in accounts %}
+
+ <li class="li_main_row" id="id_{{account.Code}}">
+    
+    <details  id="open_file_id_{{account.id}}">
+    <summary class="open_file" id="summary_open_close_id_{{account.id}}"  data-state="{{account.id}}" folder_close> 
+    <div class="folder_details_and_action">
+        <div class="folder_details">
+            <i class="folder_icon fa fa-folder"></i>   {{ account.Account_Title }} <span>{{account.Code}}</span>
+        </div>
+    </div>
+    </summary>
+
+    <ul id="id_ul_{{account.Code}}">
+            <div class="control_account_div">
+                {% if account.category_set.all %}
+                {% include 'admin/product_master_tree.html' with accounts=account.category_set.all %}
+    
+                {% else %}
+                {% endif %}
+
+            </div>
+
+            {% if perms.app.view_productmaster %}
+            {% for i in account.productmaster_set.all %}
+            <li class="child_account" data-childid="{{i.id}}">
+            
+            
+            <a {% if perms.app.change_productmaster %} class="related-widget-wrapper-link change-related" id="change_id_productmaster"
+                data-href-template="/app/productmaster/__fk__/change/?_to_field=id&_popup=1" href="/app/productmaster/{{i.id}}/change/?_to_field=id&_popup=1"
+                title="Change selected category"   {% endif %}>
+                <i class="fa fa-cubes user_icon_account" aria-hidden="true"></i> {{i.item_name}} {{i.Code}}
+            </a>
+            
+
+          
+            {% if perms.app.delete_productmaster %}
+            <div class="del_open_acc">
+                <a   class="related-widget-wrapper-link change-related" id="delete_id_productmaster"
+                data-href-template="/app/productmaster/{{i.id}}/delete/?_to_field=id&_popup=1" href="/app/productmaster/{{i.id}}/delete/?_to_field=id&_popup=1"
+                title="delete selected productmaster"><i class="fa fa-times-circle open_acc_del_btn"></i></a>
+            </div>
+               
+            {% endif %}
+
+
+            </li>
+              
+            {% endfor %} 
+            {% endif %}
+
+        </ul>
+
+    
+  
+        
+    </details>
+
+    <div class="folder_action">
+        <div class="action_btn_flex">
+            
+            {% if perms.app.add_productmaster %}
+            <div class="act_btn act_btn_add add_open_account" data-id="{{account.id}}"><i class="fa fa-user-plus"></i></div>
+            {% endif %}
+
+            {% if perms.app.add_category %}
+            <div class="act_btn act_btn_add add_Main_account"  data-id="{{account.id}}"><i class="fa fa-plus"></i></div>
+            {% endif %}
+
+            {% if perms.app.change_category %}
+            <div class="act_btn act_btn_edit"  data-id="{{account.id}}">
+                <a class="related-widget-wrapper-link change-related" id="change_id_category"
+                data-href-template="/app/category/__fk__/change/?_to_field=id&_popup=1" href="/app/category/{{account.id}}/change/?_to_field=id&_popup=1"
+                title="Change selected category">
+                <i class="fa fa-edit"></i>
+                </a>
+            </div>
+            {% endif %}
+
+            {% if perms.app.delete_category %}
+            <div class="act_btn act_btn_trash"  data-id="{{account.id}}"><a href="/app/category/{{account.id}}/delete/"> <i class="fa fa-trash"></i></a></div>
+            {% endif %}
+        </div>
+    </div>
+
+
+</li>
+
+
+  
+   
+    
+
+{% endfor %}
+
+{% endif %}

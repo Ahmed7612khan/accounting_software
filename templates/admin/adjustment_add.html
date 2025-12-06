@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Party Receipt Adjustment</title>
+    <style>
+
+         :root {
+              --web_color_var: {{web_color}};
+              --web_color_tranf : {{web_color}}{{hls}};
+        }
+
+        body {
+            font-family: Arial;
+            background: #f7f7f7;
+        }
+
+        .window-box {
+                width: auto;
+                background: white;
+                padding: 20px;
+                box-shadow: 0 0 8px #ccc;
+        }
+
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .title-label {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .group-box {
+            border: 1px solid #aaa;
+            padding: 10px;
+            margin-top: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            
+        }
+
+        table th, table td {
+            border: 1px solid #ccc;
+            padding: 5px;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        th{
+            background-color: var(--web_color_var);
+            color: white;
+        }
+
+
+        .amount-input {
+            width: 80px;
+            text-align: right;
+        }
+
+        .btn-row {
+            margin-top: 15px;
+             display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn {
+            background: var(--web_color_var);
+            color: white;
+            padding: 8px 18px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn:hover {
+            background: #005a9e;
+        }
+
+        .total-box {
+            font-weight: bold;
+            font-size: 16px;
+            text-align: right;
+            background: #d6d6d6;
+            padding: 12px 17px;
+            width: fit-content;
+        }
+
+        .green {color: green;}
+        .red {color: red;}
+
+
+        .grp_select_row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                   margin: 0px 0px 7px 0px;
+                gap: 19px;
+            }
+
+            .select_box > label {
+                width: 175px;
+                display: block;
+            }
+
+            .select_box {
+                display: flex;
+                align-items: center;
+                gap: 11px;
+                width: 100%;
+            }
+
+            .form-select {
+                height: 38px;
+                width: 100%;
+                border: 1px solid #dedede;
+                border-radius: 4px;
+            }
+
+            input {
+                height: 38px;
+                border: 1px solid #dedede;
+                border-radius: 4px;
+                padding: 0px 9px;
+          
+            }
+
+            .grp_box_net_total {
+                display: flex;
+                justify-content: end;
+                background: #f9f9f9;
+            }
+
+            .grp_title > h4 {
+                margin: 0px 0px;
+            }
+
+            .add_green {
+    color: #00c212;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.less_red {
+    color: #c20000;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+
+.party_and_date_flex {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.grp_inp_box {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.party_readonly_name {
+    width: 100%;
+    background: #fbfbfb;
+    font-size: 20px;
+}
+
+
+.w-100 {
+    width: 100%;
+}
+
+
+.tabel_overflow{
+    overflow-x: scroll;
+}
+
+.adjust_type_cls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.adjust_type_cls > label {
+    white-space: nowrap;
+}
+
+input[readonly] {
+    background: #e7e7e7;
+    border: 1px solid #bcbcbc;
+}
+
+.adjust_amt {
+    background: #d6d6d6;
+    width: fit-content;
+    padding: 12px 9px;
+    font-weight: bold;
+}
+
+.to-total-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+
+.loading_spin {
+    font-size: 19px;
+    color: #d83200;
+}
+@media screen and (max-width:600px) {
+    .grp_select_row {
+ 
+    flex-direction: column;
+    align-items: end;
+    gap: 4px;
+}
+
+.select_box {
+  
+    flex-direction: column;
+    align-items: baseline;
+    gap: 5px;
+}
+
+.select_box_val > input {
+    
+ width: -webkit-fill-available;
+}
+
+.select_box_val{
+    width: 100%;
+}
+
+
+.party_and_date_flex{
+        flex-direction: column;
+    align-items: end;
+}
+
+.top-row{
+        flex-direction: column;
+    gap: 10px;
+}
+
+
+.to-total-box {
+  
+    flex-direction: column;
+    gap: 2px;
+}
+
+
+.adjust_amt {
+  
+    width: 100%;
+}
+
+
+}
+
+    </style>
+
+    <link href="/static/admin/css/vendor/select2/select2.css" type="text/css" rel="stylesheet">
+</head>
+<body>
+
+<form id="myForm" method="POST">
+    {% csrf_token %}
+<div class="window-box">
+
+    <div class="top-row">
+        <div class="title-label">Party {{get_trans.voucher.Voucher_Method}}</div>
+        <div class="adjust_type_cls">
+            <label>Adjustment Type: </label>
+            <select id="adjust_type"  name="adjust_type" class="form-select">
+                <option value="Advance">Advance</option>
+                <option value="Against Invoice" selected>Adjust Against Invoice</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Party Info -->
+    <div class="group-box">
+        
+        <div class="party_and_date_flex">
+            <div class="grp_inp_box w-100">
+                <label>Party:</label>
+                <input class="party_readonly_name" type="text" readonly value="{{ get_trans.account.Account_Name}} | {{ get_trans.account.Code}}">
+    
+            </div>
+            <div class="grp_inp_box">
+                <label style="margin-left:30px;">Date:</label>
+                {% now "Y-m-d" as current_date %}
+                <input type="date" name="adjust_date" id="voucher_date" value="{{ current_date }}">
+    
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Add / Less Section -->
+    <div class="group-box">
+    
+        <div class="grp_box_net_total">
+            <div class="total-box">
+                Adjust Amount: <span id="adjust_amount">{{currency}}{{get_trans.amount_in_humnaize}}</span>
+                <input type="hidden" id="adjust_amount_val" value="{{get_trans.amount}}">
+            </div>
+
+        </div>
+
+        
+        <div class="grp_box_select">
+            <div class="grp_title">
+                <h4 class="add_green">ADD</h4>
+            </div>
+            <div class="grp_select_row">
+                <div class="select_box">
+                    <label>Income Tax:</label>
+                    <select name="income_tax_acc" class="form-select">
+                        <option value="" selected>---------</option>
+                        {% for i in get_all_open_acc %}
+                        <option value="{{i.id}}">{{i.Account_Name}} | {{i.Code}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="select_box_val">
+                    <input type="number" name="income_tax_val" id="income_tax" value="0">
+    
+                </div>
+
+            </div>
+            <div class="grp_select_row">
+                <div class="select_box">
+                    <label>Short Payment:</label>
+                    <select name="short_payment_acc" class="form-select">
+                        <option value="" selected>---------</option>
+                        {% for i in get_all_open_acc %}
+                        <option value="{{i.id}}">{{i.Account_Name}} | {{i.Code}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="select_box_val">
+                    <input type="number" name="short_payment_val" id="short_payment" value="0">
+    
+                </div>
+
+            </div>
+          
+
+        </div>
+
+
+        <div class="grp_box_select">
+            <div class="grp_title">
+                <h4 class="less_red">LESS</h4>
+            </div>
+            <div class="grp_select_row">
+                <div class="select_box">
+                    <label>Excess Payment:</label>
+                    <select name="excess_payment_acc" class="form-select">
+                        <option value="" selected>---------</option>
+                        {% for i in get_all_open_acc %}
+                        <option value="{{i.id}}">{{i.Account_Name}} | {{i.Code}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="select_box_val">
+                    <input type="number" name="excess_payment_val" id="excess_payment" value="0">
+    
+                </div>
+
+            </div>
+           
+          
+
+        </div>
+
+        <div class="grp_box_net_total">
+            <div class="total-box">
+                Net Amount: <span id="net_amount">{{currency}}{{get_trans.amount_in_humnaize}}</span>
+                <input type="hidden" name="net_amount" id="net_amount_val" value="{{get_trans.amount}}">
+            </div>
+
+        </div>
+
+
+    </div>
+
+    <!-- Invoice List -->
+    <div class="group-box tabel_overflow" >
+        <table id="invoiceTable">
+            <thead>
+                <tr>
+                    <th>Select</th>
+                    <th>Invoice No</th>
+                    <th>Date</th>
+                    <th>Inv Amount</th>
+                    <th>Adj Before</th>
+                    <th>Balance</th>
+                    <th>Effect</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for inv in all_unpaid_invoice %}
+                <tr>
+                    <td>
+                        <input type="checkbox" name="adjust_select" class="row-select" data-rowid="{{inv.id}}"  value="No">
+                        <input type="hidden" name="inv_id_val" id="inv_id" data-rowid="{{inv.id}}" value="{{inv.id}}">
+                    </td>
+                    <td>{{ inv.Voucher_Number }}</td>
+                    <td>{{ inv.invoice_date }}</td>
+                    <td>{{currency}}{{ inv.Invoice_Amount }}</td>
+                    <td>{{currency}}{{ inv.Pay_Amount }}</td>
+                    <td>
+                        {{currency}}{{ inv.Balance }}
+                        <input type="hidden" id="balance_id_{{inv.id}}" data-rowid="{{inv.id}}" value="{{inv.balance}}">
+
+                    </td>
+                    <td>{{ inv.Invoice_Type }}</td>
+
+                    <td><input type="number" name="adjust_amount" readonly data-rowid="{{inv.id}}" id="adjust_amount_id_{{inv.id}}" class="amount-input adjust-amount" value="0"></td>
+                </tr>
+                {% endfor %}
+
+                {% for inv in get_all_unpaid_adjustment %}
+                <tr>
+                    <td>
+                        <input type="checkbox" name="ad_adjust_select" class="row-select" data-rowid="ad{{inv.id}}"  value="No">
+                        <input type="hidden" name="ad_inv_id_val" id="inv_id" data-rowid="ad{{inv.id}}" value="{{inv.id}}">
+                    </td>
+                    <td>{{ inv.voucher_number }}</td>
+                    <td>{{ inv.date }}</td>
+                    <td>{{currency}}{{ inv.Net_total }} {{inv.net_total}}</td>
+                    <td>{{currency}}{{ inv.Pay_Amount }} {{inv.total_adjusted}}</td>
+                    <td>
+                        {{currency}}{{ inv.balance }}
+                        <input type="hidden" id="balance_id_ad{{inv.id}}" data-rowid="ad{{inv.id}}" value="{{inv.balance}}">
+
+                    </td>
+                    <td>{{ inv.voucher_type }}</td>
+
+                    <td><input type="number" name="ad_adjust_amount" readonly data-rowid="ad{{inv.id}}" id="adjust_amount_id_ad{{inv.id}}" class="amount-input ad_inv_adjust_amount " value="0"></td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+        </table>
+
+        <div class="to-total-box">
+            <div class="adjust_amt">
+                To Be Adjust: <span id="to_adjust">{{currency}}{{get_trans.amount_in_humnaize}}</span>
+                <input type="hidden" name="to_adjust_val" id="to_adjust_val" value="{{get_trans.amount}}">
+            </div>
+            <div class="adjust_amt">
+                Total Adjusted: <span id="total_adjusted">{{currency}}0.0</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="btn-row">
+        <button class="btn">Save & Print</button>
+        <div class="loading_spin"></div>
+        <button class="btn">Save</button>
+
+    </div>
+
+</div>
+
+</form>
+
+  <script src="https://code.jquery.com/jquery-3.7.0.js" integrity="sha256-JlqSTELeR4TLqP0OG9dxM7yDPqX1ox/HfgiSLBj8+kM=" crossorigin="anonymous"></script>
+
+  <script src="/static/admin/js/vendor/select2/select2.full.js"></script>
+
+<script>
+
+    $(".form-select").select2()
+
+    function humanizeNumber(num) {
+        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
+
+    function calculateTotals() {
+        let toAdjust = parseFloat(document.getElementById("adjust_amount_val").value || 0);
+        // document.querySelectorAll(".adjust-amount").forEach((input, index) => {
+        //     let row = input.closest("tr");
+        //     let isChecked = row.querySelector(".row-select").checked;
+        //     if (isChecked) {
+        //         toAdjust += parseFloat(input.value || 0);
+        //     }
+        // });
+
+        let income = parseFloat(document.getElementById("income_tax").value || 0);
+        let shortPay = parseFloat(document.getElementById("short_payment").value || 0);
+        let excess = parseFloat(document.getElementById("excess_payment").value || 0);
+
+        var balance_adjust = 0
+        $(".ad_inv_adjust_amount").each(function(index , val){
+            balance_adjust += parseFloat($(this).val())
+        })
+
+        let netAmount = toAdjust + income + shortPay + balance_adjust - excess;
+
+        // document.getElementById("to_adjust").innerText = toAdjust.toFixed(2);
+        $("#net_amount_val").val(netAmount.toFixed(2))
+        document.getElementById("net_amount").innerText = humanizeNumber(netAmount.toFixed(2)) ;
+
+         let net_amount_val = parseFloat($("#net_amount_val").val() || 0);
+        var total_payment_adjust = 0
+        $(".adjust-amount").each(function(index , val){
+            total_payment_adjust += parseFloat($(this).val())
+        })
+
+        var to_be_ad = net_amount_val - total_payment_adjust
+
+        $("#to_adjust_val").val(to_be_ad)
+        $("#to_adjust").text(`{{currency}}${humanizeNumber(to_be_ad)}`)
+        $("#total_adjusted").text(`{{currency}}${humanizeNumber(total_payment_adjust)}`)
+
+    }
+
+    // document.querySelectorAll(".row-select, .adjust-amount").forEach(el => {
+    //     el.addEventListener("input", calculateTotals);
+    //     el.addEventListener("change", calculateTotals);
+    // });
+
+    document.querySelectorAll("#income_tax, #short_payment, #excess_payment").forEach(el => {
+        el.addEventListener("input", calculateTotals);
+    });
+
+
+    
+$(".row-select").click(function(){
+    let _id = $(this).data('rowid');
+    var balace = parseFloat($("#balance_id_"+_id+"").val())
+    if ($(this).is(':checked')) {
+        $("#adjust_amount_id_"+_id+"").removeAttr('readonly')
+        $("#adjust_amount_id_"+_id+"").val(balace)
+        $(this).val("Yes")
+        
+    }
+    else{
+        $("#adjust_amount_id_"+_id+"").attr('readonly' , 'readonly')
+        $("#adjust_amount_id_"+_id+"").val(0)
+        $(this).val("No")
+    }
+
+    $("#adjust_amount_id_"+_id+"").removeAttr('style')
+    calculateTotals()
+})
+
+
+$(".adjust-amount").change(function(){
+
+    var _id = $(this).data("rowid")
+    var this_val = parseFloat($(this).val())  
+    var balace = parseFloat($("#balance_id_"+_id+"").val())
+    
+    if (this_val > balace || this_val < 0){
+         $(this).attr('style' , 'border:1px solid #ea0000;background:#ffdede')
+         $(this).val(0)
+    }
+    else{
+        $(this).removeAttr('style')
+
+    }
+
+    calculateTotals()
+})
+
+
+
+</script>
+
+
+
+<script>
+document.getElementById("myForm").addEventListener("submit", function(event) {
+    event.preventDefault();
+    $('.loading_spin').text("Loading...")
+    let formData = new FormData(this);
+
+    fetch("", {
+        method: "POST",
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            // send message to parent window
+            $('.loading_spin').text('')
+            window.parent.postMessage("form-submitted", "*");
+        }
+    }).catch(err => {
+         $('.loading_spin').text(err)
+    });
+});
+</script>
+
+</body>
+</html>

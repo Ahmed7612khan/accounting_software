@@ -1,0 +1,704 @@
+body {
+    color: #e1e1e0;
+    background-color: #2d2d2d;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+  }
+  
+  /* Track */
+  ::-webkit-scrollbar-track {
+    background: #333333; 
+  }
+   
+  /* Handle */
+  ::-webkit-scrollbar-thumb {
+    background: #888; 
+  }
+  
+  /* Handle on hover */
+  ::-webkit-scrollbar-thumb:hover {
+    background: #555; 
+  }
+
+  
+
+
+a:focus,
+a:hover {
+  color: #ffffff !important;
+}
+a:link,
+a:visited {
+  color: #6392a7;
+}
+thead th a:link,
+thead th a:visited {
+  color: #bfbfbf;
+}
+table {
+  border-color: #4c4d4b;
+}
+.add_container > a {
+  color: rgb(236, 236, 236);
+ }
+ 
+table thead th {
+  background: #333333 !important;
+  color: #e1e1e0 !important;
+}
+table thead th.sorted {
+  background-color: #464646 !important;
+}
+table td,
+table th {
+  border-bottom: 1px solid #4c4d4b !important;;
+  border-top: 1px solid #787878 !important;;
+
+}
+tr:nth-child(odd),
+.row-form-errors {
+  background-color: rgb(34 34 34) !important;;
+}
+tr:nth-child(even),
+tr:nth-child(even) .errorlist,
+tr:nth-child(odd) + .row-form-errors,
+tr:nth-child(odd) + .row-form-errors .errorlist {
+  background-color: #121212 !important;;
+}
+.module,
+#changelist {
+  background-color: #242424;
+}
+#header {
+  background-color: #254656;
+}
+div.breadcrumbs {
+  background-color: #4d6673;
+}
+#content-related {
+  background-color: #333333;
+}
+#content-related .module h2 {
+  color: #666666;
+}
+#changelist .paginator {
+  background-color: transparent;
+}
+#changelist #toolbar {
+  background-color: #333333;
+  border-top: 1px solid #4c4d4b;
+  border-bottom: 1px solid #4c4d4b;
+}
+#changelist #toolbar form input {
+  color: #ffffff;
+}
+#changelist .toplinks {
+  border-bottom-color: #4c4d4b;
+}
+#toolbar form #searchbar {
+  border-color: #4c4d4b;
+  background-color: #242424;
+}
+#changelist-filter {
+  background: #333333;
+}
+#recent-actions-module {
+  background: #333333;
+}
+a:link,
+a:visited {
+  color: #45758a;
+}
+.module h2,
+.module caption,
+.inline-group h2 {
+  background-color: #33424a;
+}
+.quiet,
+a.quiet:link,
+a.quiet:visited {
+  color: #d8d8d8;
+}
+#changelist #toolbar form input[type="submit"],
+#changelist .actions .button {
+  color: #ffffff;
+  background-color: #6b6b68;
+}
+#changelist .actions select {
+  color: #ffffff;
+  background-color: #6b6b68;
+}
+#changelist .actions {
+  background: none;
+  color: #ffffff;
+}
+.row1 {
+  background: #292929;
+}
+.row2 {
+  background: #242424;
+}
+fieldset.collapsed h2 {
+  background: #333333;
+}
+input[type="text"],
+input[type="date"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="tel"],
+textarea,
+select,
+.vTextField {
+  background: #303030 !important;
+  color: #ffffff;
+  border: 1px solid #646464 !important;
+}
+label,
+.required label,
+label.required {
+  color: #e1e1e0;
+}
+.submit-row {
+  background-color: transparent;
+}
+.img-invertable {
+  filter: invert(0.7);
+}
+fieldset a {
+  color: #cff0ff !important;
+}
+.inline-related h3 {
+  background: transparent;
+}
+.inline-related fieldset {
+  background-color: #333333;
+}
+.inline-group div.add-row,
+.inline-group .tabular tr.add-row td {
+  background-color: #464646;
+}
+table thead th .text a:focus,
+table thead th .text a:hover {
+  background-color: #464646;
+}
+.form-row {
+  border-bottom: 1px solid #4c4d4b;
+}
+fieldset.collapsed {
+  border: none;
+}
+.submit-row {
+  padding: 12px 0;
+  border: none;
+}
+#nav-sidebar {
+  border-right: 1px solid #454d55;
+  background-color: inherit;
+}
+.toggle-nav-sidebar {
+  background-color: #313131;
+  outline: none;
+  border: none;
+}
+.toggle-nav-sidebar:hover,
+.toggle-nav-sidebar:focus {
+  background-color: #424242;
+  outline: none;
+  border: none;
+}
+
+#content , .content {
+    /* background: #121212 !important; */
+    background: #2d2d2d !important;
+}
+
+
+
+
+#content.colM > #content-main  {
+    float: none;
+    width: auto;
+   
+    background: #2d2d2d !important;
+    padding: 30px 30px !important;
+    border-radius: 20px;
+    box-shadow:none !important;
+    margin-bottom: 65px;
+}
+
+
+
+
+#content.colMS > #content-main  {
+
+    background: #2d2d2d !important;
+    padding: 30px 30px !important;
+    
+}
+
+
+
+#content > #content-main  {
+
+    background: #242424 !important;
+    box-shadow:none !important;
+
+}
+
+
+
+
+
+
+.admin-interface #header {
+    
+    color: var(--admin-interface-header-text-color);
+}
+
+.admin-interface.foldable-apps [class^="app-"].module.foldable-apps-ready {
+    visibility: visible;
+
+}
+
+
+.admin-interface a:link, .admin-interface a:visited {
+    color: #ffffff !important;
+}
+
+
+
+.admin-interface.foldable-apps [class^="app-"].module > table > caption > a {
+  color: var(--admin-interface-module-text-color) !important;
+}
+
+
+
+.invoice_view_btn > a:link {
+  color: var(--admin-interface-module-text-color) !important;
+}
+
+
+.invoice_view_btn > a:visited {
+  color: var(--admin-interface-module-text-color) !important;
+}
+
+
+.messagelist > li > a:link , .messagelist > li > a:visited {
+  color: #70bf2b !important;
+}
+
+#nav-sidebar {
+    background-color: #2d2d2d !important;
+}
+
+
+fieldset {
+   
+    background: #202020 !important;
+    box-shadow: 0px 5px 15px 3px #2e2e2e !important;
+
+}
+
+
+
+.submit_btn_group {
+  background: black !important;
+
+}
+
+
+
+.form-row {
+    overflow: hidden;
+    padding: 10px;
+    font-size: 13px;
+    border-bottom: 1px solid #424242 !important;
+    background: #202020 !important;
+}
+
+
+.aligned label + p, .aligned label + div.help, .aligned label + div.readonly {
+ 
+    background: #313131 !important;
+}
+
+.select2-container--default .select2-selection--single {
+    background-color: #303030  !important;
+    border: 1px solid #c5c5c5;
+    border-radius: 4px;
+    height: 38px;
+    padding: 5px 0px;
+}
+
+.select2-container--default .select2-selection--single {
+    border: 1px solid #5a5a5a !important;
+     
+}
+
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    color: #fff !important;
+    line-height: 28px;
+}
+
+
+.admin-interface .related-widget-wrapper {
+
+    background: #000000 !important;
+    border: 1px solid #8b8b8b !important;
+    
+}
+
+.submit-row {
+    background-color: #242424 !important;
+}
+
+.admin-interface.sticky-submit.change-form .submit-row:last-of-type {
+
+    border-top: 1px solid #646464 !important;
+}
+
+
+.select2-dropdown {
+    background-color: #6b6b68 !important;
+   
+}
+
+
+.select2-container--default .select2-results__option[aria-selected=true] {
+    background-color: #000 !important;
+}
+
+
+.admin-interface #toggle-nav-sidebar {
+
+    background-color: #000000 !important;
+    color: white !important;
+    border: 1px solid #7a7a7a !important;
+    -webkit-box-shadow: 4px 2px 8px -4px #DBDBDB;
+    -moz-box-shadow: 4px 2px 8px -4px #DBDBDB;
+    box-shadow: none !important;
+    /* transition: left .3s; */
+}
+
+
+#result_list > tbody th, #result_list > tbody td {
+    font-size: 13px;
+    line-height: 16px;
+    border-bottom: 1px solid #585858 !important;
+    
+}
+
+
+.inline-group {
+    box-shadow: 0px 5px 15px 3px #1e1e1e !important;
+    padding: 30px;
+    background: #202020 !important;
+}
+
+
+#changelist .paginator {
+    background-color: #222222 !important;
+}
+
+
+
+
+#changelist .paginator {
+    color: var(--body-quiet-color);
+    border-bottom: 1px solid #000000 !important;
+    overflow: hidden;
+    border-top: 1px solid #434343  !important;
+}
+
+
+.object-tools a:link, .object-tools a:visited {
+ 
+    border: 5px solid #2d2d2d !important;
+}
+
+
+.admin-interface #changelist-filter .admindatefilter {
+    border-bottom: 1px solid #323232;
+}
+
+#changelist-filter h3 {
+   
+    color: #959595;
+}
+h1 {
+   
+    color: #bfbfbf;
+}
+
+
+
+.admin-interface .paginator a, .admin-interface .paginator a:link, .admin-interface .paginator a:visited {
+  background-color: #4a4a4a;
+}
+
+
+.filter_child_div {
+  display: flex;
+  position: sticky;
+  width: auto;
+  background: #242424 !important;
+}
+
+
+ /* Track */
+ .changelist_parent_div::-webkit-scrollbar-track {
+  background: #353535; 
+}
+ 
+/* Handle */
+.changelist_parent_div::-webkit-scrollbar-thumb {
+  background: #353535 !important; 
+}
+
+/* Handle on hover */
+.changelist_parent_div::-webkit-scrollbar-thumb:hover {
+  background: #555 !important; 
+}
+
+
+#changelist-filter {
+  background: #242424 !important;
+  
+}
+
+
+.changelist_parent_div {
+
+  background: #242424 !important;
+}
+
+
+.Cn_list_in_cs:hover {
+
+  background: #000000 !important;
+
+  border: 1px dashed #9f9f9f !important;
+}
+
+
+.admin-interface #nav-sidebar .current-model {
+  background: #484848 !important;
+} 
+
+
+.row {
+  background: #1a1a1a !important;
+ 
+}
+
+
+
+
+.show_order_list_empty {
+  background: #000000 !important;
+  border: 2px dashed #3a3a3a !important;
+
+}
+
+
+
+.left_side_company_details > .name {
+  border-bottom: 1px solid #484848 !important;
+
+}
+
+
+.right_side_reseller_details > .name {
+  border-bottom: 1px solid #484848 !important;
+}
+
+
+
+.from_active_row {
+  background: black !important;
+}
+
+
+
+
+.seprator_line {
+  background: #303030 !important;
+  margin: 20px 0px !important;
+}
+
+
+.details {
+  background: #020202 !important; 
+
+}
+
+
+.attachment_row {
+  background: #1a1a1a !important;
+
+}
+
+
+.attachment_div {
+  background: #000000 !important;
+  color: #b7b7b7;
+  border: 2px dashed #545454 !important;
+
+}
+
+
+.attachment_div > label {
+
+  background: black !important;
+}
+
+table.Order_list_main_table td {
+  border: 1px solid #505050 !important;
+}
+
+
+tbody#expense_body_pdf > tr > td {
+  padding: 11px 6px;
+  border: 1px solid #5e5e5e !important;
+}
+
+
+.total_tabel td {
+  border: 1px solid #484848 !important;
+  padding: 8px 20px;
+}
+
+
+
+.check_Main_container {
+
+  background: black !important;
+ 
+}
+
+.signle_check_input_box {
+  border-bottom: 1px solid #545454 !important;
+}
+
+.select2-container--default .select2-selection--multiple {
+  background-color: black !important;
+}
+
+
+.select2-container--default .select2-selection--single {
+  
+}
+
+
+div#main_card_parent_div {
+  background: #484848 !important;
+
+}
+
+.left_side_filter {
+  background: #484848 !important;
+ 
+}
+
+
+.header_area {
+
+  background: #484848 !important;
+}
+
+.BarCode_img_box > img {
+  
+  filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.6) !important;
+}
+
+
+.all_card_main_div {
+  background: #292929 !important;
+}
+
+
+
+
+.main_amount_inp_box > input {
+  border: none !important;
+  color: #870000 !important;
+  background: #b1000038 !important;
+}
+
+
+input#main_cheque_inp {
+  background: none !important;
+  border: none !important;
+}
+
+.border_none {
+  border: none !important;
+}
+
+
+svg#barcode > rect {fill: #000000 !important;}
+
+svg#barcode > g > rect {
+    fill: #b3b3b3  !important;
+}
+
+svg#barcode > g > text {
+    fill: white !important;
+}
+
+button#reset {
+  color: #858585;
+}
+
+
+
+.check_input_box > label {
+  color: black !important;
+}
+
+
+.ibn_number_txt {
+
+  color: #646464 !important;
+}
+
+
+li.select2-selection__choice {
+  color: darkgrey !important;
+}
+
+.select2-container--default .select2-selection--multiple .select2-selection__choice {
+  background-color: #303030 !important;
+  border: 1px solid #444 !important;
+}
+
+
+.cheque_line_seprator {
+  border-bottom: 2px dashed #444444 !important;
+ 
+}
+
+
+.date_now {
+  color: #8f8f8f;
+}
+
+
+.main.shifted > #nav-sidebar {
+  
+  background: #2d2d2d !important;
+}
+
+nav#nav-sidebar th, nav#nav-sidebar td {
+  background: #343434 !important;
+}
+
+
+select#main_select_voucher_method , select#main_select_bank {
+  background: rgb(0, 0, 0) !important;
+}

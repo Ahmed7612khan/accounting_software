@@ -1,0 +1,307 @@
+body {
+	font-size: 1rem;
+	background: #f5f5f5;
+  }
+  
+  .tree {
+	position: relative;
+	background: white;
+
+	padding: 30px;
+	font-family: 'Roboto Mono', monospace;
+	font-size: .85rem;
+	font-weight: 400;
+	line-height: 1.5;
+	color: #212529;
+	
+	span {
+	  font-size: 13px;
+	  font-style: italic;
+	  letter-spacing: .4px;
+	  color: #a8a8a8;
+	}
+	
+	.fa-folder-open, .fa-folder {
+		color: #ffbd35;
+        font-size: 23px;
+	}
+	
+	.fa-html5 {
+	  color: #f21f10;
+	}
+	
+	ul {
+	  padding-left: 5px;
+	  list-style: none;
+	  
+	  li {
+		position: relative;
+		padding-top: 5px;
+		padding-bottom: 5px;
+		padding-left: 15px;
+		-webkit-box-sizing: border-box;
+		-moz-box-sizing: border-box;
+		box-sizing: border-box;
+		user-select:none;
+		list-style: none;
+		
+		details{
+			width: 100%;
+		  summary {outline:none; font-size: 15px; display: flex;
+			align-items: center;
+			gap: 6px;}
+		  summary::-webkit-details-marker {
+			display:none;
+			
+		  }
+		  
+		  &[open] > summary .folder_icon:before{
+			content:"\f07c";
+		
+		  }
+		  
+		  &[disabled] > summary{
+			cursor:not-allowed;
+			
+			& .folder_icon:before{
+			  content:"\f65d";
+			  color:#7f96ae;
+			}
+		  }
+		}
+		
+		&:before {
+		  position: absolute;
+		  top: 15px;
+		  left: 0;
+		  width: 10px;
+		  height: 1px;
+		  margin: auto;
+		  content: '';
+		  background-color: #666;
+		}
+		
+		&:after {
+		  position: absolute;
+		  top: 0;
+		  bottom: 0;
+		  left: 0;
+		  width: 1px;
+		  height: 100%;
+		  content: '';
+		  background-color: #666;
+		}
+		
+		&:last-child:after {
+		  height: 15px;
+		}
+	  }
+	  
+	  a {
+		cursor: pointer;
+		
+		&:hover {
+		  text-decoration: none;
+		}
+	  }
+	}
+  }
+
+
+
+details > summary {
+    list-style-type: none;
+}
+
+details[open] > summary {
+    background: #ffbd3521;
+    padding: 3px 4px;
+}
+
+
+details > summary::before {
+    content: '▶';
+	font-size: 14px;
+}
+
+details[open] > summary::before {
+    content: '▼';
+	font-size: 20px;
+}
+
+
+
+li.child_account > i {
+    font-size: 24px;
+}
+
+li.child_account {
+    font-size: 15px;
+}
+
+
+
+.folder_action {
+    display: flex;
+	position: absolute;
+    right: 0;
+}
+
+.action_btn_flex {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.folder_details_and_action {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+
+.act_btn {
+	width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+
+.act_btn_add {
+    background: #00c487;
+    color: white;
+}
+
+.act_btn_edit {
+    background: #00d4d4;
+    color: white;
+}
+
+.act_btn_trash {
+    background: #ff5959;
+    color: white;
+}
+
+.main_container {
+    display: flex;
+    gap: 10px;
+}
+
+
+.left_side_tree {
+    width: 40%;
+    background: white;
+}
+
+.rigth_side_form {
+    width: 60%;
+    background: white;
+    padding: 11px 15px;
+}
+
+
+
+.main_container fieldset {
+	width: auto;
+    background: white !important;
+    box-shadow: none;
+    padding: 0px 0px;
+}
+
+
+.li_main_row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+}
+
+
+.add_account_modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    transition: 250ms;
+    background: #dedede;
+    border-radius: 5px;
+    width: 450px;
+	z-index: 1000;
+}
+
+.add_account_modal fieldset {
+    width: auto;
+    box-shadow: none;
+    padding: 0px;
+	margin: 0px;
+}
+
+.form-row.field-Code.field-Control_Account.field-Account_Title {
+    display: flex;
+    flex-direction: column;
+}
+
+.add_account_modal .submit-row {
+    margin: 0px;
+}
+
+
+.drop_back {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    background: #00000073;
+    height: 100%;
+    width: 100%;
+    z-index: 100;
+	display: none;
+}
+
+
+.modal_header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 9px;
+}
+
+.modal_close_btn_icon {
+    font-size: 22px;
+    color: black;
+	cursor: pointer;
+}
+
+.header_title {
+    font-size: 21px;
+    font-weight: bold;
+}
+
+
+li.child_account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+}
+
+.user_icon_account {
+    font-size: 22px;
+}
+
+.open_acc_del_btn {
+
+    color: #ff7989;
+}
+
+
+.act_btn_trash > a {
+    color: white !important;
+}
+

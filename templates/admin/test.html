@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comma-Separated Number Input</title>
+    <style>
+        input {
+            width: 200px;
+            padding: 8px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+    <label for="numberInput">Enter a number:</label>
+    <input type="text" id="numberInput" placeholder="0" oninput="formatNumberInput(this)">
+
+    <script>
+        function formatNumberInput(input) {
+            // Remove non-digit characters, except for the decimal point
+            let value = input.value.replace(/,/g, '');
+            
+            // Format the number with commas
+            input.value = Number(value).toLocaleString('en-US');
+            console.log(getNumericValue(input))
+            
+        }
+
+        function getNumericValue(input) {
+            // Remove commas and parse as a number
+            return parseFloat(input.value.replace(/,/g, ''));
+        }
+    </script>
+
+</body>
+</html>

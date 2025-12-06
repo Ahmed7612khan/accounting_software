@@ -1,0 +1,532 @@
+
+{% extends "admin/base_site.html" %}
+
+  
+
+{% block content %}
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+        
+        }
+        h1 {
+            color: #333;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+            position: sticky;
+            top: 0;
+                white-space: nowrap;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        select, input {
+            width: 100%;
+            padding: 5px;
+            height: 36px;
+            box-sizing: border-box;
+        }
+        .action-buttons {
+            margin: 20px 0;
+        }
+        button {
+            padding: 8px 15px;
+            margin-right: 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .add-row {
+            background-color: #2196F3;
+        }
+        .add-row:hover {
+            background-color: #0b7dda;
+        }
+
+        input {
+            height: 37px !important;
+            border: 1px solid #cacaca;
+            border-radius: 3px;
+        }
+        .form_save {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #ffffff;
+    padding: 8px 9px;
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    margin: 0px 0px !important;
+    z-index: 2000;
+}
+
+button#saveChanges {
+    background: #ff5e14;
+}
+
+button#addRow {
+    background: #238fcc;
+}
+
+button.removeRow {
+    background: no-repeat;
+    color: red;
+    font-size: 15px;
+    margin: 0px 0px;
+}
+
+.table_container {
+    background: white;
+    padding: 5px 9px;
+    border-radius: 8px;
+    overflow-x: scroll;
+}
+
+
+.indicate_commo_sty {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 7px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    /* width: 11px; */
+    overflow: hidden;
+
+}
+
+
+.indicate_commo_sty:hover {
+    width: auto;
+    overflow: visible;
+}
+
+.input_width {
+    width: 143px;
+}
+
+
+.indicate_green{
+    background: rgba(0, 255, 128, 0.364);
+    color: rgb(51, 139, 0);
+
+}
+
+.indicate_red{
+    background: rgba(255, 4, 0, 0.364);
+    color: rgb(139, 0, 0);
+
+}
+
+input[type=number] {
+    width: 100%;
+}
+
+td.flex_td {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+
+.ajx_err{
+    color: red;
+    margin: 0px;
+}
+
+
+td.awb_flex {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+}
+
+.success_awb {
+    color: green;
+    font-size: 16px;
+}
+
+.error_awb {
+    color: red;
+    font-size: 13px;
+}
+
+    </style>
+
+    <h1>Manifest Bulk Sheet </h1>
+    
+    
+    <div class="table_container">
+        <form action="/api/shipment_add/" method="post">
+            {% csrf_token %}
+
+        <table id="manifestTable">
+            <thead>
+                <tr>
+                    <th>S.NO</th>
+                    <th>Date</th>
+                    <th>AWB</th>
+                    <th>Total Weight</th>
+                    <th>Total PCS</th>
+                    <th>Type</th>
+                    <th>Reference</th>
+                    <th>Courier</th>
+                    <th>Country</th>
+                    <th>Shipper</th>
+                    <th>Third Party Cost</th>
+                    <th>Consignee</th>
+                    <th>Sale Account</th>
+                    <th>Purchase Account</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+            
+            </tbody>
+        </table>
+
+
+            
+        <div class="action-buttons form_save">
+
+                <div class="add_row_limit">
+                    <input type="number" value="1" id="add_row_limit">
+                </div>
+
+                <button type="button" id="addRow">Add Row</button>
+                <!-- <button type="button" id="exportExcel">Export to Excel</button> -->
+                <button type="submit" id="saveChanges">Save Changes</button>
+        </div>
+
+              
+        </form>
+
+    </div>
+    
+
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Add new row
+
+
+
+            function addrow(){
+                const tbody = $('#manifestTable tbody');
+                // const newRow = document.createElement('tr');
+
+               
+
+                var nodes = document.querySelectorAll('#manifestTable  .order_tr_row');
+                var first = nodes[0];
+                var last = nodes[nodes.length - 1];
+
+                if (last !== undefined) {
+                var length = parseInt(last.dataset.formindex)
+                }
+                else {
+                var length = 0
+
+                }
+             
+                
+                var append_row = `
+                    <tr class="order_tr_row" id="order_tr_row_${length+1}" data-formindex="${length + 1}">
+                        <td>${length + 1}</td>
+                        <td><input type="date" name="ship_date" value="${new Date().toISOString().substr(0, 10)}"></td>
+                        <td class="awb_flex"><input type="text" class="input_width awb_no_inp" placeholder="AWB Number" name="awb_number" id="awb_no_id_${length+1}" required data-rowid="${length+1}"><span class="awb_msg" id="awb_msg_${length+1}"></span> </td>
+
+                        <td><input  step="any" class="input_call_cls input_width" type="number" placeholder="Weight"  value="1" name="weight" id="weight_id_${length+1}" required data-rowid="${length+1}"></td>
+
+                        <td><input class="input_width" type="number" placeholder="PCS" value="1" name="pcs" id="pcs_id_${length+1}" required data-rowid="${length+1}"></td>
+                        <td>
+                            <select  class="input_call_cls" name="shipment_type" id="shipment_type_id_${length+1}" required data-rowid="${length+1}">
+                                <option selected value="">Select Type</option>
+                                {% for i in shipment_type %}
+                                <option value="{{i.0}}">{{i.0}}</option>
+                                {% endfor %}
+                        
+                            </select>
+                        </td>
+                        <td><input class="input_width" type="text" placeholder="Reference" name="reference" id="reference_id_${length+1}" data-rowid="${length+1}"></td>
+
+                         <td >
+                            <select class="input_call_cls third_party_acc" name="vendor" id="vendor_id_${length+1}" required data-rowid="${length+1}">
+                                <option selected value="">Select Vendor</option>
+                                {% for i in get_open_account %}
+                                    {% if i.Account_type == "Vendor" %}
+                                    <option value="{{i.id}}">{{i.Account_Name}}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                        </td>
+
+
+                        <td id="destination_td_${length+1}">
+                            <select class="input_call_cls" name="country" id="country_id_${length+1}"  required data-rowid="${length+1}">
+                                <option selected value="">Select Country</option>
+                                {% for i in cities %}
+                                    <option value="{{i.id}}">{{i.name}}</option>
+                                {% endfor %}
+                            
+                            </select>
+                        </td>
+
+                        <td>
+                            <select class="input_call_cls" name="shipper" id="shipper_id_${length+1}" required data-rowid="${length+1}">
+                                <option selected value="">Select Shipper</option>
+                                {% for i in get_open_account %}
+                                    {% if i.Account_type == "Customer" %}
+                                    <option value="{{i.id}}">{{i.Account_Name}}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            
+                            </select>
+                        </td>
+
+                        <td>
+                            <input  step="any" class="input_width" type="number" placeholder="Cost" name="tpl_cost" id="tpl_cost_id_${length+1}" required data-rowid="${length+1}">
+                        </td>
+
+
+                        <td><input class="input_width" type="text" placeholder="Consignee" name="consignee" id="consignee_id_${length+1}" data-rowid="${length+1}"></td>
+                       
+
+                        <td>
+                            <select name="sale_account" id="sale_account_id_${length+1}" required data-rowid="${length+1}">
+                                {% for i in get_open_account %}
+                                    {% if i.Account_type == "Sale" %}
+                                    <option value="{{i.id}}">{{i.Account_Name}}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                        </td>
+
+
+                        <td>
+                            <select name="purchase_account" id="purchase_account_id_${length+1}" required data-rowid="${length+1}">
+                                {% for i in get_open_account %}
+                                    {% if i.Account_type == "Purchase" %}
+                                    <option value="{{i.id}}">{{i.Account_Name}}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                        </td>
+                        
+                        <td class="flex_td"><button type="button" class="removeRow" id="del_btn_id_${length+1}" data-rowid="${length+1}"><i class="fa fa-trash-o removeRow"></i></button> 
+                        
+                        
+                        </td>
+
+                    </tr>
+                `
+
+                // `
+                // <div class="indicate_msg">
+                //             <div class="indicate_flex" id="indicate_msg_id_${length+1}">
+                //                 <i class="fa fa-spinner"></i>
+                //             </div>    
+                //         </div>`
+                
+                tbody.append(append_row);
+
+                $('select').select2()
+            }
+
+
+            for (let index = 0; index < 1; index++) {
+                addrow()
+                
+            }
+            
+            document.getElementById('addRow').addEventListener('click', function() {
+                var limits =  $("#add_row_limit").val()
+                for (let index = 0; index < limits; index++) {
+                    addrow()
+                }
+         
+            });
+            
+            // Remove row
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('removeRow')) {
+                    if (document.querySelectorAll('#manifestTable tbody tr').length > 1) {
+                        e.target.closest('tr').remove();
+                    } else {
+                        alert("You need to have at least one row in the table.");
+                    }
+                }
+            });
+            
+           
+          
+        });
+    </script>
+
+
+
+    <script>
+
+
+
+        function getRate(row_id) {
+            const payload = {
+            courier_id: $('#vendor_id_'+row_id+'').val(),
+            customer_id: $('#shipper_id_'+row_id+'').val(),
+            destination_id: $('#country_id_'+row_id+'').val(),
+            weight: $('#weight_id_'+row_id+'').val(),
+            shipment_type: $("#shipment_type_id_"+row_id+"").val(),
+            // csrfmiddlewaretoken: '{{ csrf_token }}'  // Include this if using POST
+            };
+
+            var target_indicate = $("#manifestTable #indicate_msg_id_"+row_id+"")
+       
+
+            if (payload.courier_id && payload.customer_id && payload.destination_id && payload.weight > 0 , payload.shipment_type){
+                $.ajax({
+                url: "/api/get-rate-api/",
+                type: "POST",
+                data: payload,
+                success: function (response) {
+                    console.log(response)
+                    if (response.status == "success"){
+
+                        $("#tpl_cost_id_"+row_id+"").val(response.data.vendor_charges)
+                        // target_indicate.html(`<div class="indicate_commo_sty indicate_green"><i class="fa fa-check-circle"></i> Ok Status</div>`)
+
+
+                    }else{
+                        $("#tpl_cost_id_"+row_id+"").val(null)
+                        //  target_indicate.html(`<div class="indicate_commo_sty indicate_red"><i class="fa fa-times-circle"></i> ${response.msg}</div>`)
+                    }
+
+
+          
+                },
+                error: function (xhr, status, error) {
+                    $("#tpl_cost_id_"+row_id+"").val(null)
+                    // target_indicate.html(`<div class="indicate_commo_sty indicate_red"><i class="fa fa-times-circle"></i> ${error}</div>`)
+                    // console.error("Error fetching rate:", error);
+                    // alert("Failed to fetch rate.");
+                }
+                });
+
+            }
+
+        }
+
+        // Optionally bind to a button
+        $('#manifestTable tbody').on('change', '.input_call_cls' , function () {
+            var rowid = $(this).data('rowid')
+            getRate(rowid);
+
+            
+        });
+    </script>
+
+
+
+    <script>
+
+        $('#manifestTable').on('change', '.third_party_acc' , function() {
+            var rowid = $(this).data('rowid')
+
+            console.log(rowid)
+
+            let thirdPartyId = $(this).val();
+            if (thirdPartyId) {
+                $.ajax({
+                    url: '/api/get-destinations/',
+                    data: {
+                        'third_party_id': thirdPartyId
+                    },
+                    success: function(response) {
+                        let html = '';
+                        if (response.type === 'Country Wise') {
+                            html += `<select class="input_call_cls" name="country" id="country_id_${rowid}"  required data-rowid="${rowid}">`;
+                            response.destinations.forEach(function(dest) {
+                                html += `<option value="${dest.id}">${dest.name}</option>`;
+                            });
+                            html += '</select>';
+                            console.log( response.destinations)
+                        } else if (response.type === 'Zone Wise') {
+                            html += `<select  class="input_call_cls" name="country" id="country_id_${rowid}"  required data-rowid="${rowid}">`;
+                            response.zones.forEach(function(zone) {
+                                zone.countries.forEach(function(desti){
+                                    html += `<option value="${desti.id}">${desti.name}</option>`;
+                                })
+                            });
+                            html += '</select>';
+                            console.log( response.zones)
+                        }
+                        $('#manifestTable #destination_td_'+rowid+'').html(html);
+
+                        $("#manifestTable #country_id_"+rowid+"").select2()
+                    },
+                    error: function(err) {
+                        console.log(err);
+                        $('#manifestTable #destination_td_'+rowid+'').html('<p class="ajx_err">'+err.responseJSON.error+'</p>');
+                    }
+                });
+            } else {
+                $('#manifestTable #destination_td_'+rowid+'').html('');
+            }
+        });
+
+
+
+        $('#manifestTable').on('change', '.awb_no_inp' , function() {
+            var _awb = $(this).val()
+            var rowid = $(this).data('rowid')
+            console.log(_awb)
+
+            if (_awb) {
+                $.ajax({
+                    url: '/api/check-awb-no/',
+                    data: {
+                        'awb': _awb
+                    },
+                    success: function(res) {
+                        if (res.reponse_type === 'success') {
+                            $('#manifestTable #awb_msg_'+rowid+'').html("<span class='success_awb'><i class='fa fa-check-circle'></i></span>");
+
+                        } else {
+                             $('#manifestTable #awb_msg_'+rowid+'').html("<span class='error_awb'><i class='fa fa-times-circle'></i> "+res.msg+"</span>");
+                        }
+
+                    },
+                    error: function(err) {
+                        console.log(err);
+                        $('#manifestTable #awb_msg_'+rowid+'').html("<span class='error_awb'><i class='fa fa-times-circle'></i> "+err.responseJSON.error+"</span>");
+                    }
+                });
+            } else {
+                $('#manifestTable #awb_msg_'+rowid+'').html('');
+            }
+        });
+
+
+
+        </script>
+
+{% endblock %}

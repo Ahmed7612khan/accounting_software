@@ -1,0 +1,915 @@
+body {
+    background: #dfdfdf;
+    font-family: sans-serif;
+}
+
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Firefox */
+input[type=number] {
+  -moz-appearance: textfield;
+}
+
+
+.select2-dropdown{
+    width: 277px !important;
+}
+
+
+label {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+
+input[readonly] {
+    background: #efefef !important;
+    cursor: no-drop;
+}
+
+.row {
+    background: white;
+    padding: 19px 17px;
+    border-radius: 23px;
+    width: 920px;
+    margin: auto;
+
+}
+
+.from_active_row{
+
+    background: white;
+    padding: 17px;
+    border-radius: 12px;
+    width: 920px;
+    margin: auto;
+ 
+
+}
+
+.inovice_header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.sheet_qr_code {text-align: end;}
+
+.sheet_qr_code > img {
+    width: 135px;
+    height: 135px;
+    object-fit: contain;
+}
+
+.heading > h2{
+    text-align: center;
+}
+
+p {
+    margin: 0px;
+}
+
+.logo > img {
+    width: 70px;
+    height: 70px;
+    object-fit: contain;
+    border-radius: 11px;
+    background: #ffffff;
+    padding: 5px;
+}
+
+
+.main_maximo_logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #f7f7f7;
+    padding: 6px 10px;
+    border-radius: 12px;
+}
+
+.com_name {
+    font-size: 25px;
+    font-weight: bold;
+    color: black;
+}
+
+.com_addr {
+    color: #898989;
+}
+
+
+
+
+.invoice_id > p {
+    font-size: 23px;
+    font-family: sans-serif;
+    font-weight: bold;
+    color: #c70000;
+    margin-bottom: 1px;
+}
+
+
+span#invoice_err_msg {
+    color: #ff6363;
+}
+
+.invoice_date {
+    /* text-align: end; */
+}
+
+.invoice_date > p {
+    text-align: end;
+    font-weight: bold;
+}
+
+.details {
+    display: grid;
+    /* justify-content: space-around; */
+    align-items: center;
+    background: #f3f3f3;
+    padding: 13px 11px;
+    border-radius: 17px;
+    grid-template-columns: auto auto auto auto auto;
+    grid-gap: 10px;
+}
+
+.invoice_container input {
+    height: 36px;
+    width: 100%;
+    padding: 0px 4px;
+    border: 1px solid #d5d5d5;
+    border-radius: 4px;
+    color: #818181;
+    background: white;
+    width: 98px;
+}
+
+.left_side_reseller_detail input{
+    width:-webkit-fill-available;
+}
+
+
+.add_container > a {
+ color: black;
+}
+
+
+a.invoice_reset {
+    background: #b40303;
+    padding: 9px 13px;
+    border-radius: 5px;
+    color: white !important;
+}
+
+.invoice_container select {
+    height: 37px;
+    /* border-bottom: 1px solid #EF6120; */
+    /* width: 100px; */
+}
+
+.unit_select {
+    width: 120px;
+}
+
+
+.add_container > a:hover {
+    cursor: pointer;
+}
+.invoice_container input:focus ,select:focus {
+    border-bottom: 1px solid #cbcbcb;
+    outline: none;
+    
+}
+
+
+.select2-container--default .select2-selection--single {
+    background-color: #fff;
+    border: none;
+    border-radius: 0px;
+    border-bottom: 1px solid #EF6120;
+}
+
+.attachment_div > label {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 87px;
+    width: 100%;
+    cursor: pointer;
+    font-size: 45px;
+}
+
+.details > div {
+    width: 100%;
+    margin: 0px 7px;
+}
+
+.select2-container {
+    width: 100% !important;
+}
+
+
+.invoice_personal_details {
+    margin: 15px 0px;
+    display: flex;
+    justify-content: space-between
+}
+
+.left_side_company_details > .name {
+    border-bottom: 1px solid #dfdfdf;
+    padding: 6px 0px;
+}
+
+.right_side_reseller_details > .name {
+    border-bottom: 1px solid #dfdfdf;
+    padding: 6px 0px;
+}
+
+.name_p > span {
+    color: #818181;
+    font-size: 14px;
+}
+
+.left_side_company_details {
+    width: 100%;
+    margin: 0px 10px;
+}
+
+.right_side_reseller_details {
+    width: 100%;
+    margin: 0px 10px;
+}
+
+
+.order_from {
+    display: flex;
+    align-items: end;
+    justify-content: end;
+}
+
+.order_from > div {
+    margin: 0px 6px;
+}
+
+button#order_filter_button_id {
+    background: #EF6120;
+    color: white;
+    border: none;
+    padding: 7px 15px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+
+.single_order_row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: whitesmoke;
+    padding: 8px;
+    margin: 5px 0px;
+}
+
+.order_item_img {
+    width: 60px;
+    height: 60px;
+
+}
+
+.order_item_img > img {
+    width: 100%;
+}
+
+.order_img_and_name {
+    display: flex;
+}
+
+.order_name {
+    padding: 6px 0px;
+}
+
+p.order_name_inp {
+    font-weight: bold;
+}
+
+.header_single_order_row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 5px 0px;
+}
+
+
+
+
+table.Order_list_main_table {
+    width: 100%;
+}
+
+td {
+    padding: 0px 0px;
+    /* white-space: nowrap; */
+    font-size: 15px;
+}
+
+table.Order_list_main_table > thead > tr > th {
+    background: #e7e7e7 !important;
+    color: #000 !important;
+    padding: 8px;
+    white-space: nowrap;
+    font-size: 11px;
+}
+
+
+.del_order_item_row {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    color: #af0000;
+    justify-content: center;
+}
+
+.order_row_remove {
+    text-align: center;
+    cursor: pointer;
+}
+
+.Order_list_main_table > tbody > tr:nth-child(even) {
+    background: rgb(243 243 243);
+}
+
+img.arrow_cridit_debit_img {
+    width: 20px;
+    height: 20px;
+}
+
+.order_item_qty {
+    text-align: center;
+}
+
+.order_item_maximo_total {
+    text-align: center;
+}
+
+.order_item_reseller_sell_total {
+    text-align: center;
+}
+
+.order_item_reseller_profit_total {
+    text-align: center;
+}
+
+.order_summery_title > h4 {
+    margin: 4px 0px;
+    font-size: 15px;
+    text-transform: uppercase;
+}
+
+
+.total_container > div {
+
+    align-items: center;
+    justify-content: end;
+    margin: 6px 0px;
+    width: fit-content;
+    margin-left: auto;
+
+}
+
+.invoice_footer {
+    margin: 14px 0px;
+}
+
+
+.grand_total_footer {
+    display: flex;
+    justify-content: end;
+    align-items: center;
+}
+
+.note_context {
+   
+    margin-right: 19px;
+}
+
+.note > label {
+    font-weight: bold;
+}
+
+.note > textarea {
+    border: 1px solid #dbdbdb;
+    font-family: sans-serif;
+    width: 100%;
+}
+
+.grand_total {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.PKR_with_num {
+    display: flex;
+    align-items: center;
+}
+
+.grand_total_div {
+    background: #2a910047;
+    height: 100%;
+    padding: 20px;
+    border-radius: 10px;
+    width: 100%;
+    margin: 8px 0px 0px 0px;
+
+    /* border: 3px dashed green; */
+}
+
+.PKR_text {
+    font-size: 23px;
+    font-weight: bold;
+    color: #166e00;
+    white-space: nowrap;
+}
+
+.grand_total_amount > input {
+    background: none;
+    border: none;
+    font-size: 35px;
+    font-weight: bold;
+    color: #166e00;
+}
+
+
+.status_select > select {
+    background: none;
+    border-bottom: none;
+    color: #166e00;
+}
+
+
+.submit_btn_group {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.invoice_reset_and_cancel_btn {
+    display: flex;
+    align-items: center;
+}
+
+button.invoice_reset {
+    background: #8d0000;
+    border: none;
+    color: white;
+    padding: 9px 14px;
+    border-radius: 7px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+
+button.invoice_save_button {
+    background: #568d00;
+    border: none;
+    color: white;
+    padding: 9px 22px;
+    border-radius: 7px;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+
+.invoice_cancel_btn {
+    background: #efefef;
+    border: none;
+    padding: 9px 14px;
+    border-radius: 7px;
+    font-size: 14px;
+    cursor: pointer;
+    margin: 0px 6px;
+}
+
+.invoice_cancel_btn > a {
+    text-decoration: none;
+    color: rgb(0, 0, 0);
+}
+
+
+.show_order_list_empty {
+    background: #f1f1f1;
+    padding: 23px 7px;
+    text-align: center;
+    border: 2px dashed #bdbdbd;
+    border-radius: 10px;
+}
+
+.show_empty_msg > p {
+    font-size: 22px;
+    color: #a7a7a7;
+    font-weight: bold;
+}
+
+.order_date {
+    text-align: center;
+}
+
+.cal_title > p {
+    white-space: nowrap;
+}
+
+
+.attachment_row {
+
+    margin: 20px auto 20px auto;
+    background: white;
+    padding: 17px;
+    border-radius: 23px;
+    width: 920px;
+}
+
+.attachment_div {
+    background: #ebebeb;
+    text-align: center;
+
+    color: #b7b7b7;
+    font-size: 68px;
+    border: 4px dashed #bbbbbb;
+    border-radius: 13px;
+    cursor: pointer;
+}
+
+input#attachment_id {
+    display: none;
+}
+
+
+
+img#attachment_preview_img {
+    width: 100%;
+    height: 315px;
+    object-fit: contain;
+}
+
+
+.attachment_preview {
+    display: none;
+}
+
+
+.msg-alert-error {
+    background: #9b00002b;
+    padding: 11px;
+    margin: 10px 0px;
+    color: #850000;
+    text-align: center;
+}
+
+
+.msg-alert-success {
+    background: #009b002b;
+    padding: 11px;
+    margin: 10px 0px;
+    color: #008521;
+    text-align: center;
+}
+
+
+
+.extra_details_text {
+    margin: 6px 11px;
+    color: #000000;
+    font-size: 14px;
+}
+
+.invoice_sendmail_btn > button {
+    background: #9b9b9b;
+    border: none;
+    color: white;
+    padding: 9px 14px;
+    border-radius: 7px;
+    font-size: 14px;
+    cursor: pointer;
+    margin: 0px 6px;
+}
+
+
+p.order_name_inp > a {
+    color: black;
+    text-decoration: none;
+}
+
+
+
+
+.qr_img_div > img {
+    width: 42px;
+    height: 42px;
+}
+
+table.Order_list_main_table td {
+    border: 1px solid #d7d7d7 ;
+}
+
+tbody#expense_body_pdf > tr > td {
+    padding: 11px 6px;
+    border: 1px solid #cbcbcb ;
+}
+tbody#items_tbody_pdf > tr > td {
+    border: 1px solid #cbcbcb ;
+}
+
+
+
+.purchase_PKR_text {
+ 
+    color: #008000 !important;
+  
+}
+
+.purchase_grand_total_div {
+    background: #31910047 !important;
+    border: 3px dashed green;
+
+    /* border: 3px dashed green; */
+}
+
+
+table.main_expense_table > thead > tr > th {
+    background: var(--admin-interface-title-color) !important;
+    color: var(--admin-interface-module-link-color) !important;
+    padding: 8px;
+    white-space: nowrap;
+    font-size: 11px;
+}
+
+
+#soft_primary_color{
+    background-color:  var(--admin-interface-title-color);
+    color: var(--admin-interface-module-link-color);
+    display: none;
+}
+
+
+.attachment_link {
+    text-align: center;
+}
+
+.link > a {
+    color: #9f9f9f !important;
+   
+}
+
+
+
+.right_side_reseller_details > div > duiv > input {
+    display: inline-block;
+}
+
+.name_p > input {
+    display: inline-block;
+    width: 100%;
+    height: 21px;
+    border: none;
+}
+
+.name_p {
+    display: flex;
+}
+
+.account_number_input > input {
+    background: white;
+}
+
+.invoice_date_input > input {
+    background: white;
+}
+
+
+
+.del_expense_row_btn_already > input {
+    height: auto !important;
+}
+
+
+.del_check_div > input {
+    height: auto;
+
+}
+
+
+input[type="checkbox"] {
+    height: 15px !important;
+    width: auto !important;
+}
+
+
+@media screen and (max-width:1320px){
+    .row{
+        width: 582px;
+        margin: 15px auto;
+    }
+    .attachment_row{
+        width: 582px;
+        margin: 15px auto;
+    }
+    .from_active_row{
+        width: 582px;
+        margin: 15px auto;
+    }
+    .details{
+        grid-template-columns: auto auto;
+    }
+}
+
+
+@media screen and (max-width:990px){
+    .row {
+      
+        width: auto;
+       
+        
+    }
+
+    .from_active_row {
+      
+        width: auto;
+        
+    margin: 0px auto 10px auto;
+
+        
+    }
+
+    .attachment_row{
+        width: auto;
+    }
+
+    .order_tabel_row {
+        overflow-x: scroll;
+    }
+
+    table.Order_list_main_table {
+        width: 900px;
+    }
+
+
+
+}
+
+
+@media screen and (max-width:700px){
+    .details {
+        display: block;
+        justify-content: space-around;
+        align-items: center;
+        background: none;
+        padding: 0px;
+    }
+
+    
+    .expense_table{
+        overflow-x: scroll;
+    }
+
+    #expense_main_tabel{
+        width: 700px;
+    }
+
+
+}
+
+
+
+@media screen and (max-width:500px){
+    .inovice_header {
+        display: block;
+    }
+    .invoice_personal_details {
+        display: block;
+    }
+
+    .order_from {
+        display: block;
+    }
+
+    .details > div {
+        width: auto;
+        margin: 10px 0px;
+    }
+    .left_side_company_details {
+        width: auto;
+        margin: 0px 0px;
+    }
+    .right_side_reseller_details {
+        width: auto;
+        margin: 0px 0px;
+    }
+}
+
+
+
+.group_select_container {
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.payment_method_select_bank_box {
+    width: 100%;
+    display: none;
+}
+
+
+.payment_method_select_box {
+    width: 100%;
+}
+
+.seprator_line {
+    height: 2px;
+    width: 100%;
+    background: #e1e1e1;
+    margin: 15px 0px;
+}
+
+
+.tabel_title_text {
+    font-weight: bold;
+    margin: 5px 0px;
+    font-size: 13px;
+    color: #626262;
+}
+
+
+.del_expense_row_btn {
+    height: 35px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #af0000;
+    cursor: pointer;
+}
+
+
+#expense_main_tabel{
+    display: none;
+}
+
+.total_tabel td {
+    border: 1px solid #d5d5d5;
+    padding: 8px 20px;
+    background: #efefef;
+}
+
+.order_summery_title {
+    margin-top: 22px;
+}
+
+.left_side_reseller_detail {
+    margin: 10px 0px;
+    /* border-radius: 86px; */
+}
+/* 
+#attachment{
+    display: none;
+} */
+
+
+a#Row_add_func {
+    background: #15b1361a;
+    padding: 9px 11px;
+    color: #15b136;
+    border-radius: 6px;
+}
+
+.total_inp_box input {
+    border: none;
+    /* width: 19px; */
+    max-width: 88px;
+    background: none;
+    font-weight: 600;
+}
+
+.total_inp_box input:focus{
+    outline: none;
+    border-bottom: none;
+}
+
+.td_name_box {
+    font-weight: 600;
+
+}
+a#Row_add_func i {
+    color: #15b136;
+    font-size: 11px;
+}
+
+.order_tabel_row {
+    overflow: auto;
+}
+

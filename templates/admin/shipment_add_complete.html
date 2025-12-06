@@ -1,0 +1,491 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OMS APP By IEPs</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+
+  <style>
+    
+    body {
+    background: #f5f5f5;
+    font-family: sans-serif;
+}
+.save_btn {
+    background: rgb(24 124 0);
+    border: none;
+    padding: 10px 30px;
+    color: white;
+    border-radius: 5px;
+    transition: 0.5s;
+    width: 263px;
+    cursor: pointer;
+}
+
+.save_btn:hover {
+  background: rgb(24 124 0);
+}
+
+.main_btn_and_parcel {
+  display: flex;
+  width: 100%;
+  gap: 5px;
+}
+
+
+.card .d-flex.justify-content-between.align-items-baseline {
+ 
+  margin-bottom: 0px;
+  width: 100%;
+
+}
+
+
+
+.yellow_badge_data {
+    background: #e9cc005e;
+    color: #c49800;
+    padding: 4px 7px;
+    border-radius: 49px;
+    font-size: 13px;
+    text-align: center;
+    font-weight: bold;
+}
+
+.green_badge_data {
+    background: #86d00052;
+    color: #249e00;
+    padding: 4px 7px;
+    border-radius: 49px;
+    font-size: 13px;
+    text-align: center;
+    font-weight: bold;
+}
+
+
+.red_msg {
+    color: red;
+    margin: 3px 0px 0px 0px;
+}
+
+.info_badge_data {
+    background: #9ff3ff;
+    text-align: center;
+    border-radius: 10px;
+    padding: 2px 0px;
+    color: #00586a;
+}
+
+
+.cus_wd {
+  width: fit-content;
+}
+
+
+
+.form-control {
+  height: 31px !important;
+    background: #e8e8e8 !important;
+    border: 1px solid #c3c3c3 !important;
+    width: -webkit-fill-available;
+    margin: 4px 0px;
+    padding: 0px 7px;
+    border-radius: 4px;
+}
+
+
+select.form-control {
+  height: 31px !important;
+    background: #e8e8e8 !important;
+    border: 1px solid #c3c3c3 !important;
+    width: -webkit-fill-available;
+    margin: 4px 0px;
+    padding: 0px 7px;
+    border-radius: 4px;
+
+}
+
+tr:nth-child(even) {background-color: #f2f2f2;}
+
+
+label {
+  color: #2c2c2c;
+    display: block;
+    font-size: 15px;
+    margin: 3px 0px 0px 0px;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+  color: #444;
+  line-height: 11px;
+}
+
+
+a.shopi_logout_a {
+  color: #ffd9d9;
+    background: #880000;
+    padding: 10px 14px;
+    border-radius: 5px;
+    text-decoration: none;
+}
+
+.submit_spinner{
+  display:none;
+}
+
+.on_order_msg_container {
+  text-align: center;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  margin: 45px 0px;
+}
+
+.no_order_icon > img {width: 231px;height: 162px;object-fit: cover;}
+
+.no_order_shopify_msg {
+  font-size: 17px;
+  font-weight: bold;
+  color: black;
+  margin-top: 10px;
+}
+
+.no_order_shpify_sub_msg {
+  font-size: 12px;
+}
+
+
+
+
+.container {
+    width: 1250px;
+    margin: 24px auto 82px auto;
+    background: #ffffff;
+    padding: 15px 15px;
+    border-radius: 12px;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+thead > tr > th {
+  padding: 6px 0px;
+  background: {{web_color}};
+}
+
+tbody > tr > td {
+    padding: 5px 5px;
+    border: 1px solid #dddddd;
+}
+
+span.select2-selection.select2-selection--single {height: 35px;background: #e8e8e8;}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 32px;
+}
+
+span.select2.select2-container.select2-container--default.select2-container--below {
+    width: 100%;
+}
+
+
+span.select2.select2-container.select2-container--default {
+    width: 100% !important;
+}
+
+
+.pos_botton_btn {
+    display: flex;
+    align-items: center;
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    justify-content: space-between;
+    padding: 5px 15px;
+    z-index: 2;
+    background: {{web_color}};
+}
+
+.card-title {
+    font-size: 20px;
+    margin: 0px 0px;
+}
+
+.main_logo > img {
+        width: 260px;
+    border-radius: 8px;
+}
+
+.company_logo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    justify-content: center;
+}
+
+.app_title {
+    font-size: 66px;
+    color: #4f4f4f;
+    font-weight: bold;
+}
+
+h5#total_counter {
+    margin: 8px 0px;
+}
+
+
+.upload_green_txt {
+    color: #00ba2a;
+}
+
+.upload_red_txt {
+    color: red;
+}
+
+
+.submit_msg {
+    text-align: center;
+    margin: 17px 0px;
+}
+
+.success_msg {
+    font-size: 22px;
+    margin: 7px 0px;
+    color: #01982d;
+}
+
+
+h5#total_counter_success {
+    margin: 7px 0px;
+    color: #25ad4d;
+    font-weight: bold;
+}
+
+h5#total_counter_unsuccess {
+    margin: 6px 0px;
+    color: #ff0025;
+    font-weight: bold;
+}
+
+
+.back_btn_footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 25px 0px;
+    justify-content: center;
+    flex-direction: row-reverse;
+}
+
+.back_btn_1 > a {
+    display: block;
+    text-decoration: none;
+    padding: 10px 15px;
+    border-radius: 6px;
+    color: black;
+    background: {{web_color}};
+}
+
+.back_btn_2 > a {
+    display: block;
+    background: #000000;
+    text-decoration: none;
+    padding: 10px 35px;
+    border-radius: 6px;
+    color: #ffffff;
+}
+
+h5#total_counter_info {
+    margin: 8px 0px;
+    color: #00bcbc;
+}
+
+
+
+@media screen and (max-width:990px){
+  .save_btn{
+    width:100%;
+  }
+
+
+}
+
+
+
+@media screen and (max-width:550px){
+
+  .table_search_inp {
+      width: 100%;
+  }
+  .table_search_inp > input {
+
+    width: -webkit-fill-available;
+  }
+
+}
+
+  </style>
+
+</head>
+<body>
+
+
+  
+
+<div class="container">
+
+  <div class="col-lg-12 col-xl-12 stretch-card">
+      <div class="card">
+        <div class="card-body">
+          <div class="table-responsive">
+            <form action="/add_store_parcel/"  method="post" id="shopify_bulk_order">
+              <div class="card_header_action">
+
+                <div class="company_logo">
+                  <div class="main_logo">
+                    <img src="/media/{{logo}}" alt="logo">
+                  </div>
+                  <!-- <div class="app_title">
+                    IEPS OMS
+                  </div> -->
+                </div>
+  
+
+            
+                <div class="submit_msg">
+                    <div class="success_icon">
+                        <svg version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50.00 50.00" xml:space="preserve" width="105px" height="105px" fill="#000000"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <circle style="fill:#25ad4d;" cx="25" cy="25" r="25"></circle> <polyline style="fill:none;stroke:#FFFFFF;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;" points=" 38,15 22,33 12,25 "></polyline> </g></svg>
+                    </div>
+                    <div class="success_msg">
+                        Shipment Submitted Successfully
+                    </div>
+                    <!-- <div class="success_msg">
+                      To Your Portal <span style="color: #00bebe;">"{{request.session.domain}}"</span>  -->
+                  </div>
+                </div>
+              
+              <div class="d-flex justify-content-between align-items-baseline w-100">
+                <h6 class="card-title mb-0">Shipment Summary</h6>
+                
+              </div>
+
+            
+            </div>
+          
+              {% csrf_token %}
+              {% if success_list or error_list %}
+              <div class="total_selected">
+                <h5 id="total_counter_info">Total Shipment {{total_entries}}</h5>
+                <h5 id="total_counter_success">Total Uploaded Shipment {{success_count}}</h5>
+                <h5 id="total_counter_unsuccess">Total Error Shipment {{error_count}}</h5>
+              </div>
+              <table class="table table-hover mb-0">
+                <thead>
+                  <tr>
+                      <th scope="col">AWB Number</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Messages</th>
+                  </tr>
+              </thead>
+              <tbody>
+  
+              
+                {% for i in  success_list  %}
+                  <tr>
+                    <td>
+                        {{i.awb}}
+                    </td>
+                    <td>
+                        <div class="upload_green_txt">
+                            <svg version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50.00 50.00" xml:space="preserve" width="15px" height="15px" fill="#000000"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <circle style="fill:#25ad4d;" cx="25" cy="25" r="25"></circle> <polyline style="fill:none;stroke:#FFFFFF;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;" points=" 38,15 22,33 12,25 "></polyline> </g></svg> Uploaded
+                        </div>
+                    </td>
+                    <td>
+                        <div class="upload_green_txt">
+                            Shipment Successfully Uploaded 
+                        </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+                  
+                {% for i in  error_list  %}
+                  <tr>
+                    <td>
+                        {{i.awb}}
+                    </td>
+                    <td>
+                        <div class="upload_red_txt">
+                            <svg version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" xml:space="preserve" width="15px" height="15px" fill="#000000"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <circle style="fill:#fa1d00;" cx="25" cy="25" r="25"></circle> <polyline style="fill:none;stroke:#FFFFFF;stroke-width:3.15;stroke-linecap:round;stroke-miterlimit:10;" points="16,34 25,25 34,16 "></polyline> <polyline style="fill:none;stroke:#FFFFFF;stroke-width:3.15;stroke-linecap:round;stroke-miterlimit:10;" points="16,16 25,25 34,34 "></polyline> </g></svg> Error
+                        </div>
+                    </td>
+                    <td>
+                        <div class="upload_red_txt">
+                            {{i.msg}}
+                        </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+               
+              </tbody>
+              </table>
+  
+              {% else %}
+  
+              <div class="on_order_msg_container">
+  
+               
+                <div class="not_not_upload">
+                  Sorry Shipment Not Submitted
+                </div>
+                
+              </div>
+  
+              {% endif %}
+  
+           
+  
+            </form>
+  
+          </div>
+        </div>
+      </div>
+
+
+      <div class="back_btn_footer">
+        <div class="back_btn_1">
+            <a href="/app/manifest/add/">Add New </a>
+        </div>
+        <div class="back_btn_2">
+            <a href="/app/shipment/">Go To Shipment</a>
+        </div>
+        
+      </div>
+
+
+    </div>
+  
+  </div>
+  
+  <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+
+  
+  
+
+
+</body>
+</html>
+
+
+
+
+
+  

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta cha>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Invoice</title>
+    <link rel="stylesheet" href="/static/app/css/recipt.css">
+     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <style>
+       
+
+    </style>
+</head>
+
+<body>
+    <div id="main_sale_invoice">
+    <div class="main_sale_invoice">
+        <div class="main_logo">
+            <div class="logo">
+                <img src="/media/{{logo}}" alt="logo">
+            </div>
+            <h3>{{com_name}}</h3>
+            <p class="shop_addre" >Shop:{{invoice.branche.Branche_Address}}</p>
+            <p class="shop_mible"><b>Mobile:</b>{{invoice.branche.Branch_Company.contact_phone}}</p>
+            <small class="inv_status">{{invoice.status}}</small>      
+        </div>
+        <div class="data_invoice">
+            <div class="date">
+                <p><span class="bold">Date:</span></p>
+                <small>{{invoice.invoice_date}}</small>
+            </div>
+            <div class="invoice">
+                <p><span class="bold">Invoice No:</span></p>
+                <small>
+                    {{invoice.invoice_number}}
+                </small>
+            </div>
+        </div>
+        <div class="customer_detail">
+            <p>Customer Name : {% if invoice.customer_name and invoice.customer_name != None %}{{invoice.customer_name}} {% else %} {{invoice.customer.Account_Name}} {% endif %}</p>
+            <p>Phone No : {% if invoice.customer_phone and invoice.customer_phone != None %}{{invoice.customer_phone}} {% else %} N/A {% endif %} </p>
+            <p>Sale By : {% if invoice.user.username and invoice.user.username != None %}{{invoice.user.username}} {% else %} N/A {% endif %}</p>
+        </div>
+        
+         <div class="main_ooter" style="    align-items: start;">
+                <div class="submain_footer">
+                    <span style="font-weight: 600;" >Payment Method</span>
+                    <span>{{invoice.payment_method}}</span>
+                </div>
+              
+
+                <div class="submain_footer">
+                    <span style="font-weight: 600;" >Cash Received:</span>
+                    <span>{{currency}}{{invoice.cash_received}}</span>
+                </div>
+
+                 <div class="submain_footer">
+                    <span style="font-weight: 600;" >Changed:</span>
+                    <span>{{currency}}{{invoice.change_given}}</span>
+                </div>
+
+                <div class="submain_footer">
+                    <span style="font-weight: 600;" >Bank Received:</span>
+                    <span>{{currency}}{{invoice.bank_received}}</span>
+                </div>
+          
+            
+            </div>
+
+
+
+        <div class="sales_invoice_heading">
+            <h4>{{invoice.invoice_type}} </h4>
+        </div>
+        <div class="description">
+            <table>
+                <thead>
+                    <tr>
+                        <th colspan="5">Product</th>
+                        <th>Sale Price</th>
+                        <th>Qty</th>
+                        <th>Tax %</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    
+                    {% for i in all_item %}
+                        <tr>
+                            <td colspan="5">{{i.product.item_name}} <small>{{i.product.Code}}</small></td>
+                            <td>{{i.unit_price}}</td>
+                            <td>{{i.quantity}}</td>
+                            <td>{{i.tax_percentage}}%</td>
+                            <td>{{i.Total_Net_total}}</td>
+                        </tr>
+                    {% endfor %}
+
+                    
+                    
+
+                </tbody>
+                <!-- <tfoot>
+                    <tr> <div class="wi"></div> </tr>
+                    <tr> <div class="wi"></div> </tr>
+                    <tr> <div class="wi"></div> </tr>
+                    
+                    <tr>
+                        
+                        <td style="text-align: end; font-weight: 600;" >Subtotal</td>
+                        <td>3250</td>
+                    </tr>
+                    <tr>
+                        
+                        <td style="text-align: end; font-weight: 600;" >Tax</td>
+                        <td>3250</td>
+                    </tr>
+                    <tr>
+                        
+                        <td style="text-align: end; font-weight: 600;" >Total</td>
+                        <td>3250</td>
+                    </tr>
+                </tfoot> -->
+            
+            </table>
+            <div class="main_ooter">
+                <div class="submain_footer">
+                    <span style="font-weight: 600;" >Subtotal</span>
+                    <span>{{currency}}{{invoice.Total_Get.invoice_Gross_total}}</span>
+                </div>
+              
+
+                <div class="submain_footer">
+                    <span style="font-weight: 600;" >Tax Total (+)</span>
+                    <span>{{currency}}<span id="tax_amount_{{i.tax_type.id}}">{{invoice.Total_Get.invoice_Sale_Tax_Amount_Total}}</span></span>
+                </div>
+          
+                <div class="submain_footer">
+                    <span style="font-weight: 600;" >Discount (-) </span>
+                    <span>{{currency}}{{invoice.sum_of_total_discount}}</span>
+                </div>
+
+                <div class="submain_footer">
+                    <span style="font-weight: 600;" >Net Total</span>
+                    <span>{{currency}}{{invoice.Total_Get.invoice_Net_Total}}</span>
+                </div>
+            </div>
+
+            
+
+        </div>
+        <div class="bar_code">
+            <img class="js_barcode_sty" id="barcode" alt="qr code">
+        </div>
+        <footer>
+            <p style="font-weight: 600;" >Thanks!</p>
+            
+            <p > <small><span class="bold" >Note:</span> {{Invoice_Note}}</small> </p>
+            <div class="powered_by_section">
+                <div class="powered_by_name"> Powered By IEP's </div>
+                <div class="website_link">www.iepsnetwork.com</div>
+            </div>
+        </footer>
+    </div>
+</div>
+</body>
+
+
+
+ <script>
+// Generate Code128 barcode into the SVG element
+// var currency = "{{currency|escapejs}}";
+var cash = "{{invoice.invoice_number}}"
+// console.log(cash)
+var barcodeValue =  cash;
+JsBarcode("#barcode", barcodeValue, {
+format: "CODE128",
+displayValue: false,   // show the number below
+fontSize: 18,
+width: 2,
+height: 40,
+margin: 0
+});
+
+
+
+</script>
+
+
+<script>
+
+var body_html = document.getElementById('main_sale_invoice').innerHTML;
+
+var popup_html = `
+<html>
+<head>
+<title>Sale Recipt</title>
+<link rel="stylesheet" href="/static/app/css/recipt.css">
+<style>
+body {
+    margin: 0px;
+    padding: 0px;
+    background: #ffffff;
+}
+</style>
+</head>
+<body>
+    ${body_html}
+</body>
+</html>
+`;
+
+// TOTALLY REPLACE current HTML
+document.documentElement.innerHTML = popup_html;
+
+setTimeout(function () {
+    window.print();
+}, 600);
+
+</script>
+
+
+
+</html>

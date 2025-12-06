@@ -1,0 +1,640 @@
+body {
+    margin: 0px;
+    background: #dddddd;
+}
+
+
+* {
+    -webkit-print-color-adjust: exact !important;   /* Chrome, Safari 6 – 15.3, Edge */
+    color-adjust: exact !important;                 /* Firefox 48 – 96 */
+    print-color-adjust: exact !important;           /* Firefox 97+, Safari 15.4+ */
+}
+p {
+  margin: 0px;
+}
+
+.container {
+    margin: 25px 10px;
+        width: 1067px;
+    margin: 19px auto;
+}
+
+
+
+.pff_main_div {
+
+    background: white;
+    /* width: 8.7in; */
+
+    
+}
+
+
+.main_chart_canvas {
+    background: white;
+}
+
+
+.row {
+display: flex;
+justify-content: center;
+gap: 6px;
+}
+
+.col-md-8 {
+
+display: flex;
+
+gap: 6px;
+width: 100%;
+/* overflow-x: scroll; */
+}
+
+div#pdf_main_div {
+    background: white;
+    box-shadow: 0px 3px 7px 0px #c7c7c7;
+    padding: 14px 12px;
+    width: auto;
+}
+
+.col-md-5 {width: 100%;}
+
+.chart_main_box {
+    width: 100%;
+}
+.col-md-4 {
+
+background: white;
+box-shadow: 0px 1px 5px 2px #b3b3b3;
+padding: 19px 6px;
+height: 100%;
+}
+
+.ledger_side > table {
+border-collapse: collapse;
+width: 100%;
+}     
+
+.ledger_side >table thead tr {
+/* background: #e3e3e3; */
+border: 1px solid #dbdbdb;
+
+}
+
+thead tr th {
+padding: 9px 3px;
+font-size: 11px;
+font-family: sans-serif;
+color: #252525;
+width: 100%;
+}
+
+
+td.bg-danger {
+    background: #ff6666;
+    color: white;
+}
+
+.ledger_side > table tbody tr td {
+border: 1px solid #e1e1e1;
+/* white-space: nowrap; */
+padding: 6px 5px;
+font-size: 12px;
+font-family: sans-serif;
+/* white-space: nowrap; */
+}
+
+th {
+    border: 1px solid #dbdbdb;
+}
+
+.pump_vendoe_tr {
+display: flex;
+justify-content: center;
+}
+
+
+.pump_vendoe_div {
+background: #dddddd;
+margin: 2px 2px;
+white-space: nowrap;
+padding: 4px 8px;
+width: 100%;
+text-align: center;
+}
+
+
+.filter_form_tag > label {
+display: block;
+margin-top: 9px;
+font-family: sans-serif;
+font-size: 14px;
+}
+
+.filter_form_tag > select , #filter_models {
+    height: 37px;
+    width: 100%;
+    border: 1px solid lightgrey;
+    border-radius: 3px;
+}
+
+.filter_form_tag > input {
+height: 37px;
+border: 1px solid lightgrey;
+border-radius: 3px;
+width: -webkit-fill-available;
+}
+
+
+/* .btn_div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+} */
+
+
+button.filter_submit {
+    background: var(--web_color_var);
+    border: none;
+    width: -webkit-fill-available;
+    padding: 10px 2px;
+    font-size: 16px;
+    color: white;
+    font-family: sans-serif;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    margin: 8px 4px;
+}
+
+
+.report_download_btns {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+
+
+
+.print_btn {
+    background: #509314;
+    width:-webkit-fill-available;
+    text-align: center;
+    padding: 10px 2px;
+    font-size: 16px;
+    color: white;
+    font-family: sans-serif;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    margin: 8px 4px;
+}
+
+
+
+
+
+.title_theme {
+background: var(--web_color_var);
+color: white;
+padding: 6px 4px;
+font-family: sans-serif;
+border-radius: 4px;
+text-align: center;
+margin: 0px 0px 15px 0px;
+}
+
+
+.select2-container{
+    width:100% !important;
+}
+
+td.single_vehicle_total_title {
+    font-size: 18px !important;
+    text-align: center;
+}
+td.bottom_total_field {
+    font-size: 14px !important;
+    padding: 9px 7px !important;
+    font-weight: bold;
+    text-align:center;
+    color: #4a4a4a;
+    background: #c6c6c6;
+}
+
+tr.group_head {
+    /* background: #2c2c2c45 !important; */
+    border: none !important;
+} 
+
+tr.group_head th {
+    color: #2c2c2c;
+    font-size: 14px !important;
+}
+
+td.comp_bg {
+    background: #d7dafa;
+}
+td.d_qty_bg {
+    background: #00516857;
+}
+td.d_total_bg {
+    background:#9f41416b;
+}
+td.food_allowance_bg {
+    background: #ffd40045;
+}
+td.trip_bonus_bg {
+    background: #9f7fff85;
+}
+td.excise_tax_bg {
+    background: #ff8d004d;
+}
+td.tool_tax_bg {
+    background: lightgrey;
+}
+td.misc_Exp_bg {
+    background: #a900ff52;
+}
+td.total_tour_expenses_bg {
+    background: #00c1448a;
+}
+
+td.bottom_total_field.col_total_bg1 {
+    background: #8b94f5;
+    color: white;
+}
+
+td.bottom_total_field.col_total_bg2 {
+    background: #82dbf5;
+    color: white;
+}
+
+td.bottom_total_field.col_total_bg3 {
+    background: #eb7b7b;
+    color: white;
+}
+
+td.bottom_total_field.col_total_bg4 {
+    background: #d7bc3e;
+    color: white;
+}
+
+td.bottom_total_field.col_total_bg5 {
+    background: #a182ff;
+    color: white;
+}
+
+td.bottom_total_field.col_total_bg6 {
+    background: #ef9a35;
+    color: white;
+}
+td.bottom_total_field.col_total_bg7 {
+    background: #838383;
+    color: white;
+}
+
+td.bottom_total_field.col_total_bg8 {
+    background: #bb57ef;
+    color: white;
+}
+
+td.bottom_total_field.col_total_bg9 {
+    background: #007228;
+    color: white;
+}
+
+.signaute {
+  margin: 40px 0px;
+}
+
+.signaute p {
+    border-top: 2px solid;
+    width: 206px;
+    text-align: center;
+    padding: 2px 0px;
+}
+
+.report_header {
+    display: flex;
+    justify-content: space-between;
+}
+p.date_range_text {
+margin: 3px 0px;
+font-family: sans-serif;
+font-size: 13px;
+}
+
+.date_range {
+width: 100%;
+}
+
+.report_main_title {
+width: 100%;
+}
+
+.current_date {
+width: 100%;
+}
+
+p.main_report_title {
+background:var(--web_color_var);
+font-family: sans-serif;
+padding: 8px 18px;
+color: white;
+font-weight: bold;
+margin: 0px 0px;
+font-size: 20px;
+text-align: center;
+white-space: nowrap;
+}
+
+p.report_date {
+text-align: end;
+font-family: sans-serif;
+font-size: 14px;
+}
+
+
+.tr_d_none{
+    display: none !important;
+}
+
+
+
+.seprator{
+    display: none !important;
+}
+
+
+.bold_for_user_text{
+    font-weight: bold;
+}
+
+
+/* vehicel maintennace interna css start here  */
+.vehicle_input_div{
+    display:none !important;
+}
+.div_table_main {
+display: flex;
+
+}
+.div_table_main div {
+width: 100%;
+}
+
+.ledger_side >table thead tr {
+/* background: #e3e3e3; */
+border: none;
+}
+
+
+.div_head {
+padding: 9px 3px;
+font-size: 11px;
+font-family: sans-serif;
+color: #999999;
+background: antiquewhite;
+width: 100%;
+background: #e3e3e3;
+border: 1px solid #dbdbdb;
+}
+
+.group_tab_main_head div {
+color: #2c2c2c;
+font-size: 14px;
+font-family: sans-serif;
+font-weight: bold;
+background: #2c2c2c45 !important;
+}
+
+.group_tab_main_head {
+display: flex;
+margin-top: 20px;
+
+}
+
+.group_tab_main_head div p {
+margin: 10px 33px;
+}
+
+
+.same_row {
+border: 1px solid #e1e1e1;
+padding: 0px 5px;
+font-size: 12px;
+font-family: sans-serif;
+}
+
+input.date {
+margin: 12px 0px 0px 0px;
+}
+
+
+th.vehicle_group {
+background: black;
+color: white;
+font-size: 14px;
+}
+
+th.vehicle_sub_group {
+background: #fff35d;
+color: black;
+white-space: nowrap;
+}
+
+span.total_title {
+font-size: 18px;
+display: block;
+width: 100%;
+text-align: center;
+}
+
+
+span.sub_total {
+font-size: 18px;
+display: block;
+width: 100%;
+}
+
+td.vm_grand_total_td {
+background: #4d9f2e;
+color: white;
+}
+
+
+td.single_vehicle_grand_total {
+width: 171px;
+background: black;
+color: white;
+}
+
+td.single_vehicle_grand_total > span {
+font-size: 15px;
+display: block;
+padding: 6px 0px;
+
+}
+
+td.single_vehicle_grand_total_amount_td {
+background: #247804;
+color: white;
+width: 142px;
+}
+
+td.single_vehicle_grand_total_amount_td > span {
+font-size: 17px;
+}
+
+td.border_none {
+border: none !important;
+}
+
+
+.vm_and_tyre_total{
+background: #fff35d !important;
+color: black !important;
+}
+
+
+.vehicle_num_div {
+display: none;
+}
+
+/* vehicel maintennace interna css End here  */
+
+
+.company_logo > img {
+    width: 100px;
+}
+
+.company_title > h3 {
+    margin: 0px 0px;
+    font-size: 30px;
+    font-family: sans-serif;
+    color: #616161;
+}
+
+.company_title > p {
+    font-family: sans-serif;
+    font-size: 12px;
+}
+
+.main_company_details {text-align: center;margin-bottom: 12px;}
+
+
+.chart_overall_card {
+
+    font-family: sans-serif;
+    padding: 9px;
+    border-radius: 10px;
+    width: -webkit-fill-available;
+}
+
+
+.chart_overall_card:nth-child(1) {
+    background: #4f982670;
+    color: #007925;
+}
+
+.chart_overall_card:nth-child(2) {
+    background: #af352659;
+    color: #790000;
+}
+
+.chart_overall_card:nth-child(3) {
+    background: #2b91d563;
+    color: #00385e;
+}
+
+.card_signle_box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 9px 0px;
+}
+
+.chart_card_details {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    justify-content: space-between;
+}
+
+.chart_card_icon {
+    font-size: 48px;
+    opacity: .1;
+    position: relative;
+}
+
+.chart_card_number {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.chart_card_title {
+    font-size: 17px;
+
+}
+
+.card_title {
+    font-family: sans-serif;
+    font-size: 23px;
+    font-weight: bold;
+}
+
+div#main_chart {
+
+    height: 100vh !important;
+}
+
+
+@media screen and (max-width:1600px) {
+    .col-md-8 {
+
+        flex-direction: column;
+    }
+    div#main_chart {
+        height: 300px !important;
+    }
+}
+
+
+
+@media screen and (max-width:700px) {
+    .row {
+        display: block;
+    }
+
+    .col-md-4 {
+        margin: 11px 0px;
+        padding: 19px 6px;
+        height: 100%;
+    }
+
+    .col-md-8 {
+        
+        padding: 14px 12px;
+        width: auto;
+      
+    }
+
+    .container {
+
+    width: auto;
+
+    }
+
+    div#pdf_main_div {
+
+    overflow: auto;
+    }
+}
+
+
+
+
+

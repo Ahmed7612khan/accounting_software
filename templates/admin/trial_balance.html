@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trial Balance Report</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2c3e50;
+            --success-color: #27ae60;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --light-bg: #f8f9fa;
+            --dark-bg: #343a40;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
+        }
+        
+        .card {
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: none;
+            margin-bottom: 20px;
+        }
+        
+        .card-header {
+            background-color: var(--secondary-color);
+            color: white;
+            border-radius: 10px 10px 0 0 !important;
+            padding: 15px 20px;
+            font-weight: 600;
+        }
+        
+        .filter-section {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+            border: none;
+            padding: 8px 20px;
+            border-radius: 5px;
+        }
+        
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+        
+        .btn-outline-primary {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        
+        .btn-outline-primary:hover {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .table-responsive {
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        .table thead {
+            background-color: var(--secondary-color);
+            color: white;
+        }
+        
+        .table th {
+            border: none;
+            padding: 15px;
+            font-weight: 600;
+        }
+        
+        .table td {
+            padding: 12px 15px;
+            vertical-align: middle;
+        }
+        
+        .table tbody tr:nth-child(even) {
+            background-color: rgba(0, 0, 0, 0.02);
+        }
+        
+        .table tbody tr:hover {
+            background-color: rgba(52, 152, 219, 0.05);
+        }
+        
+        .debit-amount {
+            color: var(--success-color);
+            font-weight: 600;
+        }
+        
+        .credit-amount {
+            color: var(--danger-color);
+            font-weight: 600;
+        }
+        
+        .balance-positive {
+            color: var(--success-color);
+            font-weight: 600;
+        }
+        
+        .balance-negative {
+            color: var(--danger-color);
+            font-weight: 600;
+        }
+        
+        .summary-card {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .summary-card .value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 10px 0;
+        }
+        
+        .summary-card.debit {
+            background-color: rgba(39, 174, 96, 0.1);
+            border-left: 4px solid var(--success-color);
+        }
+        
+        .summary-card.credit {
+            background-color: rgba(231, 76, 60, 0.1);
+            border-left: 4px solid var(--danger-color);
+        }
+        
+        .summary-card.balance {
+            background-color: rgba(52, 152, 219, 0.1);
+            border-left: 4px solid var(--primary-color);
+        }
+        
+        .export-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        @media (max-width: 768px) {
+            .export-buttons {
+                justify-content: center;
+            }
+            
+            .table-responsive {
+                font-size: 0.9rem;
+            }
+        }
+        
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            display: none;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+        
+        .no-data i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            color: #bdc3c7;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+    </div>
+
+    <div class="container-fluid py-4">
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h2 class="mb-0"><i class="fas fa-balance-scale me-2"></i>Trial Balance Report</h2>
+                    <div class="export-buttons">
+                        <button class="btn btn-outline-primary" id="printBtn">
+                            <i class="fas fa-print me-1"></i> Print
+                        </button>
+                        <button class="btn btn-outline-primary" id="pdfBtn">
+                            <i class="fas fa-file-pdf me-1"></i> PDF
+                        </button>
+                        <button class="btn btn-outline-primary" id="excelBtn">
+                            <i class="fas fa-file-excel me-1"></i> Excel
+                        </button>
+                    </div>
+                </div>
+                <p class="text-muted">View and analyze account balances for a specific period</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12">
+                <div class="filter-section card">
+                    <div class="card-body">
+                        <form id="trialBalanceForm">
+                            {% csrf_token %}
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label for="startDate" class="form-label">Start Date</label>
+                                    <input type="date" class="form-control" id="startDate" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="endDate" class="form-label">End Date</label>
+                                    <input type="date" class="form-control" id="endDate" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="branch" class="form-label">Branch</label>
+                                    <select class="form-select" id="branch">
+                                        <option value="">All Branches</option>
+                                        <!-- Options will be populated by Django -->
+                                        {% for branch in branches %}
+                                            <option value="{{ branch.id }}">{{ branch.Branche_Name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="accountType" class="form-label">Account Type</label>
+                                    <select class="form-select" id="accountType">
+                                        <option value="">All Types</option>
+                                        <option value="Customer">Customer</option>
+                                        <option value="Vendor">Vendor</option>
+                                        <option value="Sale">Sale</option>
+                                        <option value="Purchase">Purchase</option>
+                                        <option value="Expense">Expense</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 mt-3">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-filter me-1"></i> Generate Report
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" id="resetBtn">
+                                        <i class="fas fa-redo me-1"></i> Reset Filters
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="summary-card debit">
+                    <div class="title">Total Debit</div>
+                    <div class="value" id="totalDebit">0.00</div>
+                    <div class="text-muted">Sum of all debit balances</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="summary-card credit">
+                    <div class="title">Total Credit</div>
+                    <div class="value" id="totalCredit">0.00</div>
+                    <div class="text-muted">Sum of all credit balances</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="summary-card balance">
+                    <div class="title">Difference</div>
+                    <div class="value" id="difference">0.00</div>
+                    <div class="text-muted">Debit - Credit</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>Trial Balance Details</span>
+                        <span class="badge bg-light text-dark" id="recordCount">0 records</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-striped mb-0" id="trialBalanceTable">
+                                <thead>
+                                    <tr>
+                                        <th>Account Code</th>
+                                        <th>Account Name</th>
+                                        <th>Account Type</th>
+                                        <th>Branch</th>
+                                        <th class="text-end">Debit (Dr)</th>
+                                        <th class="text-end">Credit (Cr)</th>
+                                        <th class="text-end">Balance</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="trialBalanceData">
+                                    <!-- Data will be populated by JavaScript -->
+                                    <tr>
+                                        <td colspan="7" class="no-data">
+                                            <i class="fas fa-search"></i>
+                                            <p>No data available. Please apply filters to generate the report.</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set default dates (current month)
+            const today = new Date();
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+            const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+            
+            document.getElementById('startDate').valueAsDate = firstDay;
+            document.getElementById('endDate').valueAsDate = lastDay;
+            
+            // Form submission
+            document.getElementById('trialBalanceForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                generateTrialBalance();
+            });
+            
+            // Reset filters
+            document.getElementById('resetBtn').addEventListener('click', function() {
+                document.getElementById('trialBalanceForm').reset();
+                document.getElementById('startDate').valueAsDate = firstDay;
+                document.getElementById('endDate').valueAsDate = lastDay;
+                clearTable();
+            });
+            
+            // Export buttons
+            document.getElementById('printBtn').addEventListener('click', function() {
+                window.print();
+            });
+            
+            document.getElementById('pdfBtn').addEventListener('click', function() {
+                alert('PDF export functionality would be implemented here');
+            });
+            
+            document.getElementById('excelBtn').addEventListener('click', function() {
+                alert('Excel export functionality would be implemented here');
+            });
+            
+           
+             // Function to generate trial balance with AJAX
+                function generateTrialBalance() {
+                    showLoading();
+                    
+                    // const formData = new FormData();
+                    // console.log(document.getElementById('startDate').value)
+                    // formData.append('startDate', document.getElementById('startDate').value);
+                    // formData.append('endDate', document.getElementById('endDate').value);
+                    // formData.append('branch', document.getElementById('branch').value);
+                    // formData.append('accountType', document.getElementById('accountType').value);
+
+                    const params = new URLSearchParams({
+                        startDate: document.getElementById('startDate').value,
+                        endDate: document.getElementById('endDate').value,
+                        branch: document.getElementById('branch').value,
+                        accountType: document.getElementById('accountType').value
+                    });
+                    
+                    // Add CSRF token
+                    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+                    
+                    fetch(`{% url "trial_balance_data" %}?${params.toString()}`, {
+                        method: 'GET',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRFToken': csrfToken
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            populateTable(data.data);
+                            updateSummary(data.summary);
+                        } else {
+                            alert('Error: ' + data.error);
+                        }
+                        hideLoading();
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        hideLoading();
+                        alert('An error occurred while generating the report.');
+                    });
+                }
+                
+
+            // Function to populate the table with data
+            function populateTable(data) {
+                const tbody = document.getElementById('trialBalanceData');
+                tbody.innerHTML = '';
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="no-data">
+                                <i class="fas fa-search"></i>
+                                <p>No records found for the selected criteria.</p>
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+                
+                data.forEach(item => {
+                    const balanceClass = item.balance >= 0 ? 'balance-positive' : 'balance-negative';
+                    const balanceSign = item.balance >= 0 ? '' : '-';
+                    const balanceValue = Math.abs(item.balance).toFixed(2);
+                    
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${item.code}</td>
+                        <td>${item.name}</td>
+                        <td><span class="badge bg-secondary">${item.type}</span></td>
+                        <td>${item.branch}</td>
+                        <td class="text-end debit-amount">${item.debit.toFixed(2)}</td>
+                        <td class="text-end credit-amount">${item.credit.toFixed(2)}</td>
+                        <td class="text-end ${balanceClass}">${balanceSign}${balanceValue}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+                
+                document.getElementById('recordCount').textContent = `${data.length} records`;
+            }
+            
+            // Function to update summary cards
+            function updateSummary(data) {
+                let totalDebit = data.total_debit;
+                let totalCredit = data.total_credit;
+
+             
+                
+                // data.forEach(item => {
+                //     totalDebit += item.total_debit;
+                //     totalCredit += item.total_credit;
+                // });
+                
+                const difference = data.difference;
+                
+                document.getElementById('totalDebit').textContent = totalDebit.toFixed(2);
+                document.getElementById('totalCredit').textContent = totalCredit.toFixed(2);
+                document.getElementById('difference').textContent = difference.toFixed(2);
+                
+                // Color the difference based on value
+                const differenceElement = document.getElementById('difference');
+                if (difference > 0) {
+                    differenceElement.className = 'value balance-positive';
+                } else if (difference < 0) {
+                    differenceElement.className = 'value balance-negative';
+                } else {
+                    differenceElement.className = 'value';
+                }
+            }
+            
+            // Function to clear the table
+            function clearTable() {
+                const tbody = document.getElementById('trialBalanceData');
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="no-data">
+                            <i class="fas fa-search"></i>
+                            <p>No data available. Please apply filters to generate the report.</p>
+                        </td>
+                    </tr>
+                `;
+                
+                document.getElementById('totalDebit').textContent = '0.00';
+                document.getElementById('totalCredit').textContent = '0.00';
+                document.getElementById('difference').textContent = '0.00';
+                document.getElementById('recordCount').textContent = '0 records';
+            }
+            
+            // Loading functions
+            function showLoading() {
+                document.getElementById('loadingOverlay').style.display = 'flex';
+            }
+            
+            function hideLoading() {
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

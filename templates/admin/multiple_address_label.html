@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://{{request.get_host}}/static/app/css/new_address_label.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fitty/2.3.6/fitty.min.js"></script>
+    <!-- <link rel="stylesheet" href="/static/app/css/address_label.css"> -->
+     
+     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+
+    <title>Address Label</title>
+    <style>
+    
+     
+        @media print {
+        
+            body{
+                background:white;
+                 -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .main_slip_container {
+                zoom: 1;
+            }
+
+            .main_slip_container {
+                width: -webkit-fill-available;
+                top: unset;
+                left: unset;
+                transform: unset;
+                border: 1px dashed;
+            }
+
+
+            .js_barcode_sty {
+                width: 100px !important;
+                height: 40px !important;
+                image-rendering: pixelated; /* keeps edges sharp */
+            }
+            canvas {
+                image-rendering: crisp-edges !important;
+            }
+
+                
+
+
+        }
+        
+        
+        @media print {
+    
+            @page {
+                size:A4;
+                margin:10px;
+                
+            }
+
+            .js_barcode_sty {
+                width: 100px !important;
+                height: 40px !important;
+                image-rendering: pixelated; /* keeps edges sharp */
+            }
+        
+        }
+
+        
+        
+
+
+        
+            
+    </style>
+
+</head>
+
+<body>
+    {% for list in parcel_list %}
+    <div class="submain_rapid_cod">
+        {% for parcel in list  %}
+            
+
+   
+            <div class="main_slip_section">
+
+            <div class="main_details">
+                <div class="main_left_section">
+                    <div class="main_header">
+                        <div class="logo">
+                            
+                            <img src="https://{{request.get_host}}/media/{{parcel.DELIVERY_RIDER.logo}}" alt="">
+                       
+                        </div>
+                        <div class="vertical_divider"></div>
+                        <div class="shipment_id">
+                            <div>
+                                CN : <b>{{parcel.Api_Tracking_No}}</b>
+
+                            </div>
+                            <img src="https://{{request.get_host}}/media/{{parcel.PL_Bar_code}}" alt="">
+                        </div>
+                        <!-- <div class="vertical_divider"></div> -->
+                        <!-- <div class="origin">
+
+                            <div class="first-col">
+
+                                <p>Origin</p>
+                                <b>Karachi</b>
+                            </div>
+                            <div class="second_col">
+                                <div class="second_col_detail">
+                                    <p>Date</p>
+                                    <b>30-03-2034</b>
+                                </div>
+                                <div class="second_col_detail">
+                                    <p>Type</p>
+                                    <b>30-03-2034</b>
+                                </div>
+                                
+                            </div>
+                        </div> -->
+                        <table class="origin">
+
+                            <tr class="border_right_none">
+                                <td colspan="2" class="text_align_center">
+
+                                    <p>Origin</p>
+                                    <b>{{parcel.Party.branche.Loaction.name}}</b>
+                                </td>
+                            </tr>
+                            <tr class="border_right_none">
+                                <td class="text_align_center">
+                                    <p>Date</p>
+                                    <b style="white-space: nowrap;">{{parcel.date | date:'Y-m-d'}}</b>
+                                </td>
+                                <td class="text_align_center">
+                                    <p>Type</p>
+                                    <b style=" font-size: 12px;white-space: nowrap;">{{parcel.Api_Sp_Type}}</b>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="consignee_details_title border_right_none">
+                        Consignee Details
+                    </div>
+                    <div class="main_consignee_details border_right_none" >
+
+                        <div class="name">
+                            <b>Name: {{parcel.Party.Account_Name}}</b>
+                        </div>
+                        <div class="address fit-text">
+                            Address: {{parcel.Party.Address}}
+                        </div>
+                        <div class="mobile">
+                            Mobile: {{parcel.Party.Phone}}
+                        </div>
+                        <div class="product">
+                          
+                            Order ID : {{parcel.Voucher_Number}}  | Remarks : 
+
+                            {% if parcel.Instructions == "No Instructions" or parcel.Instructions == None or parcel.Instructions == "No" or parcel.Instructions == "N/A" %}
+                              Handle With Care
+                            {% else %}
+                            {{parcel.Instructions|slice:"0:65"}}...
+                            {% endif %}
+                           
+                        </div>
+                     
+                        <div class="product fit-text" style="font-size: 12px;">
+                            Product : {% for i in parcel.saleinvoiceitem_set.all %} {{i.Quantity_Primary}} X {{i.Product.item_name}} |  {% endfor %}
+                        </div>
+                    </div>
+                   
+                    
+                </div>
+                <div class="main_right_section">
+                    <table class="origin">
+                        <tr >
+                            <td colspan="2" class="text_align_center">
+
+                                <p>Destination</p>
+                                <b>{{parcel.destination.name}}</b>
+                            </td>
+                        </tr>
+                        <tr >
+                            <td class="text_align_center">
+                                <p>Piece</p>
+                                <b>{{parcel.Total_Item_details.total_pcs}} Pcs</b>
+                            </td>
+                            <td class="text_align_center">
+                                <p>Weight</p>
+                                <b>{{parcel.Total_Item_details.total_wg}} Kg</b>
+                            </td>
+                        </tr>
+                    </table>
+                    <div class="consignee_details_title">
+                        Payment Details
+                    </div>
+                    <div class="amount_payable">
+                        <div class="second_col_detail">
+                            <img class="js_barcode_sty" id="barcode_{{parcel.id}}">
+                            <p>Amount Payable</p>
+                            <b>{{currency}}{{parcel.Invoice_Amount}}/-</b>
+                            <p>Cash on Delivery</p>
+                        </div>
+                    </div>
+
+                    <script>
+                        // Generate Code128 barcode into the SVG element
+                        // var currency = "{{currency|escapejs}}";
+                        var cash = parseInt("{{parcel.Total_Get.invoice_Net_Total_num}}").toFixed(0);
+                        // console.log(cash)
+                        var barcodeValue =  cash;
+                        JsBarcode("#barcode_{{parcel.id}}", barcodeValue, {
+                        format: "CODE128",
+                        displayValue: false,   // show the number below
+                        fontSize: 18,
+                        width: 2,
+                        height: 40,
+                        margin: 0
+                        });
+
+     
+
+                    </script>
+                    
+                </div>
+            </div>
+
+
+            
+    
+        <div class="awb_shipper_details">
+            <div class="main_second_right_row">
+    
+                    
+                <div class="shipper_details_title">
+                    Shipper Details / Return Address
+                </div>
+                <div class="main_shipper_detail">
+                    <div class="shipper_name">
+                        {{com_name}}
+                    </div>
+                    <div class="shipper_addr fit-text">
+                        {{com_address}}
+                        Mobile: {{contact_phone}} 
+                    </div>
+                </div>
+            </div>
+            <div class="shipper-logo">
+                  <img src="https://{{request.get_host}}/media/{{logo}}" alt="shipper-logo">
+            </div>
+
+        </div>
+
+
+
+ 
+    </div>
+        
+
+        {% endfor %}
+
+    
+
+    </div>
+
+    {% endfor %}
+
+
+     
+
+    <script>
+
+
+
+        var printWindow = window.open('', '_self', 'height=800,width=700');
+    
+            
+        printWindow.document.close();
+        setTimeout(function () {
+            printWindow.print();
+
+        }, 1500)
+
+
+
+    </script>
+    
+
+
+<script>
+    fitty('.fit-text', {
+        minSize: 8,
+        maxSize: 14
+    });
+</script>
+
+</body>
+
+</html>

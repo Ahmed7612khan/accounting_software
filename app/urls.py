@@ -1,0 +1,75 @@
+
+from django.urls import path , include
+from .import views
+urlpatterns = [
+
+    path('', views.home),
+
+    path('add_chart_of_account_api/', views.AccountCodeApi , name="add_chart_of_account_api"),
+    path('openaccountupdateload/', views.updateopenaccountApi , name="openaccountupdateload"),
+    path('add_product_master_api/', views.ProductMasterCodeApi , name="add_product_master_api"),
+    path('get_product_detail/', views.get_product_detail , name="get_product_detail"),
+    
+    path('purchaseinvoice_add/', views.purchaseinvoice_add , name="purchaseinvoice_add"),
+    path('purchaseinvoice_update/<int:id>/', views.purchaseinvoice_update , name="purchaseinvoice_update"),
+
+    path('saleinvoice_add/', views.saleinvoice_add , name="purchaseinvoice_add"),
+    path('saleinvoice_update/<int:id>/', views.saleinvoice_update , name="purchaseinvoice_update"),
+
+    path('shipment_add/', views.shipment_add , name="shipment_add"),
+    path('shipment_add_complete/', views.shipment_add_complete , name="shipment_add_complete"),
+
+
+    path('bank_voucher_add/', views.bank_voucher_add , name="bank_voucher_add"),
+    path('bank_voucher_update/<int:id>/', views.bank_voucher_update , name="bank_voucher_update"),
+
+    path('cash_voucher_add/', views.cash_voucher_add , name="cash_voucher_add"),
+    path('cash_voucher_update/<int:id>/', views.cash_voucher_update , name="cash_voucher_update"),
+
+    path('voucher_transaction_del_ajax/', views.voucher_transaction_del_ajax , name="voucher_transaction_del_ajax"),
+
+    path('adjustment_voucher_add/<int:trans_id>/<str:v_id>/<str:v_type>/', views.adjustment_voucher_add , name="adjustment_voucher_add"),
+
+
+    path('get-rate-api/', views.get_rate_api , name="get_rate_api"),
+
+    path('check_function/', views.check_function , name="check_function"),
+
+    path('je-report/', views.je_report  , name='je_report'),
+    path('get-destinations/', views.get_destinations_by_third_party, name='get_destinations'),
+
+    path('check-awb-no/', views.check_awb_no , name="check_awb_no"),
+    path('shipper_invoice/', views.shipper_invoice, name='shipper_invoice'),
+
+    # path('trial-balance/', views.trial_balance_report, name='trial_balance_report'),
+    # path('trial-balance/data/', views.trial_balance_data, name='trial_balance_data'),
+
+    path('accounts-tree/', views.accounts_tree, name='accounts_tree'),
+    path('api/accounts-tree/', views.accounts_tree_api, name='accounts_tree_api'),
+    path('api/account-details/<int:account_id>/', views.account_details_api, name='account_details_api'),
+
+    path('export-trail-balance/', views.export_trail_balance , name='export_trail_balance'),
+    
+    # Trial Balance Report URLs
+    # path('trial-balance/', views.trial_balance_report, name='trial_balance_report'),
+    # path('trial-balance/data/', views.trial_balance_data, name='trial_balance_data'),
+
+
+    path('pos/', views.pos_dashboard, name='pos_dashboard'),
+    path('pos/start-session/', views.start_pos_session, name='start_pos_session'),
+    path('pos/close-session/', views.close_pos_session, name='close_pos_session'),
+    path('pos/process-sale/', views.process_pos_sale, name='process_pos_sale'),
+    path('pos/product/<int:product_id>/', views.get_product_details, name='get_product_details'),
+    path('pos/session-report/<int:session_id>/', views.pos_session_report, name='pos_session_report'),
+    path('pos/get-pos-products/', views.get_pos_products, name='get_pos_products'),
+    path('pos/recipt-print/<int:id>/', views.pos_recipt_print, name='pos_recipt_print'),
+
+    path('multiply_address_label/' , views.multiply_address_label , name="multiply_address_label"),
+
+    path('tracking/', views.tracking, name='tracking'),
+
+    path('auto_status_mark/' , views.auto_update_status_fun , name="auto_update_status_fun"),
+    path('auto_pay_mark/' , views.auto_update_payment_fun , name="auto_update_payment_fun"),
+
+
+]

@@ -1,0 +1,541 @@
+.check_Main_container {
+    width: 70%;
+    background: white;
+    margin: auto;
+}
+
+.check_logo > img {
+    width: 201px;
+}
+
+.check_inner_container {
+    padding: 10px 10px;
+}
+
+.check__comp_number > p {
+    margin: 0px;
+}
+
+p {
+    margin: 0px 0px;
+}
+
+
+.check_comp_name {
+    margin-right: 5px;
+    border-right: 1px solid #999999;
+    padding-right: 6px;
+}
+
+.check_company_details {
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+}
+
+
+.check_brand {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.voucher_num_box {
+    text-align: end;
+}
+
+.voucher_num_box > p {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+
+
+input.check_date_inp_cls {
+    border: none;
+    /* border-bottom: 1px solid #b9b9b9; */
+}
+
+.check_input_box {
+    display: flex;
+    align-items: baseline;
+    border: none;
+    border-bottom: 1px solid #b9b9b9;
+    padding: 2px 0px;
+}
+
+.check_date_and_voucher_num {
+    
+    background-color:  var(--admin-interface-module-background-color);
+    color: var(--admin-interface-module-link-color);
+    padding: 3px 13px;
+    width: 339px;
+    border-radius: 75px 0px 0px 0px;
+    display: flex;
+    flex-direction: column;
+    align-items: end;
+}
+
+.check_comp_name > p {
+    white-space: nowrap;
+    margin: 0;
+}
+
+.row_grp {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    margin: 7px 0px;
+}
+
+.child_row_grp {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+   
+}
+
+.signle_check_input_box {
+    display: flex;
+    align-items: center;
+}
+
+
+.w-100 {
+    width: 100%;
+}
+
+
+.signle_check_input_box {
+    border-bottom: 1px solid #c9c9c9;
+}
+.border_none {
+    border: none !important;
+}
+
+.bank_balance_amount {
+    font-size: 19px;
+    font-weight: bold;
+    color: #008ec5;
+    text-align: end;
+    white-space: nowrap;
+}
+
+
+.mr-2 {
+    margin-right: 12px;
+}
+
+
+.main_amount_inp_box > label {
+    position: relative;
+    bottom: -9px;
+    left: 10px;
+    background: white;
+    padding: 0px 2px;
+}
+
+
+
+.check_details_content {
+    margin: 12px 0px 5px 0px;
+}
+
+
+.bank_balance_box > label {
+    white-space: nowrap;
+}
+
+.main_amount_inp_box > input {
+    border: none;
+    color: #870000;
+    background: #b1000038;
+    font-weight: bold;
+    font-size: 25px;
+    width: 167px;
+    text-align: end;
+}
+
+
+.main_amount_inp_box > input::placeholder {
+    color: #870000;
+    opacity: 1; /* Firefox */
+
+  
+  }
+  
+.main_amount_inp_box > input::-ms-input-placeholder { /* Edge 12 -18 */
+    color: #870000;
+    
+}
+
+
+/* Chrome, Safari, Edge, Opera */
+.main_amount_inp_box > input::-webkit-outer-spin-button,
+.main_amount_inp_box > input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Firefox */
+.main_amount_inp_box > input[type=number] {
+  -moz-appearance: textfield;
+}
+
+/* 
+.select2-container--default .select2-selection--single , .select2-container--default .select2-selection--multiple{
+    border: none !important;
+} */
+
+
+input {
+
+    width:-webkit-fill-available;
+
+}
+
+td {
+    padding: 12px 6px !important;
+    border-bottom: 1px solid #eee;
+}
+
+.del_row_btn {
+    text-align: center;
+    color: red;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+
+.voucher_msg_area {
+    background: #fad7d7;
+    padding: 7px 10px;
+    color: #6d0000;
+    display: none;
+}
+
+.del_row_btn_ajax {
+    text-align: center;
+    color: red;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+
+.submit-row{
+    display: flex;
+    flex-direction: row-reverse;
+    margin: 0px;
+    padding: 0px 0px;
+    background: none;
+    border: none;
+}
+
+.party_bal {
+    font-size: 15px;
+    padding: 10px 4px;
+    text-align: center;
+    font-weight: bold;
+}
+
+textarea#main_description_inp {
+    width: -webkit-fill-available;
+    height: 48px;
+    background: white;
+}
+
+/* textarea:focus {
+   
+    outline: none;
+}
+
+select:focus {
+   
+    outline: none;
+} */
+
+.td_grp_row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.chq-date-cls {
+    height: 32px;
+    border: 1px solid #cccccc;
+    border-radius: 3px;
+}
+
+
+table#main_account_table_id {
+    width: 100%;
+}
+
+.payment_table_container {
+    overflow-x: scroll;
+ 
+}
+
+
+label {
+    white-space: nowrap;
+    color: black;
+    font-weight: bold;
+}
+
+#signature_capture {
+   display: none;
+}
+
+.signature_main_box {
+    display: flex;
+    align-items: end;
+}
+
+div#signature {
+    width: 195px;
+    height: 46px;
+}
+
+
+.signature_bottom_line {
+    height: 1px;
+    background: #626262;
+    margin: 5px 0px;
+}
+
+.signature_bottom_label {
+    text-align: center;
+}
+
+
+button#reset {
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.ibn_number_txt {
+    font-weight: bold;
+    color: black;
+}
+
+.my-0 {
+    margin-top: 0px;
+    margin-bottom: 0px;
+}
+
+
+.cheque_line_seprator {
+    border-bottom: 2px dashed #bdbdbd;
+    margin: 10px 0px;
+}
+
+
+.from_active_row {
+    width: 70%;
+    margin: auto;
+}
+
+.submit_btn_group {
+    background: white;
+    margin: 10px 0px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 10px;
+}
+
+button.invoice_save_button {
+    background: #47a500;
+    border: none;
+    padding: 10px 11px;
+    font-size: 15px;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+}
+
+
+.invoice_cancel_btn {
+    background: #8f0000;
+    padding: 10px;
+    border-radius: 6px;
+    color: white;
+}
+
+.invoice_cancel_btn > a {
+    color: white !important;
+}
+
+
+.bank_balance_box {
+    text-align: end;
+}
+
+.vendor_balance_amount {
+    font-size: 16px;
+    font-weight: bold;
+    text-align: end;
+    color: #8f0000;
+    white-space: nowrap;
+}
+
+
+.amount_plus{
+    color: #008f18;
+}
+
+.amount_minus{
+    color: #8f0000;
+}
+
+select#main_select_voucher_method {
+    background: white !important;
+}
+
+
+.main_amount_inp_box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    font-size: 22px;
+    font-weight: bold;
+    color: #37a500;
+}
+
+.overall_total_box {
+    background: #47a50052;
+    padding: 3px 10px;
+    border-radius: 2px;
+    width: 205px;
+    text-align: end;
+}
+
+.bill_cls{
+    display: none;
+}
+
+.bill_cls .select2-container {
+    width: 231px !important;
+}
+
+input.select2-search__field {
+    height: 23px;
+}
+
+
+#iframePopup{
+    display:none; position:fixed; top:0; left:0; 
+    width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:9999;
+}
+
+.main_adjustment_popup_container{
+    width:70%; height:80%; margin:5% auto; background:white;
+         border-radius:10px; position:relative;
+}
+
+.adjust_popup_open_btn{
+     position: absolute;
+    top: -4px;
+    right: -43px;
+    z-index: 1000;
+    background: #ffffff;
+    border-radius: 26px;
+    width: 35px;
+    height: 35px;
+    font-weight: bold;
+    font-family: cursive;
+}
+
+@media screen and (max-width:850px){
+
+    .row_grp {
+    
+        display: block;
+    }
+
+
+    .signature_main_parent_box {
+        width: 100%;
+    }
+
+    .signle_check_input_box {
+        margin: 8px 0px;
+    }
+
+    div#signature {
+        width: -webkit-fill-available;
+        height: 71px;
+       
+    }
+
+    .date_now {
+       
+        text-align: center;
+    }
+
+    .ibn_number_txt {
+   
+        text-align: center;
+    }
+
+    .cheque_bar_code_box {
+        width: 100%;
+        text-align: center;
+    }
+
+}
+
+
+@media screen and (max-width:550px){
+
+   
+    
+    .check_Main_container {
+        width: auto;
+    }
+
+    .from_active_row {
+        width: auto;
+    }
+
+
+    .main_amount_inp_box > input {
+        width: 115px;
+        font-size: 18px;
+    }
+
+    .check_company_details {
+       
+        flex-direction: column;
+        align-items: baseline;
+    }
+
+
+    .main_adjustment_popup_container{
+        width: auto;
+        height: 100%;
+        margin: 0px;
+    }
+
+    .adjust_popup_open_btn{
+        top: 0px;
+        right: 0px;
+    }
+
+
+    .check_date_and_voucher_num{
+        width: -webkit-fill-available;
+    }
+    .check_brand{
+            flex-direction: column;
+        align-items: baseline;
+    }
+    
+    .overall_total_box{
+            width: auto;
+    }
+
+}

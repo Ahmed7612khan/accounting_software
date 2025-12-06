@@ -1,0 +1,127 @@
+* {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    
+    background-color: #c5c5c5;
+    font-family: sans-serif;
+}
+
+.main-con {
+    width: auto;
+border: 2px dashed;
+margin: 0px auto 10px auto;
+background-color: white;
+padding: 3px;
+}
+
+.head {
+    display: flex;
+    justify-content: space-between;
+    border: 1px solid;
+    padding: 5px;
+}
+
+.sub-head {
+    display: flex;
+    align-items: center;
+}
+
+.sub-middel-1>img {
+    width: 148px;
+    margin: 0px;
+}
+
+.middel {
+    display: flex;
+}
+
+.sub-middel-1 {
+    width: 150px;
+    border: 1px solid;
+    padding: 20px 20px;
+}
+
+.sub-middel-2 {
+    border: 1px solid;
+    padding: 5px 10px;
+    width: 100%;
+}
+
+.sec {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #cccccc;
+}
+
+.sec>p {
+    margin: 3px 10px;
+}
+
+.end {
+    display: flex;
+    justify-content: space-between;
+}
+
+.sub-end-1 {
+    width: 50.5%;
+    border: 1px solid;
+    padding: 5px;
+    text-align: center;
+}
+
+
+.tracking_id_box {
+    text-align: center;
+    border: 1px solid;
+    padding: 13px 0px;
+}
+
+.tracking_id_box > p {
+    font-weight: bold;
+    margin-top: 2px;
+    font-size: 17px;
+}
+
+.tracking_id_box > h3 {
+    font-size: 10px;
+}
+
+.sub-end-1>img {
+    width: 105px;
+    height: 105px;
+}
+
+.sub-end-2 {
+    border: 1px solid;
+    width: 100%;
+    padding: 5px;
+}
+
+.sub-end-3 {
+    padding: 5px;
+    border: 1px solid;
+    width: 100%;
+}
+
+.last {
+    border: 1px solid;
+}
+
+.last>p {
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    padding: 4px 4px;
+}
+
+
+.print_box {
+    background: white;
+    height: 11.69in;
+    width: 8.27in;
+    margin: auto;
+    padding: 10px;
+}

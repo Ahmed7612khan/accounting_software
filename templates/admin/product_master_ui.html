@@ -1,0 +1,990 @@
+{% extends "admin/base_site.html" %} {% load static %} {% block content_title %}
+<h1>Inventory Master</h1>
+{% endblock %} {% block extrastyle %} {{ block.super }}
+
+<link
+  rel="stylesheet"
+  type="text/css"
+  href="{% static 'admin/css/forms.css' %}"
+/>
+<link
+  rel="stylesheet"
+  type="text/css"
+  href="{% static 'app/css/chart_of_account.css' %}"
+/>
+
+<script src="{% static 'admin_interface/related-modal/related-modal.js' %}"></script>
+<script src="{% static 'admin/js/vendor/jquery/jquery.js' %}"></script>
+<script src="{% static 'admin/js/jquery.init.js' %}"></script>
+
+<script src="/static/admin/js/core.js"></script>
+<script src="/static/admin/js/admin/RelatedObjectLookups.js"></script>
+<script src="/static/admin/js/actions.js"></script>
+<script src="/static/admin/js/urlify.js"></script>
+<script src="/static/admin/js/prepopulate.js"></script>
+<script src="/static/admin/js/vendor/xregexp/xregexp.js"></script>
+
+<link rel="shortcut icon" href="{% static '/shop/img/fav_icon.jpeg'%}" />
+
+<style>
+
+
+.flex_checked_box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 7px 7px;
+    background: #e1e1e1;
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.flex_checked_box > input {
+    height: 20px;
+    width: 20px;
+}
+
+.flex_checked_box > label {
+    font-size: 17px;
+    width: 100%;
+    cursor: pointer;
+}
+
+.mx-inner {
+    margin: 6px 7px 0px 30px;
+    background: #f3f3f3;
+}
+
+
+input#id_Expiry {
+    width: 100%;
+    height: 34px;
+    border: 1px solid lightgrey;
+    border-radius: 5px;
+}
+
+
+details[open] > summary {
+    background: #009ac817;
+    padding: 3px 4px;
+}
+
+.tree {
+    .fa-folder-open, .fa-folder {
+        color: #009ac8;
+        font-size: 23px;
+    }
+}
+
+</style>
+
+{% endblock %} {% block result_list %}
+<!-- Our content goes here... -->
+{% endblock %} {% block content %}
+
+<div class="main_container">
+  <div class="left_side_tree">
+    <div class="inner_nested_table">
+      <div class="nested_table">
+        <div class="tree">
+          <ul class="chart-of-accounts">
+            {% include 'admin/product_master_tree.html' with accounts=data %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rigth_side_form">
+    <div class="add_form_container">
+      <form method="post" id="productmaster_form" novalidate="" enctype="multipart/form-data">
+        <input type="hidden" name="category" id="id_category" />
+        <input type="hidden" id="Parent_code" />
+        <input type="hidden" name="openacc_last" id="openacc_last_id" />
+        {% csrf_token %}
+       
+        <div>
+          <div id="tabbed-changeform-tabs" class="tabbed-changeform-tabs">
+            <button
+              type="button"
+              id="tablink-item-details"
+              class="tabbed-changeform-tablink active"
+              onclick="AdminInterface.tabbedChangeForm.openTab(event, 'item-details')"
+            >
+              Item Details
+            </button>
+
+            <button
+              type="button"
+              id="tablink-inventory"
+              class="tabbed-changeform-tablink 1"
+              onclick="AdminInterface.tabbedChangeForm.openTab(event, 'inventory')"
+            >
+              Inventory
+            </button>
+
+            <button
+              type="button"
+              id="tablink-unit-list"
+              class="tabbed-changeform-tablink"
+              onclick="AdminInterface.tabbedChangeForm.openTab(event, 'unit-list')"
+            >
+              Unit and Department
+            </button>
+
+ 
+
+            <span class="tabbed-changeform-tabs-remaining-space"></span>
+          </div>
+
+          <div
+            id="tabcontent-item-details"
+            class="tabbed-changeform-tabcontent active"
+          >
+            <fieldset class="module aligned">
+              <div class="form-row field-Code field-category field-item_name">
+                <div class="fieldBox field-Code">
+                  <label>Code:</label>
+
+              
+                  <div id="Id_code" class="readonly">-------</div>
+                </div>
+
+                <div class="fieldBox field-category">
+                  <label >Category:</label>
+                  <div id="Id_category_name" class="readonly">-------</div>
+                  
+
+              
+                </div>
+
+                <div class="fieldBox field-item_name">
+                  <label class="required inline" for="id_item_name"
+                    >Item name:</label
+                  >
+
+                  <input
+                    type="text"
+                    name="item_name"
+                    class="vTextField"
+                    maxlength="255"
+                    required=""
+                    id="id_item_name"
+                  />
+                </div>
+              </div>
+
+
+              <div
+              class="form-row field-pri_uom field-sec_uom field-territory_uom"
+            >
+              <div class="fieldBox field-pri_uom">
+                <label class="required" for="id_pri_uom">Pri uom:</label>
+
+                <div class="related-widget-wrapper">
+                  <select name="pri_uom" required="" id="id_pri_uom">
+                    <option value="" selected="">---------</option>
+                    {% for i in all_uom %}
+                    {% if i.unit_type == 'Primary UOM' %}
+                    <option value="{{i.id}}">{{i.unit_value}}</option>
+                    {% endif %}
+                    {% endfor %}
+                  </select>
+
+                  <a
+                    class="related-widget-wrapper-link change-related"
+                    id="change_id_pri_uom"
+                    data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1"
+                    title="Change selected units"
+                    ><img
+                      src="/static/admin/img/icon-changelink.svg"
+                      alt="Change" /></a
+                  ><a
+                    class="related-widget-wrapper-link add-related"
+                    id="add_id_pri_uom"
+                    href="/app/units/add/?_to_field=id&amp;_popup=1"
+                    title="Add another units"
+                    ><img src="/static/admin/img/icon-addlink.svg" alt="Add"
+                  /></a>
+                </div>
+              </div>
+
+              <div class="fieldBox field-sec_uom">
+                <label for="id_sec_uom"
+                  >Sec uom:</label
+                >
+
+                <div class="related-widget-wrapper">
+                  <select name="sec_uom" id="id_sec_uom">
+                    <option value="" selected="">---------</option>
+
+                    {% for i in all_uom %}
+                    {% if i.unit_type == 'Secondary UOM' %}
+                    <option value="{{i.id}}">{{i.unit_value}}</option>
+                    {% endif %}
+                    {% endfor %}
+                  </select>
+
+                  <a
+                    class="related-widget-wrapper-link change-related"
+                    id="change_id_sec_uom"
+                    data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1"
+                    title="Change selected units"
+                    ><img
+                      src="/static/admin/img/icon-changelink.svg"
+                      alt="Change" /></a
+                  ><a
+                    class="related-widget-wrapper-link add-related"
+                    id="add_id_sec_uom"
+                    href="/app/units/add/?_to_field=id&amp;_popup=1"
+                    title="Add another units"
+                    ><img src="/static/admin/img/icon-addlink.svg" alt="Add"
+                  /></a>
+                </div>
+              </div>
+
+              <div class="fieldBox field-territory_uom">
+                <label for="id_territory_uom"
+                  >Territory uom:</label
+                >
+
+                <div class="related-widget-wrapper">
+                  <select
+                    name="territory_uom"
+                   
+                    id="id_territory_uom"
+                  >
+                    <option value="" selected="">---------</option>
+
+                    {% for i in all_uom %}
+                    {% if i.unit_type == 'Territory UOM' %}
+                    <option value="{{i.id}}">{{i.unit_value}}</option>
+                    {% endif %}
+                    {% endfor %}
+                  </select>
+
+                  <a
+                    class="related-widget-wrapper-link change-related"
+                    id="change_id_territory_uom"
+                    data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1"
+                    title="Change selected units"
+                    ><img
+                      src="/static/admin/img/icon-changelink.svg"
+                      alt="Change" /></a
+                  ><a
+                    class="related-widget-wrapper-link add-related"
+                    id="add_id_territory_uom"
+                    href="/app/units/add/?_to_field=id&amp;_popup=1"
+                    title="Add another units"
+                    ><img src="/static/admin/img/icon-addlink.svg" alt="Add"
+                  /></a>
+                </div>
+              </div>
+            </div>
+
+              <div class="form-row field-status field-price_list">
+                <div class="fieldBox field-status">
+                  <label class="required" for="id_status">Status:</label>
+
+                  <select name="status" required="" id="id_status">
+                
+
+                    <option value="Active" selected="">Active</option>
+
+                    <option value="In Active">In Active</option>
+                  </select>
+                </div>
+
+                <div class="fieldBox field-price_list">
+                  <label class="required inline" for="id_price_list"
+                    >Price list:</label
+                  >
+
+                  <select name="price_list" required="" id="id_price_list">
+                 
+
+                    <option selected value="Retail">Retail</option>
+                    <option  value="Whole Sale">Whole Sale</option>
+
+                  </select>
+                </div>
+              </div>
+
+              <div
+                class="form-row field-sales_Price field-sales_tax field-discount"
+              >
+
+
+                <div class="fieldBox field-Purchase_Price">
+                <label class="required" for="id_Purchase_Price">Purchase Price:</label>
+                <input type="number" name="Purchase_Price" value="0" step="any" required="" id="id_Purchase_Price">
+
+                </div>
+
+                <div class="fieldBox field-sales_Price">
+                  <label class="required" for="id_sales_Price"
+                    >Sale Price:</label
+                  >
+
+                  <input
+                    type="number"
+                    name="sales_Price"
+                    value="0"
+                    step="any"
+                    required=""
+                    id="id_sales_Price"
+                  />
+                </div>
+
+                <div class="fieldBox field-sales_tax">
+                  <label class="required inline" for="id_sales_tax"
+                    >Sale Tax %:</label
+                  >
+
+                  <input
+                    type="number"
+                    name="sales_tax"
+                    value="0"
+                    step="any"
+                    required=""
+                    id="id_sales_tax"
+                  />
+                </div>
+
+                <div class="fieldBox field-discount">
+                  <label class="required inline" for="id_discount"
+                    >Discount %:</label
+                  >
+
+                  <input
+                    type="number"
+                    name="discount"
+                    value="0"
+                    step="any"
+                    required=""
+                    id="id_discount"
+                  />
+                </div>
+              </div>
+
+             
+
+
+              <div class="form-row field-currency field-Expiry field-item_weight">
+            
+            
+                <div class="fieldBox field-currency">
+                    
+                    
+                   <label for="id_currency">Currency:</label>
+                        
+                <div class="related-widget-wrapper">
+                  <select name="currency" id="id_currency">
+            
+
+                {% for i in  all_currency %}
+                <option value="{{i.id}}" {% if forloop.counter == 1 %} selected {% endif %}
+                  
+                >{{i.Currency_name}}</option>
+                  
+                {% endfor %}
+
+              </select>
+    
+        <a class="related-widget-wrapper-link change-related" id="change_id_currency" data-href-template="/app/currencylist/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected currency list" href="/app/currencylist/1/change/?_to_field=id&amp;_popup=1"><img src="/static/admin/img/icon-changelink.svg" alt="Change"></a><a class="related-widget-wrapper-link add-related" id="add_id_currency" href="/app/currencylist/add/?_to_field=id&amp;_popup=1" title="Add another currency list"><img src="/static/admin/img/icon-addlink.svg" alt="Add"></a><a class="related-widget-wrapper-link delete-related" id="delete_id_currency" data-href-template="/app/currencylist/__fk__/delete/?_to_field=id&amp;_popup=1" title="Delete selected currency list" href="/app/currencylist/1/delete/?_to_field=id&amp;_popup=1"><img src="/static/admin/img/icon-deletelink.svg" alt="Delete"></a>
+    
+</div>
+                        
+                    
+                </div>
+                
+            
+                <div class="fieldBox field-Expiry">
+                    
+                    
+                        <label class="inline" for="id_Expiry">Expiry:</label>
+                        
+                            <input type="date" name="Expiry" class="vDateField" size="10" required id="id_Expiry">
+                        
+                    
+                </div>
+                
+
+                <div class="fieldBox field-item_weight">
+                    
+                    
+                        <label class="required inline" for="id_item_weight">Item weight:</label>
+                        
+                        <input type="number" name="item_weight" value="0.5" step="any" required="" id="id_item_weight">
+                    
+                </div>
+            
+            </div>
+
+            <div class="form-row field-Item_Image">
+            
+            
+                <div>
+                        <label for="id_Item_Image">Item Image:</label>
+                        
+                        <input type="file" name="Item_Image" accept="image/*" id="id_Item_Image">
+
+                </div>
+            
+            </div>
+
+            </fieldset>
+          </div>
+
+          <div id="tabcontent-inventory" class="tabbed-changeform-tabcontent 1">
+            <fieldset class="module aligned">
+              <div class="form-row field-min_stock field-max_stock">
+                <div class="fieldBox field-min_stock">
+                  <label class="required" for="id_min_stock">Min stock:</label>
+
+                  <input
+                    type="number"
+                    name="min_stock"
+                    value="0"
+                    class="vIntegerField"
+                    min="0"
+                    required=""
+                    id="id_min_stock"
+                  />
+                </div>
+
+                <div class="fieldBox field-max_stock">
+                  <label class="required inline" for="id_max_stock"
+                    >Max stock:</label
+                  >
+
+                  <input
+                    type="number"
+                    name="max_stock"
+                    value="0"
+                    class="vIntegerField"
+                    min="0"
+                    required=""
+                    id="id_max_stock"
+                  />
+                </div>
+              </div>
+
+              <div class="form-row field-Opening_Balance field-Closing_Balance">
+            
+            
+                <div class="fieldBox field-Opening_Balance">
+                    
+                    
+                        <label class="required" for="id_Opening_Balance">Opening Balance:</label>
+                        
+                            <input type="number" name="Opening_Balance" value="0" class="vIntegerField" required="" id="id_Opening_Balance">
+                        
+                    
+                </div>
+                
+            
+                <div class="fieldBox field-Closing_Balance">
+                    
+                    
+                        <label class="required inline" for="id_Closing_Balance">Closing Balance:</label>
+                        
+                            <input type="number" name="Closing_Balance" value="0" class="vIntegerField" required="" id="id_Closing_Balance">
+                        
+                    
+                </div>
+                
+            
+        </div>
+
+              <div class="form-row field-slow_moving field-dead">
+                <div class="fieldBox field-slow_moving">
+                  <input
+                    type="checkbox"
+                    name="slow_moving"
+                    id="id_slow_moving"
+                  /><label class="vCheckboxLabel" for="id_slow_moving"
+                    >Slow moving</label
+                  >
+                </div>
+
+                <div class="fieldBox field-dead">
+                  <input type="checkbox" name="dead" id="id_dead" /><label
+                    class="vCheckboxLabel inline"
+                    for="id_dead"
+                    >Dead</label
+                  >
+                </div>
+              </div>
+
+              <div class="form-row field-re_order_level">
+                <div>
+                  <label class="required" for="id_re_order_level"
+                    >Re order level:</label
+                  >
+
+                  <input
+                    type="number"
+                    name="re_order_level"
+                    value="0"
+                    required=""
+                    id="id_re_order_level"
+                  />
+                </div>
+              </div>
+            </fieldset>
+          </div>
+
+          <div id="tabcontent-unit-list" class="tabbed-changeform-tabcontent">
+            
+            <div class="list_checked_container">
+              <div class="list_checked_item">
+                <div class="list_checked">
+
+                  <input type="hidden" name="unitlistproductmaster_set-TOTAL_FORMS" value="0" id="id_unitlistproductmaster_set-TOTAL_FORMS" autocomplete="off">
+
+                  <input type="hidden" name="unitlistproductmaster_set-INITIAL_FORMS" value="0" id="id_unitlistproductmaster_set-INITIAL_FORMS">
+
+                  <input type="hidden" name="unitlistproductmaster_set-MIN_NUM_FORMS" value="0" id="id_unitlistproductmaster_set-MIN_NUM_FORMS" autocomplete="off">
+
+                  
+                  <input type="hidden" name="unitlistproductmaster_set-MAX_NUM_FORMS" value="1000" id="id_unitlistproductmaster_set-MAX_NUM_FORMS" autocomplete="off">
+
+                  <input type="hidden" name="departmentlistproductmaster_set-TOTAL_FORMS" value="0" id="id_departmentlistproductmaster_set-TOTAL_FORMS"  autocomplete="off">
+
+                  <input type="hidden" name="departmentlistproductmaster_set-INITIAL_FORMS" value="0" id="id_departmentlistproductmaster_set-INITIAL_FORMS">
+
+                  <input type="hidden" name="departmentlistproductmaster_set-MIN_NUM_FORMS" value="0" id="id_departmentlistproductmaster_set-MIN_NUM_FORMS" autocomplete="off">
+
+                  <input type="hidden" name="departmentlistproductmaster_set-MAX_NUM_FORMS" value="1000" id="id_departmentlistproductmaster_set-MAX_NUM_FORMS" autocomplete="off">
+
+               
+                  {% for i in all_unit %}
+                    <div class="flex_checked_box">
+                      <label for="unit_list_id_{{i.id}}">{{i.unit_name}}</label>
+                      <input type="checkbox" class="unit_checked_check" data-dataid="{{i.id}}" id="unit_list_id_{{i.id}}" onclick="checkedsetvalue(this)">
+                    </div>
+                    {% for x in i.department_set.all %}
+
+                   
+
+                      <div class="flex_checked_box mx-inner">
+                        <label for="depart_list_id_{{x.id}}">{{x.department_name}}</label>
+                        <input  type="checkbox"  class="depart_checked_check" data-dataid="{{x.id}}"  id="depart_list_id_{{x.id}}" onclick="checkedsetvalue(this)">
+                      </div>
+                    {% endfor %}
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- <div id="tabcontent-department-list" class="tabbed-changeform-tabcontent">
+            
+          
+          </div> -->
+
+          <script
+            type="text/javascript"
+            id="admin-interface-tabbed-changeform-script"
+            src="/static/admin_interface/tabbed-changeform/tabbed-changeform.js"
+          ></script>
+
+          <div class="submit-row">
+
+           
+            <input
+            type="button"
+            id="Main_save_btn"
+            value="Save"
+            class="default"
+            name="_save"
+          />
+
+      
+          </div>
+
+          <script
+            id="django-admin-form-add-constants"
+            src="/static/admin/js/change_form.js"
+            data-model-name="productmaster"
+            async=""
+          ></script>
+
+          <script
+            id="django-admin-prepopulated-fields-constants"
+            src="/static/admin/js/prepopulate_init.js"
+            data-prepopulated-fields="[]"
+          ></script>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="drop_back"></div>
+
+<div class="add_account_modal">
+  <div class="modal_inner">
+    <div class="modal_header">
+      <div class="header_title">Add Account</div>
+      <div class="modal_close_btn_icon" onclick="modal_close()">
+        <i class="fa fa-times-circle"></i>
+      </div>
+    </div>
+    <div class="modal_container">
+      <form method="post" id="accounts_form" novalidate="">
+        <input type="hidden" name="Control_Account" id="id_Control_Account" />
+        <input type="hidden" id="Id_account_parent_code" />
+        <input type="hidden" id="Id_account_last_id" />
+        {% csrf_token %}
+        <div>
+          <fieldset class="module aligned">
+            <div
+              class="form-row field-Code field-Control_Account field-Account_Title"
+            >
+              <div class="fieldBox field-Code">
+                <label>Code:</label>
+
+                <div id="id_account_code" class="readonly">----------</div>
+              </div>
+
+              <div class="fieldBox field-Control_Account">
+                <label>Controlled Account:</label>
+                <div id="Id_control_name" class="readonly">----------</div>
+              </div>
+
+              <div class="fieldBox field-Account_Title">
+                <label class="required inline" for="id_contorl_Account_Title"
+                  >Category Title:</label
+                >
+
+                <input
+                  type="text"
+                  name="Account_Title"
+                  class="vTextField"
+                  maxlength="255"
+                  required=""
+                  id="id_contorl_Account_Title"
+                />
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="submit-row">
+            <input
+              type="button"
+              id="Add_Account_Main_save_btn"
+              value="Save"
+              class="default"
+              name="_save"
+            />
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+
+
+  $(".chart-of-accounts").on("click", ".open_file[folder_close]", function () {
+    var state = $(this).data("state");
+    $(this).removeAttr("folder_close");
+    $(this).attr("folder_open", "");
+    const params = new URLSearchParams(window.location.search);
+    var openlist = params.get("e");
+
+    if (openlist) {
+      var idarray = JSON.parse(openlist);
+
+      idarray.push(parseInt(state));
+
+      window.history.replaceState(null, null, "?e=[" + idarray + "]");
+    } else {
+      window.history.replaceState(null, null, "?e=[" + state + "]");
+    }
+  });
+
+  $(".chart-of-accounts").on("click", ".open_file[folder_open]", function () {
+    var state = $(this).data("state");
+    $(this).removeAttr("folder_open");
+    $(this).attr("folder_close", "");
+    const params = new URLSearchParams(window.location.search);
+    var openlist = params.get("e");
+
+    if (openlist) {
+      var idarray = JSON.parse(openlist);
+      for (let i = 0; i < idarray.length; i++) {
+        console.log(i);
+        console.log(idarray[i], parseInt(state));
+        if (idarray[i] == parseInt(state)) {
+          const index = idarray.indexOf(idarray[i]);
+          if (index > -1) {
+            // only splice array when item is found
+            idarray.splice(index, 1); // 2nd parameter means remove one item only
+          }
+        }
+      }
+      window.history.replaceState(null, null, "?e=[" + idarray + "]");
+    }
+  });
+
+  function folderAutoOpen() {
+    const params = new URLSearchParams(window.location.search);
+    var openlist = params.get("e");
+
+    if (openlist) {
+      var idarray = JSON.parse(openlist);
+
+      for (let i of idarray) {
+
+        $("#open_file_id_" + i + "").attr("open", "");
+        $("#summary_open_close_id_" + i + "").removeAttr("folder_close");
+        $("#summary_open_close_id_" + i + "").attr("folder_open", "");
+      }
+    }
+  }
+
+  folderAutoOpen();
+
+  $(".chart-of-accounts").on("click", ".add_open_account", function () {
+    // Run Ajax
+
+    $.ajax({
+      url: "/api/add_product_master_api/",
+      type: "get",
+      data: {
+        id: $(this).data("id"),
+      },
+      dataType: "json",
+      beforeSend: function () {},
+      success: function (res) {
+        if (res.reponse_type == "success") {
+          $("#id_category").val(res.data.id);
+          $("#Id_code").text(res.data.gencode);
+          $("#Parent_code").val(res.data.parent_code);
+          $("#Id_category_name").text(res.data.nature_name);
+          $("#openacc_last_id").val(res.data.openacc_last_id);
+        } else {
+          alert(res.msg);
+        }
+      },
+    });
+  });
+
+  //This submits a form
+  $("#Main_save_btn").click(function () {
+    var controlid = $("#id_category").val()
+    var id_item_name = $("#id_item_name").val()
+    var pri_uom_val = $("#id_pri_uom").val()
+    var formData = new FormData(document.getElementById("productmaster_form"));
+
+
+  
+    if (controlid && id_item_name && pri_uom_val){
+
+      $(this).val("Loading...");
+      $.ajax({
+        type: "POST",
+        url: "/app/productmaster/add/",
+        data: formData,
+        processData: false,
+        contentType: false,
+        beforeSend: function () {
+          
+        },
+        success: function (data) {
+          // var parent_code = $("#Parent_code").val();
+          // var child_code = $("#Id_code").text();
+          // var name = $("#id_item_name").val();
+          // var Last_id = $("#openacc_last_id").val();
+          // $(".chart-of-accounts #id_ul_" + parent_code + "").append(`
+  
+  
+          //           <li class="child_account" data-childid="${Last_id}">
+          //               <a class="related-widget-wrapper-link change-related" id="change_id_productmaster"
+          //               data-href-template="/app/productmaster/__fk__/change/?_to_field=id&_popup=1" href="/app/productmaster/${Last_id}/change/?_to_field=id&_popup=1"
+          //               title="Change selected productmaster">
+          //               <i class='fas fa-box user_icon_account'></i> ${name} ${child_code}
+          //           </a>
+  
+          //           <div class="del_open_acc">
+          //               <a  class="related-widget-wrapper-link change-related" id="delete_id_productmaster"
+          //               data-href-template="/app/productmaster/${Last_id}/delete/?_to_field=id&_popup=1" href="/app/productmaster/${Last_id}/delete/?_to_field=id&_popup=1"
+          //               title="delete selected productmaster" ><i class="fa fa-times-circle open_acc_del_btn"></i></a>
+          //           </div>
+                      
+  
+          //           </li>
+  
+          //         `);
+          $(this).val("Save");
+          window.location.reload()
+          
+        },
+      });
+    }
+
+    else{
+      ShowToast('error' , 'Error' , 'Please Fill Item Details')
+    }
+
+  });
+
+  function modal_open() {
+    $(".add_account_modal").css({
+      transform: "translate(-50%, -50%) scale(1)",
+    });
+    $(".drop_back").css({ display: "block" });
+  }
+
+  function modal_close() {
+    $(".add_account_modal").css({
+      transform: "translate(-50%, -50%) scale(0)",
+    });
+    $(".drop_back").css({ display: "none" });
+    $("#id_Control_Account").val("");
+    $("#id_account_code").text("------------");
+    $("#Id_control_name").text("------------");
+    $("#Id_account_parent_code").val("");
+    $("#id_contorl_Account_Title").val("");
+  }
+
+  $(".chart-of-accounts").on("click", ".add_Main_account", function () {
+    // Run Ajax
+
+    $.ajax({
+      url: "/api/add_product_master_api/",
+      type: "get",
+      data: {
+        id: $(this).data("id"),
+      },
+      dataType: "json",
+      beforeSend: function () {},
+      success: function (res) {
+        if (res.reponse_type == "success") {
+          modal_open();
+          $("#id_Control_Account").val(res.data.id);
+          $("#id_account_code").text(res.data.gencode);
+          $("#Id_control_name").text(res.data.nature_name);
+          $("#Id_account_parent_code").val(res.data.parent_code);
+          $("#Id_account_last_id").val(res.data.last_id);
+        } else {
+          alert(res.msg);
+        }
+      },
+    });
+  });
+
+  $("#Add_Account_Main_save_btn").click(function () {
+    
+    $(this).val("Loading...");
+    $.ajax({
+      type: "POST",
+      url: "/app/category/add/",
+      data: $("#accounts_form").serialize(),
+      beforeSend: function () {
+      },
+      success: function (data) {
+//         var control_id = $("#id_Control_Account").val();
+//         var acco_code = $("#id_account_code").text();
+//         var acco_name = $("#id_contorl_Account_Title").val();
+//         var parent_code = $("#Id_account_parent_code").val();
+//         var last_Id = $("#Id_account_last_id").val();
+//         $(
+//           ".chart-of-accounts #id_ul_" + parent_code + " > .control_account_div"
+//         ).append(`
+//                   <li class="li_main_row" id="id_${acco_code}">
+    
+//     <details id="open_file_id_${last_Id}">
+//     <summary class="open_file" id="summary_open_close_id_${last_Id}"  data-state="${last_Id}" folder_close> 
+//     <div class="folder_details_and_action">
+//         <div class="folder_details" >
+//             <i class="folder_icon fa fa-folder"></i>  ${acco_name} <span>${acco_code}</span>
+//         </div>
+//     </div>
+//     </summary>
+
+//     <ul id="id_ul_${acco_code}">
+//         <div class="control_account_div">
+//         </div>
+//     </ul>
+//     </details>
+
+//     <div class="folder_action">
+//         <div class="action_btn_flex">
+//             <div class="act_btn act_btn_add add_open_account" data-id="${last_Id}"><i class="fa fa-user-plus"></i></div>
+//             <div class="act_btn act_btn_add add_Main_account" data-id="${last_Id}"><i class="fa fa-plus"></i></div>
+
+//             <div class="act_btn act_btn_edit" data-id="${last_Id}">
+              
+//                <a class="related-widget-wrapper-link change-related" id="change_id_category"
+//                 data-href-template="/app/category/__fk__/change/?_to_field=id&_popup=1" href="/app/category/${last_Id}/change/?_to_field=id&_popup=1"
+//                 title="Change selected category">
+//                 <i class="fa fa-edit"></i>
+//                 </a>
+
+//             </div>
+
+//             <div class="act_btn act_btn_trash" data-id="${last_Id}"><a href="/app/category/${last_Id}/delete/"> <i class="fa fa-trash"></i></a></div>
+//         </div>
+//     </div>
+
+
+// </li>
+//                 `);
+
+        $(this).val("Save");
+
+        modal_close();
+        window.location.reload()
+      },
+    });
+  });
+
+
+
+  
+
+function checkedsetvalue(source) {
+  if (source.checked){
+      var selected_val  = source.dataset.dataid
+      source.value = selected_val  
+  }
+  else{
+      source.value = ''
+     
+  }
+
+}
+
+
+
+function set_name(){
+
+  var unit_checked_check_len = 0
+  $(".unit_checked_check").each(function(){
+    $(this).attr('name' , 'unitlistproductmaster_set-'+unit_checked_check_len+'-unit')
+    unit_checked_check_len += 1
+  })
+
+  $("#id_unitlistproductmaster_set-TOTAL_FORMS").val(unit_checked_check_len)
+
+  var depart_checked_check_len = 0
+  $(".depart_checked_check").each(function(){
+    $(this).attr('name' , 'departmentlistproductmaster_set-'+depart_checked_check_len+'-department')
+    depart_checked_check_len += 1
+  })
+
+  $("#id_departmentlistproductmaster_set-TOTAL_FORMS").val(depart_checked_check_len)
+}
+
+set_name()
+
+
+</script>
+
+{% endblock %} {% block pagination %}{% endblock %}

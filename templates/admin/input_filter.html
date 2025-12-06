@@ -1,0 +1,22 @@
+<div class="input-filter">
+    <form method="GET">
+
+        <div class="form_flex_container">
+            <label for="filter_CN_inp">{{spec.title}}</label>
+            {% for key, value in request.GET.items %}
+                {% if key != spec.parameter_name %}
+                    <input type="hidden" name="{{ key }}" value="{{ value }}">
+                {% endif %}
+            {% endfor %}
+            <div class="flex_inp_btn">
+                <input type="text" class="customer_filter_inp_cls" id="filter_CN_inp" name="{{ spec.parameter_name }}" value="{{ spec.value|default_if_none:'' }}" placeholder="{{spec.title}}">
+                <button type="submit" class="customer_filter_btn_cls" ><i class="fa fa-search" aria-hidden="true"></i></button>
+
+            </div>
+
+        </div>
+    </form>
+
+
+
+</div>

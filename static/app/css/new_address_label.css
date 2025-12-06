@@ -1,0 +1,352 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+body {
+    font-family: Arial, sans-serif;
+    /* font-size: 14px;
+    line-height: 1.4; */
+}
+
+.main_right_col {
+    width: 100%;
+}
+
+
+.submain_rapid_cod {
+    width: 8.3in;
+    height: 11.7in;
+    margin: auto;
+    background: white;
+    padding: 14px 14px;
+    border-radius: 5px;
+    /* border: 1px solid black; */
+}
+
+.product {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+}
+
+
+.main_rapid_cod {
+    background: #efefef;
+}
+
+.main_left_section {
+    width: 78%;
+    border-right: 1px solid black;
+}
+
+.main_header {
+    display: flex;
+    align-items: center;
+    border: 1px solid black;
+    height: 91px;
+    border-right: none;
+}
+
+.logo {
+    width: 362px;
+    padding: 0px 16px;
+    /* border-right: 1px solid black; */
+    /* height: 147px; */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    /* border-bottom: 1px solid black; */
+}
+
+.logo > img {
+    width: 100%;
+}
+
+.shipment_id > img {
+    width: 191px;
+    height: 51px;
+}
+
+
+.vertical_divider {
+    width: 4px;
+    height: 90px;
+    background: #000000;
+}
+
+
+.tracking_img > img {
+    width: 315px;
+}
+
+
+.shipment_id {
+    width: 100%;
+    text-align: center;
+    /* border-right: 1px solid black; */
+    /* border-bottom: 1px solid black; */
+    /* height: 146px; */
+    /* display: flex; */
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    padding: 0px 12px;
+}
+
+.main_details {
+    display: flex;
+}
+
+/* .logo img {
+    width: 100p;
+} */
+
+
+.origin {
+    width: 100%;
+    border-right: none;
+    /* border-bottom: 1px solid black; */
+}
+
+.first-col {
+    text-align: center;
+    border-bottom: 1px solid black;
+}
+
+.second_col {
+    display: flex;
+    gap: 4px;
+}
+
+/* .second_col_detail {
+    border-left: 1px solid black;
+    border-bottom: 1px solid #000000;
+} */
+table{
+    border-collapse: collapse;
+}
+table , tr , th , td{
+    border: 1px solid black;
+    /* border-right: none; */
+}
+.text_align_center{
+    text-align: center;
+    padding: 4px 4px;
+    border-right: none;
+}
+
+
+.consignee_details_title {
+    text-align: center;
+    padding: 6px 0px;
+    border: 1px solid black;
+    /* border-right: none; */
+}
+
+.main_consignee_details {
+    border: 1px solid black;
+    /* border-right: none; */
+    padding: 7px 4px;
+    height: 140px;
+    font-size: 14px;
+}
+
+.mobile {
+    font-weight: 600;
+}
+
+.qr_code_and_track_no {
+    display: flex;
+    flex-direction: column;
+    /* height: 100%; */
+    justify-content: center;
+    align-items: center;
+    padding: 4px 4px;
+}
+
+.qr_img {
+    padding: 2px;
+    /* border: 1px solid black; */
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column-reverse;
+}
+
+.qr_img img {
+    width: 160px;
+}
+
+.tracking_no {
+    width: 100%;
+    text-align: center;
+    border: 1px solid black;
+    /* border-right: 2px solid; */
+    /* border-right: none; */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.shipper_details_title {
+    text-align: center;
+        border-bottom: 1px solid black;
+    padding: 6px;
+}
+
+.main_shipper_detail {
+    text-align: center;
+ 
+    padding: 6px;
+}
+
+.shipper_name {
+    font-weight: 600;
+}
+
+.main_right_section {
+    width: 22%;
+}
+
+.amount_payable {
+    text-align: center;
+    padding: 15px 10px;
+    border: 1px solid;
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+}
+
+.second_col_detail b {
+    font-size: 17px;
+    margin: 2px 0px;
+    display: block;
+}
+
+.provider b {
+    font-size: 17px;
+    margin-top: 12px;
+}
+
+.shipping {
+    text-align: center;
+    border: 1px solid;
+    padding:0px 7.5px;
+}
+
+.shipping img {
+    margin: 5px 0px;
+    width: 152px;
+    height: 97px;
+    object-fit: contain;
+}
+
+.main_bottom_section {
+    display: flex;
+    /* align-items: center; */
+    margin-top: -1px;
+}
+
+.main_first_right_row {
+    display: flex;
+}
+
+.border_right_none{
+    border-right: none;
+}
+
+.main_slip_section {
+    margin-bottom: 15px;
+}
+
+
+
+
+
+.tacking_number_of_3pl > p {
+    font-weight: bold;
+    font-size: 18px;
+}
+
+
+.qr_code_and_track_no img {
+    width: 164px;
+}
+
+.main_left_col {
+    border: 1px solid #000000;
+}
+
+
+.fit-text {
+
+    white-space: wrap !important;
+
+}
+
+
+
+.js_barcode_sty {
+    width: 100px !important;
+    height: 40px !important;
+    image-rendering: pixelated; /* keeps edges sharp */
+}
+
+
+.fluid {
+  /* min 18px, preferred 5vw, max 48px */
+  font-size: clamp(8px, 3vw, 13px);
+  line-height: 1.1;
+  margin: 0;
+}
+
+
+.order_details_tpl {
+    text-align: center;
+    width: 100%;
+}
+
+.Order_id_of_3pl {
+    font-size: 18px;
+    font-weight: bold;
+    background: #000000;
+    color: white;
+    width: 100%;
+    padding: 2px 2px;
+    margin-bottom: 7px;
+}
+
+.Order_id_of_3pl > p {
+    width: 100%;
+    display: block;
+        white-space: nowrap;
+}
+
+.allow_to_of_3pl {
+    font-size: 19px;
+    font-weight: bold;
+}
+
+
+.shipper-logo > img {width: 100%;}
+
+.awb_shipper_details {
+    display: flex;
+    align-items: center;
+    border: 1px solid;
+}
+
+.main_second_right_row {
+    width: 78%;
+    border-right: 1px solid black;
+}
+
+.shipper-logo {
+    width: 22%;
+    padding: 4px 12px;
+}

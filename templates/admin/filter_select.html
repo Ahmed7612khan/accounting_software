@@ -1,0 +1,16 @@
+
+<style>
+    :root {
+        --web_color_var: {{web_color}};
+    }
+</style>
+
+<input type="hidden" id="webcolor" value="{{web_color}}">
+
+<select  class="form-select" name="filter_models" id="filter_models" onchange="if (this.value) window.location.href=this.value">
+ 
+    <option {% if request.path == '/api/je-report/' %} selected {% endif %}  value="/api/je-report/">JE-Reports</option>
+    <option {% if request.path == '/api/accounts-tree/' %} selected {% endif %}  value="/api/accounts-tree/">Trial Balance Reports</option>
+    <option {% if request.path == '/api/shipper_invoice/' %} selected {% endif %}  value="/api/shipper_invoice/">Invoice Reports</option>
+
+</select>

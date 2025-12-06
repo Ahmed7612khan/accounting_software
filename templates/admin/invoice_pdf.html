@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+{% load static %}
+{% now "dmY" as invocie_no %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet"  href="{% static 'admin/css/vendor/select2/select2.css' %}">
+
+    <link rel="stylesheet"  href="{% static 'app/css/report_style.css' %}">
+    {% if request.user.apparence_set.first.color_theme == "Dark" %}
+        <link href="/static/app/css/dark_report_style.css" type="text/css" rel="stylesheet">
+    {% elif request.user.apparence_set.first.color_theme == "System Color" %}
+        <link href="/static/app/css/dark_report_style.css" type="text/css" media="(prefers-color-scheme:dark)" rel="stylesheet">
+    {% endif %}
+    <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+    <title id="Main_page_title">Invoice-{{invocie_no}}</title>
+
+    <style>
+
+    
+
+        .select2-container{
+            width:100% !important;
+        }
+
+        td.cash_paid_bg {
+            background: #ecef3566;
+        }
+
+        td.col_total_bg10 {
+            background: #f3f76c;
+        }
+
+        td.single_vehicle_total_title {
+            background: #b9b9b9;
+        }
+
+        #id_id{
+            display: none;
+        }
+        label[for=id_id] {
+    display: none;
+}
+
+
+
+
+        
+    </style>
+
+  
+
+</head>
+<body>
+    
+    <div class="container">
+     
+        <div class="row">
+            <div class="col-md-4">
+                <div class="filter_side">
+                        <div class="side_title">
+                            <P class="title_theme">Report Panel</p>
+                        </div>
+                        <form  method="post" id="main_filter_form">
+                            {% csrf_token %}
+                            {% include 'admin/filter_select.html' %}
+                        </form>
+                    </div>
+                    <div id="filter_form_parent_div">
+                        <div class="filter_form_div">
+                            <form  method="get" class="filter_form_tag">
+                                <label for="id_select"> Invoice Payment Status </label>
+                                <select name="invoice_status" id="invoice_status_id_select">
+                                    <option {% if get_invoice_status == "Both" %} selected {% endif %} value="Both">Both</option>
+                                    <option {% if get_invoice_status == "Paid" %} selected {% endif %} value="Paid">Paid</option>
+                                    <option {% if get_invoice_status == "Unpaid" %} selected {% endif %} value="Unpaid">Unpaid</option>
+                                </select>
+                             
+                                {{filterclass.form.as_table}}
+
+                        
+                            <div class="btn_div">
+                                <button class="filter_submit">Filter</button>
+                                <div class="">
+                                    <div class="print_btn" id="printbtnforreport">Print</div>
+                                    <div class="report_download_btns">
+                                        <div class="print_btn" id="download_csv">CSV File</div>
+                                        <div class="print_btn" id="EXcel_csv">Excel File</div>
+
+                                    </div>
+
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                
+<!--                 
+                <div class="col-md-5">
+                    <div class="chart_main_box">
+                        <div class="card_title">
+                            Journal Ledger Total
+                        </div>
+                        <div class="chart_and_card">
+                            
+                            <div class="card_signle_box">
+                            
+                                <div class="chart_overall_card">
+                                    <div class="chart_card_title">Total Debits</div>
+                                    <div class="chart_card_details">
+                                        <div class="chart_card_icon"><i class="fa fa-long-arrow-up"></i></div>
+                                        <div class="chart_card_number" id="grand_total_debit">0</div>
+                                    </div>
+                                </div>
+    
+                                <div class="chart_overall_card">
+                                    <div class="chart_card_title">Total Credit</div>
+                                    <div class="chart_card_details">
+                                        <div class="chart_card_icon"><i class="fa fa-long-arrow-down"></i></div>
+                                        <div class="chart_card_number" id="grand_total_crebit">0</div>
+                                    </div>
+                                </div>
+    
+                                <div class="chart_overall_card">
+                                    <div class="chart_card_title">Total Balance</div>
+                                    <div class="chart_card_details">
+                                        <div class="chart_card_icon"><i class="fa fa-balance-scale"></i></div>
+                                        <div class="chart_card_number" id="grand_total_bal">0</div>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <div class="main_chart_canvas">
+                                <div id="main_chart"></div>
+                                <div id="chart_timeline"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div> -->
+
+
+                <div  id="pdf_main_div">
+               
+                 <div class="pff_main_div">
+    
+                    <div class="main_company_details">
+                        <div class="company_logo">
+                            <img src="/media/{{logo}}" alt="">
+                        </div>
+                        <div class="company_title">
+                            <h3>{{com_name}}</h3>
+                            <p>Address : {{com_address}}</p>
+                            <p>Phone: {{contact_phone}} | Email : {{email}}</p>
+                        </div>
+                    </div>
+              
+                    <div class="report_header">
+                        <div class="date_range">
+                            <p class="date_range_text">user: {{request.user}}</p>
+                            <p class="date_range_text">From: <span class="date_from">From Start </span></p>
+                            <p class="date_range_text">To: <span class="date_to">To End</span></p>
+                        </div>
+                        <div class="report_main_title">
+                            <p class="main_report_title">Invoice</p>
+                        </div>
+                        <div class="current_date">
+                            {% now "d M Y " as current_date %}
+                            <p class="report_date">{{current_date}}</p>
+                        </div>
+
+          
+    
+                    </div>
+                    <div class="ledger_side" id="recorde_ledger">
+                        
+                    
+                        
+                        <table id="MainDataTable">
+    
+                            <tbody>
+                                <tr class="tr_d_none">
+                                    <th colspan="7" style="    background: {{web_color}};
+                                    font-size: 26px;
+                                    font-family: sans-serif;
+                                    color: white;
+                                    padding: 7px 0px;">Invoice </th>
+                                </tr> 
+                                <tr class="tr_d_none">
+                                    <th>user : {{request.user}} </th>
+                                </tr> 
+                                <tr class="tr_d_none">
+                                    <th>Date : {% now "d M Y " as current_date %} {{current_date}} </th>
+                                </tr> 
+                              
+                                <tr class="tr_d_none">
+                                    <th>From : <span class="date_from">From Start</span></th>
+                                </tr> 
+    
+                                <tr class="tr_d_none">
+                                    <th>To : <span class="date_to">To End</span></th>
+                                </tr> 
+                               
+                            </tbody>
+    
+                            {% for a in account_list %}
+
+                            {% if a.invoice_data %}
+                          
+                            
+                           
+                            <thead  style="margin: 15px 0px;">
+                                <tr style="height: 17px;"></tr> 
+                                <tr class="group_head" >
+                                    <th colspan="4" style="white-space: nowrap;color: #2c2c2c; background: #bfbfbf ; padding: 9px 3px;font-size: 18px;">{{a.Account_Name}} | {{a.Code}}</th> 
+                                    <td colspan="5" ></td>
+                                    <th colspan="2" style="white-space: nowrap;color: #2c2c2c; background: #bfbfbf ; padding: 9px 3px;font-size: 18px;">Invoice No# {{invocie_no}}</th> 
+                                </tr>
+                                <tr>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">S.No#</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Date</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">AWB No#</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Reference</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Consignee</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Destination</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Type</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Weight Kg</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Amount</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Adjusted</th>
+                                    <th style="padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Balance</th>
+                                </tr>
+                            </thead>
+                        
+                            <tbody>
+                                
+                                {% for i in a.invoice_data %}
+                              
+                                    <tr>
+                                       <td>{{forloop.counter}}</td>
+                                        <td style="background: #89d4d1;color: black;    white-space: nowrap;">{{i.Shipment_Date.date}}</td>
+                                        <td><a href="https://{{request.get_host}}/app/shipment/{{i.id}}/change/" target="_blank">{{i.AWB_Number}}</a> </td>
+                                        <td>{{i.Reference }}</td>
+                                        <td>{{i.consignee_name }}</td>
+                                        <td>{{i.destination.name }}</td>
+                                        <td>{{i.Type}}</td>
+                                        <td>{{i.Total_Weight}}</td>
+                                        <td style="background: #88b84e;color: #ffffff;">{{currency}}{{i.charge}}<input type="hidden" class="all_amount_for_acc_id_{{a.id}}" value="{{i.Total_Delivery_charges}}"></td>
+
+                                        <td 
+                                        {% if i.adjust_num == i.Total_Delivery_charges %}
+                                        style="background: #f8e915;color: rgb(17, 17, 17); "
+                                        {% elif i.adjust_num == 0 %}
+                                        style="background: #ff0800;color: rgb(255, 255, 255); "
+                                        {% else %}
+                                        style="background: #ff7b00;color: rgb(255, 255, 255); "
+                                        {% endif %}
+                                        
+                                        >{{currency}}{{i.adjust}}
+                                            <input type="hidden" class="all_adjusted_for_acc_id_{{a.id}}" value="{{i.adjust_num}}">
+                                        </td>
+                                       
+                                        <td style="background: #004e83;color: white; "><div id="text_signle_row_bal_id_{{i.id}}" class="all_bal_for_acc_id_{{a.id}}">{{currency}}{{i.balance}}</div><input type="hidden" id="inp_signle_row_bal_id_{{i.id}}"  class="inp_all_bal_for_acc_id_{{a.id}}" value="{{a.balance_num}}"></td>
+                                    </tr>
+                               
+                                {% endfor %}
+                                <tr>
+                                    <td>--</td>
+                                    <td style="background: #00aea7;">OverAll Total</td>
+                                    <td>--</td>
+                                    <td>--</td>
+                                    <td>--</td>
+                                    <td>--</td>
+                                    <td>--</td>
+                                    <td>--</td>
+                                    <td style="background: #318600;
+                                    color: white;">
+                                    <div id="overall_amount_acc_id_{{a.id}}">{{currency}}{{a.total_amount}}</div>
+                                    <input type="hidden" id="overall_amount_acc_id_inp_{{a.id}}"  class="overall_amount_acc_id_" >
+                                    </td>
+
+                                    <td style="background: #ffe712;
+                                    color: rgb(0, 0, 0);">
+                                    <div id="overall_adjusted_acc_id_{{a.id}}">{{currency}}{{a.total_adjusted}}</div>
+                                    <input type="hidden" id="overall_adjusted_acc_id_inp_{{a.id}}"  class="overall_adjusted_acc_id_inp" >
+                                    </td>
+
+
+                                  
+                                    <td  style="    background: #077ece;
+                                    color: white;">
+                                    <div id="overall_bal_acc_id_{{a.id}}">{{currency}}{{a.total_balance}}</div>
+                                    <input type="hidden" id="overall_bal_acc_id_inp_{{a.id}}"  class="overall_bal_acc_id_inp" >
+                                     </td>
+                                </tr>
+                            </tbody>
+                            
+                         
+                            {% endif %}
+
+                            {% endfor %}
+                                <tr><td colspan="11"></td></tr>
+                               <tbody>
+                                <tr>
+                                    <td colspan="5"> Grand Total</td>
+                                    <td colspan="2" style="background: #318600;
+                                    color: white;">
+                                      <div class="chart_card_number" id="grand_total_amount">{{currency}}{{grand_total_amount}}</div>
+
+                                    </td>
+                                    <td colspan="2"  style="    background:#ffe712;
+                                    color: rgb(0, 0, 0);">
+
+                                    <div class="chart_card_number" id="grand_total_adjusted">{{currency}}{{grand_total_adjusted}}</div>
+
+                                    </td>
+                                    <td colspan="2"  style="    background: #077ece;
+                                    color: white;">
+                                          <div class="chart_card_number" id="grand_total_bal">{{currency}}{{grand_total_balance}}</div>
+
+                                    </td>
+                                </tr>
+                                
+                            </tbody>
+                        
+                        </table>   
+
+                    
+
+    
+                    </div>
+                    <div class="signaute">
+                        <p>Signature</p>
+                    </div>
+    
+                </div>
+                </div>
+
+            </div>
+
+
+
+        </div>
+    </div>
+
+
+
+
+    <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="{% static 'app/js/tableToCsv.js' %}"></script>
+    <script src="{% static 'app/js/report.js' %}"></script>
+
+    <script src="{% static 'app/js/jquery.tableToExcel.js' %}"></script>
+
+    <script>
+
+        $("#download_csv").click(function(){
+            $('table').tableToCsv({
+                filename: '{{current_date}}.csv'
+            });
+            
+        }) 
+
+        $('#EXcel_csv').click(function () {
+            $('#MainDataTable').tblToExcel();
+        });
+        
+        
+    </script>
+
+
+
+
+</body>
+</html>
