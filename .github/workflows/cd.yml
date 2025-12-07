@@ -1,0 +1,28 @@
+name: CI/CD Pipeline for
+on:
+  push:
+    branches: [master]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy Bhatti
+        uses: appleboy/ssh-action@v0.1.5
+        with:
+          host: ${{ secrets.BHATTI_HOST }}
+          username: ${{ secrets.BHATTI_USER }}
+          key: ${{ secrets.BHATTI_KEY }}
+          script: |
+              cd /ieps
+              . env/bin/activate
+              cd ieps/
+              git pull origin master
+              pip install -r requerment.txt
+              python manage.py makemigrations
+              python manage.py migrate
+              systemctl restart gunicorn
+              systemctl restart nginx
+
+      

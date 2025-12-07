@@ -22,6 +22,7 @@ urlpatterns = [
     # path('jet/', include('jet.urls')),
     # path('jet/dashboard/', include('jet.dashboard.urls', 'jet-dashboard')),
     # path('', admin.site.urls),
+    path(f'backup/', include('dbbackup_ui.urls')),
     path('', custom_admin_site.urls),
     
     path('api/', include('app.urls')),
