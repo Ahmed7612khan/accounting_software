@@ -2679,27 +2679,26 @@ def pos_dashboard(request):
 
     
     low_stock_products = data_filter_user_wise(request, ProductMaster).annotate(
-        # Opening balance NULL-safe & Decimal
+        # NULL-safe Opening_Balance as Decimal
         opening_balance_decimal=Coalesce(
-            'Opening_Balance',
+            Cast('Opening_Balance', DecimalField()), 
             Value(0, output_field=DecimalField())
         ),
         # Sum NULL-safe & Decimal
         total_in=Coalesce(
-            Sum('stockladger__Stock_In', output_field=DecimalField()),
+            Cast(Sum('stockladger__Stock_In'), DecimalField()),
             Value(0, output_field=DecimalField())
         ),
         total_out=Coalesce(
-            Sum('stockladger__Stock_Out', output_field=DecimalField()),
+            Cast(Sum('stockladger__Stock_Out'), DecimalField()),
             Value(0, output_field=DecimalField())
         ),
-        # current stock calculation with explicit DecimalField
+        # ExpressionWrapper ensures arithmetic result is Decimal
         current_stock=ExpressionWrapper(
             F('opening_balance_decimal') + F('total_in') - F('total_out'),
             output_field=DecimalField()
         )
     ).filter(current_stock=0).count()
-
     
     context = {
         'open_session': open_session,
