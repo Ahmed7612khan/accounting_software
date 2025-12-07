@@ -2675,30 +2675,16 @@ def pos_dashboard(request):
 
     total_item =   data_filter_user_wise(request , ProductMaster).count()
 
-    
+    try:
+        low_stock_products = data_filter_user_wise(request , ProductMaster).annotate(
+            total_in=Coalesce(Sum('stockladger__Stock_In'), 0, output_field=DecimalField()),
+            total_out=Coalesce(Sum('stockladger__Stock_Out'), 0, output_field=DecimalField()),
+            opening_balance_decimal=Cast('Opening_Balance', DecimalField()),
+            current_stock=F('opening_balance_decimal') + F('total_in') - F('total_out')
+        ).filter(current_stock=0).count()
 
-    
-    low_stock_products = data_filter_user_wise(request, ProductMaster).annotate(
-        # NULL-safe Opening_Balance as Decimal
-        opening_balance_decimal=Coalesce(
-            Cast('Opening_Balance', DecimalField()), 
-            Value(0, output_field=DecimalField())
-        ),
-        # Sum NULL-safe & Decimal
-        total_in=Coalesce(
-            Cast(Sum('stockladger__Stock_In'), DecimalField()),
-            Value(0, output_field=DecimalField())
-        ),
-        total_out=Coalesce(
-            Cast(Sum('stockladger__Stock_Out'), DecimalField()),
-            Value(0, output_field=DecimalField())
-        ),
-        # ExpressionWrapper ensures arithmetic result is Decimal
-        current_stock=ExpressionWrapper(
-            F('opening_balance_decimal') + F('total_in') - F('total_out'),
-            output_field=DecimalField()
-        )
-    ).filter(current_stock=0).count()
+    except:
+        low_stock_products = 0
     
     context = {
         'open_session': open_session,
