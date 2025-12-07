@@ -2675,10 +2675,13 @@ def pos_dashboard(request):
 
     total_item =   data_filter_user_wise(request , ProductMaster).count()
 
-    low_stock_products = data_filter_user_wise(request , ProductMaster).annotate(
-        total_in=Coalesce(Sum('stockladger__Stock_In'), 0, output_field=DecimalField()),
-        total_out=Coalesce(Sum('stockladger__Stock_Out'), 0, output_field=DecimalField()),
-        opening_balance_decimal=Cast('Opening_Balance', DecimalField()),
+    
+    low_stock_products = data_filter_user_wise(request, ProductMaster).annotate(
+        opening_balance_decimal=Coalesce(
+            Cast('Opening_Balance', DecimalField()), 0
+        ),
+        total_in=Coalesce(Sum('stockladger__Stock_In'), Value(0), output_field=DecimalField()),
+        total_out=Coalesce(Sum('stockladger__Stock_Out'), Value(0), output_field=DecimalField()),
         current_stock=F('opening_balance_decimal') + F('total_in') - F('total_out')
     ).filter(current_stock=0).count()
 
