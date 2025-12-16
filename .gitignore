@@ -1,5 +1,6 @@
 env
 Zex_Server_Access.txt
+__pycache__
 app/__pycache__
 app/migrations
 ibp/settings.py
