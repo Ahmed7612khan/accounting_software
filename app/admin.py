@@ -1991,6 +1991,9 @@ class POSInvoiceAdmin(admin.ModelAdmin):
         "invoice_date",
         "branche",
         "customer",       # FK
+        "Pos_Sale_Ac",
+        "Pos_Cash_Ac",
+        "Pos_Bank_Ac",
         "user",           # FK
         "session",        # FK
     )

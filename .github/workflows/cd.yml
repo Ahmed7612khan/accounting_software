@@ -19,7 +19,7 @@ jobs:
               . env/bin/activate
               cd ieps/
               git pull origin master
-              pip install -r requerment.txt
+              pip install -r requirement.txt
               python manage.py makemigrations
               python manage.py migrate
               systemctl restart gunicorn
