@@ -1558,6 +1558,12 @@ table#change-history tbody th {
     height: 55px;
     background: #ffffff;
 }
+
+a.sidebar-logo {
+    background: #ffffff;
+    width: 100%;
+    border-radius: 10px;
+}
 td.field-delivery_charge {
     color: #008888;
 }

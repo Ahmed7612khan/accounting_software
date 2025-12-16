@@ -2002,10 +2002,10 @@ class POSInvoiceAdmin(admin.ModelAdmin):
         "invoice_number",
         "customer_name",
         "customer_phone",
-        "customer__Account_Title",     # Search inside FK
-        "Pos_Sale_Ac__Account_Title",
-        "Pos_Cash_Ac__Account_Title",
-        "Pos_Bank_Ac__Account_Title",
+        "customer__Account_Name",     # Search inside FK
+        "Pos_Sale_Ac__Account_Name",
+        "Pos_Cash_Ac__Account_Name",
+        "Pos_Bank_Ac__Account_Name",
     )
 
     # -----------------------
