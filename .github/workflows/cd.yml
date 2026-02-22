@@ -25,4 +25,20 @@ jobs:
               systemctl restart gunicorn
               systemctl restart nginx
 
+      - name: Deploy ZEX
+        uses: appleboy/ssh-action@v0.1.5
+        with:
+          host: ${{ secrets.ZEX_HOST }}
+          username: ${{ secrets.ZEX_USER }}
+          key: ${{ secrets.ZEX_KEY }}
+          script: |
+              cd /ieps
+              . env/bin/activate
+              cd ieps/
+              git pull origin master
+              pip install -r requirement.txt
+              python manage.py makemigrations
+              python manage.py migrate
+              systemctl restart apache2
+
       
