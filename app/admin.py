@@ -180,11 +180,15 @@ def transition_anilytics(year , request , voucher_filters , Voucher_type , color
     bank_totals = [bank_dict.get(m, 0) for m in all_months]
     cash_totals = [cash_dict.get(m, 0) for m in all_months]
 
+    print(voucher_filters , "voucher_filters")
+    bank_label = f"Bank {Voucher_type}"
+    cash_label = f"Cash {Voucher_type}"
+
     chart_data = {
         "labels": month_labels,
         "datasets": [
             {
-                "label": "Bank Receivables",
+                "label": bank_label,
                 "data": bank_totals,
                 'backgroundColor': color1,
                 'borderColor': border1,
@@ -193,7 +197,7 @@ def transition_anilytics(year , request , voucher_filters , Voucher_type , color
                 'fill': True
             },
             {
-                "label": "Cash Receivables",
+                "label": cash_label,
                 "data": cash_totals,
                 'backgroundColor': color2,
                 'borderColor': border2,
@@ -2099,7 +2103,7 @@ try:
 except:
     com = None
 
-version = "v7.0"
+version = "v8.0"
 
 if com:
     custom_admin_site.site_header = com.Company_Name

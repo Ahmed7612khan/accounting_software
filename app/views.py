@@ -1782,7 +1782,7 @@ def accounts_tree(request):
     branches = data_filter_branch_data(request)
     
     # Get root accounts (accounts without parent)
-    root_accounts = data_filter_user_wise(request, Accounts).filter(Control_Account__isnull=True)
+    root_accounts = Accounts.objects.filter(Control_Account__isnull=True)
 
     try:
         get_first_je_date = JournalEntry.objects.all().first().created_at
@@ -2553,7 +2553,8 @@ def balance_sheet_report(request):
                 'as_of_date': as_of_date_obj,
                 'company': company,
                 'branch': Branche.objects.get(id=branch_id) if branch_id else None,
-                'difference': total_assets - (total_liabilities + total_equity)
+                'difference': total_assets - (total_liabilities + total_equity),
+                'difference_comma': numberformet(total_assets  - (total_liabilities + total_equity))
             }
             
         except Exception as e:
