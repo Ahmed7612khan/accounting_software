@@ -22,7 +22,13 @@ def ThemeContext(request):
             'hls':'ba',
             'bag_weight':30,
             'invoice_method':com.invoice_method,
-            'Invoice_Note':com.Invoice_Note
+            'Invoice_Note':com.Invoice_Note,
+            "Purchase_module_is":com.Purchase_module_is,
+            "Sale_module_is":com.Sale_module_is,
+            "Inventory_module_is":com.Inventory_module_is,
+            "Shipment_module_is":com.Shipment_module_is,
+            "Payment_module_is":com.Payment_module_is,
+            "POS_module_is":com.POS_module_is,
         }
     else:
         params = {
@@ -38,7 +44,13 @@ def ThemeContext(request):
             'hls':'21',
             'bag_weight':30,
             'invoice_method':"FIFO",
-            'Invoice_Note':""
+            'Invoice_Note':"",
+            "Purchase_module_is":True,
+            "Sale_module_is":True,
+            "Inventory_module_is":True,
+            "Shipment_module_is":True,
+            "Payment_module_is":True,
+            "POS_module_is":True,
         }
 
     return params

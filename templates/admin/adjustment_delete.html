@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Party Receipt Adjustment</title>
+    <style>
+
+         :root {
+              --web_color_var: {{web_color}};
+              --web_color_tranf : {{web_color}}{{hls}};
+        }
+
+        body {
+            font-family: Arial;
+            background: #f7f7f7;
+        }
+
+        .window-box {
+                width: auto;
+                background: white;
+                padding: 20px;
+                box-shadow: 0 0 8px #ccc;
+        }
+
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .title-label {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .group-box {
+            border: 1px solid #aaa;
+            padding: 10px;
+            margin-top: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            
+        }
+
+        table th, table td {
+            border: 1px solid #ccc;
+            padding: 5px;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        th{
+            background-color: var(--web_color_var);
+            color: white;
+        }
+
+
+        .amount-input {
+            width: 80px;
+            text-align: right;
+        }
+
+        .btn-row {
+            margin-top: 15px;
+             display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn {
+            background: var(--web_color_var);
+            color: white;
+            padding: 8px 18px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn:hover {
+            background: #005a9e;
+        }
+
+        .total-box {
+            font-weight: bold;
+            font-size: 16px;
+            text-align: right;
+            background: #d6d6d6;
+            padding: 12px 17px;
+            width: fit-content;
+        }
+
+        .green {color: green;}
+        .red {color: red;}
+
+
+        .grp_select_row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                   margin: 0px 0px 7px 0px;
+                gap: 19px;
+            }
+
+            .select_box > label {
+                width: 175px;
+                display: block;
+            }
+
+            .select_box {
+                display: flex;
+                align-items: center;
+                gap: 11px;
+                width: 100%;
+            }
+
+            .form-select {
+                height: 38px;
+                width: 100%;
+                border: 1px solid #dedede;
+                border-radius: 4px;
+            }
+
+            input {
+                height: 38px;
+                border: 1px solid #dedede;
+                border-radius: 4px;
+                padding: 0px 9px;
+          
+            }
+
+            .grp_box_net_total {
+                display: flex;
+                justify-content: end;
+                background: #f9f9f9;
+            }
+
+            .grp_title > h4 {
+                margin: 0px 0px;
+            }
+
+            .add_green {
+    color: #00c212;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.less_red {
+    color: #c20000;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+
+.party_and_date_flex {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.grp_inp_box {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.party_readonly_name {
+    width: 100%;
+    background: #fbfbfb;
+    font-size: 20px;
+}
+
+
+.w-100 {
+    width: 100%;
+}
+
+
+.tabel_overflow{
+    overflow-x: scroll;
+}
+
+.adjust_type_cls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.adjust_type_cls > label {
+    white-space: nowrap;
+}
+
+input[readonly] {
+    background: #e7e7e7;
+    border: 1px solid #bcbcbc;
+}
+
+tr.row_effct_plus {
+    background: #bcffbc;
+}
+
+tr.row_effct_minus {
+    background: #ffc0c0;
+}
+
+.adjust_amt {
+    background: #d6d6d6;
+    width: fit-content;
+    padding: 12px 9px;
+    font-weight: bold;
+}
+
+.to-total-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+
+.loading_spin {
+    font-size: 19px;
+    color: #d83200;
+}
+@media screen and (max-width:600px) {
+    .grp_select_row {
+ 
+    flex-direction: column;
+    align-items: end;
+    gap: 4px;
+}
+
+.select_box {
+  
+    flex-direction: column;
+    align-items: baseline;
+    gap: 5px;
+}
+
+.select_box_val > input {
+    
+ width: -webkit-fill-available;
+}
+
+.select_box_val{
+    width: 100%;
+}
+
+
+.party_and_date_flex{
+        flex-direction: column;
+    align-items: end;
+}
+
+.top-row{
+        flex-direction: column;
+    gap: 10px;
+}
+
+
+.to-total-box {
+  
+    flex-direction: column;
+    gap: 2px;
+}
+
+
+.adjust_amt {
+  
+    width: 100%;
+}
+
+
+}
+
+    </style>
+
+    <link href="/static/admin/css/vendor/select2/select2.css" type="text/css" rel="stylesheet">
+</head>
+<body>
+
+<form id="myForm" method="POST">
+    {% csrf_token %}
+    <div class="window-box">
+
+        <div class="delete_summary">
+            <h2 style=" color: #e92323;">V.No {{adjustment.voucher_number}}</h2>
+            <h3>Are you sure you want to delete this adjustment invoice?</h3>
+            <h5>Adjust Invoice</h5>
+            <ul>
+                {% for detail in get_all_details %}
+                  <li><a style=" color: #1497d8;" href="/app/adjustmentdetail/{{ detail.id }}/change/">{{ detail }}</a></li>
+                {% endfor %}
+
+            </ul>
+
+            <h5>Journal Entry</h5>
+            <ul>
+
+                {% for je in all_jE %}
+                  <li><a style=" color: #1497d8;" href="/app/journalentry/{{ je.id }}/change/">{{ je }}</a></li>
+                {% endfor %}
+            </ul>
+        </div>
+        
+
+        <div class="btn-row">
+
+            <button style=" background-color: #e92323;" class="del_btn btn" >Yes Delete Adjust Voucher</button>
+
+                    <div class="loading_spin"></div>
+
+        </div>
+
+    </div>
+
+</form>
+
+  <script src="https://code.jquery.com/jquery-3.7.0.js" integrity="sha256-JlqSTELeR4TLqP0OG9dxM7yDPqX1ox/HfgiSLBj8+kM=" crossorigin="anonymous"></script>
+
+  <script src="/static/admin/js/vendor/select2/select2.full.js"></script>
+
+
+
+<script>
+document.getElementById("myForm").addEventListener("submit", function(event) {
+    event.preventDefault();
+    $('.loading_spin').text("Loading...")
+    let formData = new FormData(this);
+
+        
+    fetch("", {
+        method: "POST",
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            // send message to parent window
+            $('.loading_spin').text('')
+            window.parent.postMessage("form-submitted", "*");
+        }
+    }).catch(err => {
+            $('.loading_spin').text(err)
+    });
+
+
+
+});
+</script>
+
+</body>
+</html>

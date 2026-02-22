@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adjustment Invoice - {{ adjustment.voucher_number }}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+
+        .invoice-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            border-radius: 8px;
+        }
+
+        .header-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 30px;
+            border-bottom: 2px solid {{web_color}};
+            padding-bottom: 20px;
+        }
+
+        .company-info {
+            flex: 2;
+        }
+
+        .company-info h2 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .company-logo {
+            max-width: 150px;
+            height: auto;
+        }
+
+        .invoice-meta {
+            flex: 1;
+            text-align: right;
+        }
+
+        .invoice-title {
+            font-size: 28px;
+            color: #e74c3c;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .invoice-number {
+            font-size: 18px;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .invoice-date {
+            color: #7f8c8d;
+        }
+
+        .party-section {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 6px;
+            border-left: 4px solid {{web_color}};
+        }
+
+        .party-details, .company-details {
+            flex: 1;
+        }
+
+        .section-title {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-weight: bold;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+
+        .info-row {
+            margin-bottom: 8px;
+            display: flex;
+        }
+
+        .info-label {
+            font-weight: bold;
+            min-width: 120px;
+            color: #555;
+        }
+
+        .info-value {
+            color: #333;
+        }
+
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+            background: white;
+        }
+
+        .items-table th {
+            color: white;
+            padding: 12px 15px;
+            text-align: left;
+            font-weight: bold;
+            background-color: {{web_color}};
+        }
+
+        .items-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .items-table tr:hover {
+            background-color: #f5f7fa;
+        }
+
+        .invoice-type-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 9px;
+    font-weight: bold;
+    text-transform: uppercase;
+    white-space: nowrap;
+        }
+
+        .receipt-badge {
+            background-color: #2ecc71;
+            color: white;
+        }
+
+        .payment-badge {
+            background-color: #e74c3c;
+            color: white;
+        }
+
+        .amount-positive {
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        .amount-negative {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .adjustment-details {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 6px;
+            margin-bottom: 30px;
+        }
+
+        .adjustment-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .adjustment-label {
+            font-weight: bold;
+            color: #555;
+        }
+
+        .adjustment-value {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .summary-section {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .summary-box {
+            width: 300px;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 6px;
+            border-top: 3px solid {{web_color}};
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+          
+        }
+
+        .total-row {
+            border-top: 2px solid {{web_color}};
+            margin-top: 10px;
+            padding-top: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .footer-section {
+            margin-top: 40px;
+            text-align: center;
+            color: #7f8c8d;
+            font-size: 14px;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+        }
+
+        .notes-section {
+            margin-top: 30px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #f39c12;
+            border-radius: 4px;
+        }
+
+        .notes-title {
+            font-weight: bold;
+            color: #f39c12;
+            margin-bottom: 10px;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            
+            .invoice-container {
+                box-shadow: none;
+                max-width: 100%;
+            }
+            
+            .no-print {
+                display: none;
+            }
+        }
+
+        .print-controls {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            background: {{web_color}};
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 0 10px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        .btn-print {
+            background: #27ae60;
+        }
+
+        .btn-print:hover {
+            background: #219653;
+        }
+    </style>
+</head>
+<body>
+    <div class="print-controls no-print">
+        <button class="btn btn-print" onclick="window.print()">Print Invoice</button>
+        {% comment %} <a href="{% url 'adjustment_invoice_pdf' adjustment.id %}" class="btn" target="_blank">Download PDF</a> {% endcomment %}
+        <a href="javascript:history.back()" class="btn">Back</a>
+    </div>
+
+    <div class="invoice-container">
+        <!-- Header Section -->
+        <div class="header-section">
+            <div class="company-info">
+                {% if company.logo %}
+                    <img src="{{ company.logo.url }}" alt="{{ company.Company_Name }}" class="company-logo">
+                {% endif %}
+                <h2>{{ company.Company_Name }}</h2>
+                <p>{{ company.address|linebreaksbr }}</p>
+                <p>Email: {{ company.email }} | Phone: {{ company.contact_phone }}</p>
+            </div>
+            
+            <div class="invoice-meta">
+                <div class="invoice-title">{{adjustment.get_voucher_details.voucher_type}} INVOICE</div>
+                <div class="invoice-number">Invoice #: {{ adjustment.voucher_number }}</div>
+                <div class="invoice-date">Date: {{ adjustment.date|date:"F d, Y" }}</div>
+                <div class="invoice-date">Type: 
+                    <span class="invoice-type-badge {% if adjustment.adjust_type == 'Receipt' %}receipt-badge{% else %}payment-badge{% endif %}">
+                        {{ adjustment.get_adjust_type_display }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Party Details Section -->
+        <div class="party-section">
+            <div class="party-details">
+                <div class="section-title">Party Details</div>
+                <div class="info-row">
+                    <span class="info-label">Account Name:</span>
+                    <span class="info-value">{{ adjustment.party_of_adjustment.Account_Name }}</span>
+                </div>
+                {% if adjustment.party_of_adjustment.Business_Name %}
+                <div class="info-row">
+                    <span class="info-label">Business Name:</span>
+                    <span class="info-value">{{ adjustment.party_of_adjustment.Business_Name }}</span>
+                </div>
+                {% endif %}
+                <div class="info-row">
+                    <span class="info-label">Account Type:</span>
+                    <span class="info-value">{{ adjustment.party_of_adjustment.get_Account_type_display }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Phone:</span>
+                    <span class="info-value">{{ adjustment.party_of_adjustment.Phone }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Email:</span>
+                    <span class="info-value">{{ adjustment.party_of_adjustment.Email }}</span>
+                </div>
+                {% if adjustment.party_of_adjustment.Address %}
+                <div class="info-row">
+                    <span class="info-label">Address:</span>
+                    <span class="info-value">{{ adjustment.party_of_adjustment.Address|linebreaksbr }}</span>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="company-details">
+                <div class="section-title">Voucher Details</div>
+                <div class="info-row">
+                    <span class="info-label">Voucher Type:</span>
+                    <span class="info-value">{{ adjustment.get_voucher_type_display }}</span>
+                </div>
+                {% if adjustment.party_voucher_for_bank %}
+                <div class="info-row">
+                    <span class="info-label">Bank Voucher:</span>
+                    <span class="info-value">{{ adjustment.party_voucher_for_bank.voucher.Bank_Voucher_code }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Description:</span>
+                    <span class="info-value">{{ adjustment.party_voucher_for_bank.description }}</span>
+                </div>
+                {% endif %}
+                {% if adjustment.party_voucher_for_cash %}
+                <div class="info-row">
+                    <span class="info-label">Cash Voucher:</span>
+                    <span class="info-value">{{ adjustment.party_voucher_for_cash.voucher.cash_Voucher_code }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Description:</span>
+                    <span class="info-value">{{ adjustment.party_voucher_for_cash.description }}</span>
+                </div>
+                {% endif %}
+                <div class="info-row">
+                    <span class="info-label">Created By:</span>
+                    <span class="info-value">{{ adjustment.user.get_full_name|default:adjustment.user.username }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Created At:</span>
+                    <span class="info-value">{{ adjustment.created_at|date:"F d, Y H:i" }}</span>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Invoice Items Table -->
+        <div class="section-title">Adjusted Invoices</div>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th>Invoice No</th>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Total Amount</th>
+                    <th>Adjusted Amount</th>
+                    <th>Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for detail in adjustment_details %}
+                <tr>
+                    <td>
+                        {% if detail.purchase_invoice %}
+                            {{ detail.purchase_invoice.Voucher_Number }}
+                        
+                        {% elif detail.sales_invoice %}
+                            {{ detail.sales_invoice.Voucher_Number }}
+                          
+                        {% elif detail.adjustment_invoice %}
+                            {{ detail.adjustment_invoice.voucher_number }}
+                          
+                        {% elif detail.shipment_invoice %}
+                            {{ detail.shipment_invoice.AWB_Number }}
+                        
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if detail.purchase_invoice %}
+                            {{ detail.purchase_invoice.invoice_date|date:"Y-m-d" }}
+                        {% elif detail.sales_invoice %}
+                            {{ detail.sales_invoice.invoice_date|date:"Y-m-d" }}
+                        {% elif detail.adjustment_invoice %}
+                            {{ detail.adjustment_invoice.date|date:"Y-m-d" }}
+                        {% elif detail.shipment_invoice %}
+                            {{ detail.shipment_invoice.Shipment_Date|date:"Y-m-d" }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="invoice-type-badge {% if detail.purchase_invoice and detail.purchase_invoice.Invoice_Type == 'PURCHASE RETURN' or detail.sales_invoice and detail.sales_invoice.Invoice_Type == 'SALE RETURN' %}payment-badge{% else %}receipt-badge{% endif %}">
+                            {% if detail.purchase_invoice %}
+                                {{ detail.purchase_invoice.Invoice_Type }}
+                            {% elif detail.sales_invoice %}
+                                {{ detail.sales_invoice.Invoice_Type }}
+                            {% elif detail.adjustment_invoice %}
+                                {{ detail.adjustment_invoice.get_adjust_type_display }}
+                            {% elif detail.shipment_invoice %}
+                                Shipment
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td class="amount-positive">
+                       {{currency}}{{detail.inv_Effect.amount}}
+                    </td>
+                    <td class="amount-negative">{{currency}}{{ detail.adjust_amount|floatformat:2 }} {% if detail.inv_Effect.in_ecc == "plus" %} (+D) {% elif detail.inv_Effect.in_ecc == "minus" %} (-C) {% endif %}</td>
+
+                    <td class="amount-positive">
+                         {{currency}}{{detail.inv_Effect.bal_amount}}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #7f8c8d;">
+                        No invoices have been adjusted against this voucher.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <!-- Summary Section -->
+        <div class="summary-section">
+            <div class="summary-box">
+                <div class="section-title">Summary</div>
+                
+                <div class="summary-row">
+                    <span>{{adjustment.get_voucher_details.voucher_type}} Amount:</span>
+                    <span>
+
+                        {{currency}}{{ adjustment.get_financial_summary.base_amount }}
+
+                    </span>
+                </div>
+
+                
+                <div class="summary-row">
+                    <span>Income Tax:</span>
+                    <span>+ {{currency}}{{ adjustment.get_financial_summary.income_tax }}</span>
+                </div>
+              
+
+            
+                <div class="summary-row">
+                    <span>Short Payment:</span>
+                    <span>+ {{currency}}{{ adjustment.get_financial_summary.short_payment }}</span>
+                </div>
+               
+
+             
+                <div class="summary-row">
+                    <span>Excess Payment:</span>
+                    <span>- {{currency}}{{ adjustment.get_financial_summary.excess_payment }}</span>
+                </div>
+                
+
+                <div class="summary-row total-row">
+                    <span>GRAND TOTAL:</span>
+                    <span>{{currency}}{{ adjustment.Net_total }}</span>
+                </div>
+
+                <div class="summary-row">
+                    <span>Total Adjusted:</span>
+                    <span class="amount-negative">{{currency}}{{ adjustment.get_adjusted_invoices_summary.total_adjusted }}</span>
+                </div>
+
+
+            </div>
+        </div>
+
+      
+        <!-- Footer -->
+        <div class="footer-section">
+            <p>This is a computer-generated invoice. No signature required.</p>
+            <p>{{ company.Company_Name }} | {{ company.email }} | {{ company.contact_phone }}</p>
+            <p>Generated on {% now "F d, Y H:i" %}</p>
+        </div>
+    </div>
+
+    <script>
+        // Auto-print option (optional)
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.has('print')) {
+            window.print();
+        }
+        
+        // Add keyboard shortcut for printing (Ctrl+P)
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+                e.preventDefault();
+                window.print();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -138,7 +138,7 @@ button.removeRow {
 }
 
 input[type=number] {
-    width: 100%;
+       width: auto;
 }
 
 td.flex_td {
@@ -193,6 +193,7 @@ td.awb_flex {
                     <th>Country</th>
                     <th>Shipper</th>
                     <th>Third Party Cost</th>
+                    <th>Delivery Charges</th>
                     <th>Consignee</th>
                     <th>Sale Account</th>
                     <th>Purchase Account</th>
@@ -308,6 +309,11 @@ td.awb_flex {
                             <input  step="any" class="input_width" type="number" placeholder="Cost" name="tpl_cost" id="tpl_cost_id_${length+1}" required data-rowid="${length+1}">
                         </td>
 
+                        <td>
+                            <span id="dc_percentage_id_${length+1}">0%</span>
+                            <input  step="any" class="input_width" type="number" placeholder="Delevery Charges" name="delivery_charges" id="delivery_charge_id_${length+1}" required data-rowid="${length+1}" value="0">
+                        </td>
+
 
                         <td><input class="input_width" type="text" placeholder="Consignee" name="consignee" id="consignee_id_${length+1}" data-rowid="${length+1}"></td>
                        
@@ -410,13 +416,18 @@ td.awb_flex {
                 success: function (response) {
                     console.log(response)
                     if (response.status == "success"){
+                        console.log(response)
 
-                        $("#tpl_cost_id_"+row_id+"").val(response.data.vendor_charges)
+                        $("#tpl_cost_id_"+row_id+"").val(parseFloat(response.data.vendor_charges).toFixed(2)  )
+                        $("#delivery_charge_id_"+row_id+"").val(parseFloat(response.data.delivery_charges).toFixed(2))
+                        $("#dc_percentage_id_"+row_id+"").text(response.data.customer_percentage + "%")
                         // target_indicate.html(`<div class="indicate_commo_sty indicate_green"><i class="fa fa-check-circle"></i> Ok Status</div>`)
 
 
                     }else{
                         $("#tpl_cost_id_"+row_id+"").val(null)
+                        $("#delivery_charge_id_"+row_id+"").val(0)
+                        $("#dc_percentage_id_"+row_id+"").text(0 + "%")
                         //  target_indicate.html(`<div class="indicate_commo_sty indicate_red"><i class="fa fa-times-circle"></i> ${response.msg}</div>`)
                     }
 

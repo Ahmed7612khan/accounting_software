@@ -62,3 +62,11 @@ def delete_related_posinvoice_journal_entries(sender, instance, **kwargs):
 def delete_related_posinvoiceitem_stock_entries(sender, instance, **kwargs):
     posinvitem_ct = ContentType.objects.get_for_model(POSInvoiceItem)
     StockLadger.objects.filter(voucher_type=posinvitem_ct, voucher_id=instance.id).delete()
+
+
+
+@receiver(pre_delete, sender=AdjustmentInvoice)
+def delete_related_adjustment_journal_entries(sender, instance, **kwargs):
+    adjustment_ct = ContentType.objects.get_for_model(AdjustmentInvoice)
+    JournalEntry.objects.filter(voucher_type=adjustment_ct, voucher_id=instance.id).delete()
+    AdjustmentDetail.objects.filter(adjustment__id=instance.id).delete()

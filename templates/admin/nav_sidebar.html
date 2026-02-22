@@ -29,8 +29,8 @@
           <div class="sidebar-body">
             <ul class="nav-sidebar">
 
-              <li class="nav-item ">
-                  <a href="/" class="nav-link show"><i data-feather="package"></i> <span>Dashboard</span></a>
+              <li class="nav-link">
+                  <a href="/" ><i data-feather="package"></i> <span>Dashboard</span></a>
               </li>
               
 
@@ -46,7 +46,8 @@
                 </nav>
               </li>
 
-
+              
+              {% if Purchase_module_is %}
 
               <li class="nav-item">
                 <a href="" class="nav-link with-sub"><i data-feather="package"></i><span>Purchase</span></a>
@@ -59,7 +60,10 @@
                 </nav>
               </li> 
 
+              {% endif %}
 
+
+              {% if Sale_module_is %}
               <li class="nav-item">
                 <a href="" class="nav-link with-sub"><i data-feather="shopping-bag"></i><span>Sales</span></a>
                 <nav class="nav-sub">
@@ -73,6 +77,9 @@
                 </nav>
               </li>
 
+              {% endif %}
+
+              {% if Inventory_module_is %}
 
               <li class="nav-item">
                 <a href="" class="nav-link with-sub"><i data-feather="activity"></i><span>Inventory</span></a>
@@ -89,8 +96,13 @@
                 </nav>
               </li>
 
+              {% endif %}
+
+
+              {% if Shipment_module_is %}
+
               
-              <!-- <li class="nav-item">
+              <li class="nav-item">
                 <a href="" class="nav-link with-sub"><i data-feather="package"></i><span>Shipment</span></a>
                 <nav class="nav-sub">
                   <a href="/app/manifest/add/" class="sub-link">Manifest Sheet</a>
@@ -100,8 +112,10 @@
 
                  
                 </nav>
-              </li> -->
+              </li>
+              {% endif %}
 
+              {% if Payment_module_is %}
 
               <li class="nav-item">
                 <a href="" class="nav-link with-sub"><i data-feather="activity"></i><span>Payment</span></a>
@@ -112,12 +126,17 @@
                   <a href="/app/bankbook/add/" class="sub-link">Bank Vouchers Add</a>
                   <a href="/app/bankbook/" class="sub-link">Bank All Vouchers</a>
 
-                  <!-- <a href="/app/adjustmentinvoice/" class="sub-link">Adjusted Invoices</a>
-                  <a href="/app/adjustmentdetail/" class="sub-link">Adjusted Details</a> -->
+                  <a href="/app/adjustmentinvoice/" class="sub-link">Adjusted Invoices</a>
+                  <a href="/app/adjustmentdetail/" class="sub-link">Adjusted Details</a>
 
                 
                 </nav>
               </li>
+
+              {% endif %}
+
+
+              {% if POS_module_is %}
 
 
                <li class="nav-item">
@@ -137,6 +156,8 @@
                 
                 </nav>
               </li>
+
+              {% endif %}
 
 
 
@@ -198,7 +219,7 @@
             
             
               <!-- <li class="nav-item"><a href="" class="nav-link"><i data-feather="calendar"></i><span>Calendar</span></a></li> -->
-              <li class="nav-item"><a href="/api/je-report/" class="nav-link"><i data-feather="file-text"></i><span>Reports</span></a></li>
+              <li class="nav-link"><a href="/api/je-report/" ><i data-feather="file-text"></i><span>Reports</span></a></li>
 
                 <li class="nav-item ">
                   <a href="{% url 'admin:logout' %}" class="nav-link show"><i data-feather="power"></i> <span>Logout</span></a>

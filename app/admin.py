@@ -329,6 +329,8 @@ class MyAdminSite(AdminSite):
         voucher_filters_as_of_date = {}
         openaccount_filters = {}
         recent_transaction_filter = {}
+        sale_invoice_filter = {}
+        shipment_filter = {}
 
         if get_branch:
             invoice_filters['branche'] = get_branch
@@ -337,6 +339,8 @@ class MyAdminSite(AdminSite):
             openaccount_filters['branche'] = get_branch
             recent_transaction_filter['branche'] = get_branch
             POS_filters['branche'] = get_branch
+            sale_invoice_filter['branche'] = get_branch
+            shipment_filter['branche'] = get_branch
 
 
         if date_from and date_to:
@@ -346,6 +350,13 @@ class MyAdminSite(AdminSite):
             je_filters['created_at__date__lte'] = date_to
             voucher_filters['date__gte'] = date_from
             voucher_filters['date__lte'] = date_to
+
+            sale_invoice_filter['invoice_date__gte'] = date_from
+            sale_invoice_filter['invoice_date__lte'] = date_to
+
+            shipment_filter['Shipment_Date__gte'] = date_from
+            shipment_filter['Shipment_Date__lte'] = date_to
+
 
             invoice_filters_as_of_date['invoice_date__lte'] = date_to
             je_filters_as_of_date['created_at__date__lte'] = date_to
@@ -441,6 +452,14 @@ class MyAdminSite(AdminSite):
         total_active_POS = data_filter_user_wise(request, POSSession , status="Open").filter(**POS_filters)
         total_active_session = total_active_POS.count()
 
+        total_active_purchase = data_filter_user_wise(request, PurchaseInvoice , Invoice_Type="PURCHASE").filter(**sale_invoice_filter).count()
+
+        total_active_sale = data_filter_user_wise(request, SaleInvoice , Invoice_Type="SALE").filter(**sale_invoice_filter).count()
+
+        total_active_shipment = data_filter_user_wise(request, Shipment).filter(**shipment_filter).count()
+
+    
+
         total_pos_sale = 0 
 
         for i in total_active_POS:
@@ -524,8 +543,12 @@ class MyAdminSite(AdminSite):
 
             extra_context["total_active_session"] = total_active_session   
             
+            extra_context["total_active_purchase"] = total_active_purchase   
+            extra_context["total_active_sale"] = total_active_sale   
+            extra_context["total_active_shipment"] = total_active_shipment
+            
             extra_context["total_pos_sale"] = numberformet(total_pos_sale) 
-    
+        
             
 
         return super().index(request, extra_context=extra_context)

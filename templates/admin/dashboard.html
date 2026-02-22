@@ -44,10 +44,11 @@
 
                     <div class="flex_form">
 
-                        
+                        {% if POS_module_is %}
                         <div class="pos_window_btn">
                             <a class="pos_icon" target="_blank" href="/api/pos/"><i class="fa fa-shopping-cart" aria-hidden="true"></i> OPEN POS</a>
                         </div>
+                        {% endif %}
                         <div class="date_grp">
                             <div class="date_inp_box">
                                 <input type="date" value="{{date_from}}" name="From_date" id="From_date">
@@ -92,6 +93,8 @@
       
         
         <div class="dashboard-grid">
+
+            {% if POS_module_is %}
             <div class="card">
                 <div class="card-header">
                     <div>
@@ -113,6 +116,44 @@
                     {% endif %}
                 </div>
             </div>
+
+            {% else %}
+
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Total Invoices</div>
+
+                        {% if Purchase_module_is %}
+                        <div style="font-size:14px;" class="card-value value-sm value-danger">Purchase: <span class="value-success">{{total_active_purchase}}</span></div>
+                        {% endif %}
+
+                        {% if Sale_module_is %}
+                        <div style="font-size:14px;" class="card-value value-sm value-success">Sale: <span class="value-success">{{total_active_sale}}</span></div>
+                        {% endif %}
+
+                        {% if Shipment_module_is %}
+                        <div style="font-size:14px;" class="card-value value-sm value-success">Shipment: <span class="value-success">{{total_active_shipment}}</span></div>
+                        {% endif %}
+
+                  
+                    </div>
+                    <div class="card-icon total-shipment">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="10" cy="20.5" r="1"/><circle cx="18" cy="20.5" r="1"/><path d="M2.5 2.5h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6l1.6-8.4H7.1"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    {% if date_from or date_to %}
+                    <small>from {{date_from}} to {{date_to}}</small>
+                    {% else %}
+                    <small>From Start To End</small>
+                    {% endif %}
+                </div>
+            </div>
+            
+            {% endif %}
             
            
             

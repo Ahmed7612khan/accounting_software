@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Profit & Loss Report</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 1cm;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 10pt;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #333;
+        }
+        .company-name {
+            font-size: 18pt;
+            font-weight: bold;
+            color: #333;
+        }
+        .report-title {
+            font-size: 14pt;
+            font-weight: bold;
+            margin: 5px 0;
+        }
+        .period-info {
+            font-size: 10pt;
+            color: #666;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        th {
+            background: #417690;
+            color: white;
+            padding: 8px;
+            font-weight: bold;
+            text-align: left;
+        }
+        td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #ddd;
+        }
+        .section-header {
+            background: #e8f4f8;
+            font-weight: bold;
+        }
+        .total-row {
+            background: #f0f0f0;
+            font-weight: bold;
+        }
+        .profit-row {
+            background: #d4edda;
+        }
+        .loss-row {
+            background: #f8d7da;
+        }
+        .text-right {
+            text-align: right;
+        }
+        .summary-box {
+            background: #f8f9fa;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .footer {
+            margin-top: 30px;
+            font-size: 8pt;
+            text-align: center;
+            color: #666;
+        }
+
+
+        
+
+    thead th {
+        padding: 5px 8px;
+        line-height: normal;
+        text-transform: uppercase;
+        background: {{company.Color}};
+    }
+
+
+
+        .profit-row {
+    background: #78e654 ;
+    
+}
+
+.loss-row {
+    background: #ff3838;
+}
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="company-name">{{ company.Company_Name }}</div>
+        <div class="report-title">Profit & Loss Statement</div>
+        <div class="period-info">
+            Period: {{ report_data.from_date }} to {{ report_data.to_date }}
+            {% if report_data.branch %} | Branch: {{ report_data.branch.Branche_Name }}{% endif %}
+        </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-box">
+        <table style="width: 70%; margin: 0 auto;">
+            <tr>
+                <td><strong>Total Income:</strong></td>
+                <td class="text-right">{{ report_data.total_income_comma }}</td>
+            </tr>
+            <tr>
+                <td><strong>Total Expenses:</strong></td>
+                <td class="text-right">{{ report_data.total_expense_comma }}</td>
+            </tr>
+            <tr>
+                <td><strong>Net Profit/Loss:</strong></td>
+                <td class="text-right {% if summary.net_profit >= 0 %}profit-row{% else %}loss-row{% endif %}">
+                    {{ summary.net_profit_comma }}
+                </td>
+            </tr>
+            <tr>
+                <td><strong>Profit Margin:</strong></td>
+                <td class="text-right">{{ summary.profit_margin|floatformat:2 }}%</td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Income Section -->
+    <table>
+        <thead>
+            <tr>
+                <th>Account Code</th>
+                <th>Account Name</th>
+                <th class="text-right">Current Period</th>
+                <th class="text-right">Previous Period</th>
+                <th class="text-right">Increase/Decrease</th>
+                <th class="text-right">Change</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr class="section-header profit-row "  >
+                <td colspan="5">INCOME</td>
+            </tr>
+            {% for acc in report_data.income_accounts %}
+            <tr>
+                <td>{{ acc.code }}</td>
+                <td>{{ acc.name }}</td>
+                <td class="text-right">{{ acc.current_amount_comma }}</td>
+                <td class="text-right">{{ acc.previous_amount_comma }}</td>
+                <td class="text-right {% if acc.increase_decrease >= 0 %}profit-row{% else %}loss-row{% endif %}">
+                    {{ acc.increase_decrease_comma }}
+                </td>
+                <td class="text-right">{{ acc.percentage|floatformat:2 }}%</td>
+            </tr>
+            {% endfor %}
+            <tr class="total-row">
+                <td colspan="2">Total Income</td>
+                <td class="text-right">{{ report_data.total_income_comma }}</td>
+                <td class="text-right">{{ report_data.prev_total_income_comma }}</td>
+                <td class="text-right">{{ report_data.total_income_plus_prev_income_comma }}</td>
+                <td>--</td>
+            </tr>
+
+            <!-- Expense Section -->
+            <tr class="section-header loss-row " >
+                <td colspan="5">EXPENSES</td>
+            </tr>
+            {% for acc in report_data.expense_accounts %}
+            <tr>
+                <td>{{ acc.code }}</td>
+                <td>{{ acc.name }}</td>
+                <td class="text-right">{{ acc.current_amount_comma }}</td>
+                <td class="text-right">{{ acc.previous_amount_comma }}</td>
+                <td class="text-right {% if acc.increase_decrease >= 0 %}loss-row{% else %}profit-row{% endif %}">
+                    {{ acc.increase_decrease_comma }}
+                </td>
+                <td class="text-right">{{ acc.percentage|floatformat:2 }}%</td>
+            </tr>
+            {% endfor %}
+            <tr class="total-row">
+                <td colspan="2">Total Expenses</td>
+                <td class="text-right">{{ report_data.total_expense_comma }}</td>
+                <td class="text-right">{{ report_data.prev_total_expense_comma }}</td>
+                <td class="text-right">{{ report_data.total_expense_plus_prev_expense_comma }}</td>
+                <td>--</td>
+            </tr>
+
+            <!-- Net Profit/Loss -->
+            <tr class="{% if summary.net_profit >= 0 %}profit-row{% else %}loss-row{% endif %}">
+                <td colspan="2"><strong>NET PROFIT/LOSS</strong></td>
+                <td class="text-right"><strong>{{ summary.net_profit_comma }}</strong></td>
+                <td class="text-right"><strong>{{ report_data.prev_net_profit_comma }}</strong></td>
+                <td class="text-right"><strong>{{ summary.net_profit_inc_dec_comma }}</strong></td>
+                <td class="text-right"><strong>{{ summary.profit_margin|floatformat:2 }}%</strong></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="footer">
+        Generated on {% now "F j, Y H:i" %} | Comparative analysis with previous period
+    </div>
+</body>
+</html>

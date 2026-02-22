@@ -266,18 +266,34 @@
                                                 
                                             </td>
                                             
-                                            <!-- <td>
-                                                {% if i.account.Account_type == "Customer" or i.account.Account_type == "Vendor" %}
-                                                <a href="/api/adjustment_voucher_add/{{i.id}}/{{i.voucher.id}}/cash/"  target="_blank"  class="Adjust_btn">Adjust</a>
-                                                 <button type="button" id="openIframeBtn" onclick="openIframePopup()" data-mode="add" data-transid="{{i.id}}" data-vid="{{i.voucher.id}}" data-type="cash">
-                                                  Adjust
-                                                </button>
+                                            <td>
+
+                                                
+                                                {% if i.adjustmentinvoice_set.all  %}
+                                                
+                                                <button class="adj_action_btn_style in_adj_view" type="button" onclick="openIframePopup('/api/adjustment-invoice/{{i.adjustmentinvoice_set.last.id}}/')" >
+                                                    <i class='fas fa-file-invoice'></i>
+                                                    </button>
+
+
+                                                 <button class="adj_action_btn_style in_adj_del" type="button" onclick="openIframePopup('/api/adjustment_voucher_delete/{{i.adjustmentinvoice_set.last.id}}/')" > 
+                                                    <i class="fa fa-trash-o"></i>
+                                                   
+                                                    </button>
+             
                                                 {% else %}
-                                                ----------
+                                                    {% if i.account.Account_type == "Customer" or i.account.Account_type == "Vendor" %}
+                                                    <button class="adj_action_btn_style in_adj_add"  type="button" onclick="openIframePopup('/api/adjustment_voucher_add/{{i.id}}/{{i.voucher.id}}/cash/')" >
+                                                    <i class="fa fa-plus"></i> Adjust
+                                                    </button>
+                                                    {% else %}
+                                                    ----------
+                                                    
+                                                    {% endif %}
 
                                                 {% endif %}
 
-                                            </td> -->
+                                            </td>
                                             <td>
                                                 <div class="party_bal"  id="part_bal_id_{{forloop.counter}}" {% if i.account.balance > 0 %}  style="background: rgba(0, 128, 0, 0.15);color: green;" {% else %} style="    background: rgba(255, 185, 185, 0.43); color: red;" {% endif %}>{{i.account.balance}}</div>
                                             </td>
@@ -391,17 +407,8 @@
 
 <script>
 // Open Popup
-function openIframePopup() {
-    let mode = document.getElementById("openIframeBtn").dataset.mode;
-    let transid = document.getElementById("openIframeBtn").dataset.transid;
-    let vid = document.getElementById("openIframeBtn").dataset.vid;
-    let _type = document.getElementById("openIframeBtn").dataset.type;
-
-    if (mode === "add") {
-        document.getElementById("popupIframe").src = `/api/adjustment_voucher_add/${transid}/${vid}/${_type}/`;
-    } else {
-        document.getElementById("popupIframe").src = "/form-url/edit/1/"; // dynamic id
-    }
+function openIframePopup(_url) {
+    document.getElementById("popupIframe").src = _url;
 
     document.getElementById("iframePopup").style.display = "block";
 }
@@ -417,11 +424,12 @@ window.addEventListener("message", function(event) {
         
         // Close popup
         closeIframePopup();
+        window.location.reload()
 
         // Change button to Edit mode
-        let btn = document.getElementById("openIframeBtn");
-        btn.innerHTML = "Edit Details";
-        btn.dataset.mode = "edit";
+        // let btn = document.getElementById("openIframeBtn");
+        // btn.innerHTML = "Edit Details";
+        // btn.dataset.mode = "edit";
     }
 });
 </script>
@@ -504,6 +512,10 @@ window.addEventListener("message", function(event) {
                    
                 </div>
                 
+            </td>
+
+            <td>
+                After Save
             </td>
 
             <td>

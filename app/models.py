@@ -25,15 +25,15 @@ from tablib import Dataset
 from django.contrib.admin.models import LogEntry, CHANGE, ADDITION, DELETION
 from django.utils.encoding import force_str
 from decimal import Decimal
-from django.db.models import Sum, F, ExpressionWrapper, DecimalField, Q , Value, Case, When
-from django.db.models.functions import Coalesce 
-
 
 import requests
 from ibp.settings import MEDIA_ROOT  , DOMAIN , ADMIN_LINK
 from django.test import RequestFactory
 from django.contrib.messages.storage.fallback import FallbackStorage
 
+from django.db.models import Sum, F, DecimalField, ExpressionWrapper, Q , Value, Case, When
+from django.db.models.functions import Coalesce
+from django.db.models import Func
 
 def create_request(url):
     factory = RequestFactory()
@@ -74,7 +74,13 @@ YES_OR_NO = (
 
 
 
-def filter_unpaid_invoice(Obj , inv_type , **kwargs):
+class Round(Func):
+    function = 'ROUND'
+    arity = 2
+
+
+
+def filter_unpaid_invoice(Obj , inv_type , status="unpaid", **kwargs):
     if inv_type == "Purchase":
         inv_item_child_model = "purchaseinvoiceitem"
     elif inv_type == "Sale":
@@ -109,28 +115,71 @@ def filter_unpaid_invoice(Obj , inv_type , **kwargs):
 
             # 2) Net Total
             invoice_total = ExpressionWrapper(
-                F("value_ex_tax") - F("sale_tax_amount"),
-                output_field=DecimalField()
+                Round(F("value_ex_tax") - F("sale_tax_amount"), 2),
+                output_field=models.FloatField()
             ),
 
             # 3) Total Adjusted amount
-            total_adjusted = Coalesce(Sum("adjustmentdetail__adjust_amount"), 0),
+            total_adjusted = ExpressionWrapper(
+                Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2),
+                output_field=models.FloatField()
+            ),
 
             # 4) Balance
             balance = ExpressionWrapper(
-                Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0),
-                output_field=DecimalField()
+                Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0), 2),
+                output_field=models.FloatField()
             ),
         )
         # FILTER: balance != 0s
-        .filter(~Q(balance=0))
+        
     )
+
+    if status == "paid":
+        return invoices.filter(balance=0)
+    elif status == "unpaid":
+        return invoices.filter(balance__gt=0)
+    elif status == "all":
+        return invoices
 
     return invoices
 
 
+def filter_unpaid_shipment_invoice(Obj, status="unpaid", **kwargs):
 
-def filter_sum_of_invoice(Obj , inv_type):
+    invoices = (
+        Obj.objects.filter(**kwargs)
+        .annotate(
+            invoice_total=ExpressionWrapper(
+                Round(Sum('Total_Delivery_charges'), 2), 
+                output_field=models.FloatField()
+            ),
+
+            total_adjusted=ExpressionWrapper(
+                Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2), 
+                output_field=models.FloatField()
+            ),
+
+            balance=ExpressionWrapper(
+                Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0),2),
+                output_field=models.FloatField()
+            ),
+        )
+    )
+
+
+    
+    if status == "paid":
+        return invoices.filter(balance=0)
+    elif status == "unpaid":
+        return invoices.filter(balance__gt=0)
+    elif status == "all":
+        return invoices
+
+    return invoices
+
+
+def filter_sum_of_invoice(Obj , inv_type ,  status="unpaid"):
     if inv_type == "Purchase":
         inv_item_child_model = "purchaseinvoiceitem"
     elif inv_type == "Sale":
@@ -163,27 +212,37 @@ def filter_sum_of_invoice(Obj , inv_type):
 
             # 2) Net Total
             invoice_total = ExpressionWrapper(
-                F("value_ex_tax") - F("sale_tax_amount"),
-                output_field=DecimalField()
+                Round(F("value_ex_tax") - F("sale_tax_amount"), 2),
+                output_field=models.FloatField()
             ),
 
             # 3) Total Adjusted amount
-            total_adjusted = Coalesce(Sum("adjustmentdetail__adjust_amount"), 0),
+            total_adjusted = ExpressionWrapper(
+                Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2), 
+                output_field=models.FloatField()
+            ),
 
             # 4) Balance
             balance = ExpressionWrapper(
-                Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0),
-                output_field=DecimalField()
+                Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0) , 2),
+                output_field=models.FloatField()
             ),
         )
     )
 
-   
+    if status == "paid":
+        return invoices.filter(balance=0)
+    elif status == "unpaid":
+        return invoices.filter(balance__gt=0)
+    elif status == "all":
+        return invoices
+
     return invoices
+  
 
 
 
-def filter_unpaid_adjustment_invoice(**kwargs):
+def filter_unpaid_adjustment_invoice(status="unpaid", **kwargs):
 
     net_adjust = Case(
         When(party_voucher_for_bank__isnull=False, then=F('party_voucher_for_bank__amount')),
@@ -196,22 +255,25 @@ def filter_unpaid_adjustment_invoice(**kwargs):
         .annotate(
 
             # 1) Net Total
-            net_total = (
-                Coalesce(net_adjust, 0)
+            invoice_total = ExpressionWrapper(
+                Round(Coalesce(net_adjust, 0)
                 + F('income_tax')
                 + F('short_payment')
-                + F('excess_payment')
+                + F('excess_payment'), 2),
+                output_field=models.FloatField()
             ),
 
             # 2) Total adjusted amount
-            total_adjusted = Coalesce(
+            total_adjusted = ExpressionWrapper(Round(Coalesce(
                 Sum("adjustment_invoice__adjust_amount", distinct=True),
                 0
+            ), 2),
+                output_field=models.FloatField()
             ),
 
             # 3) Final Balance
             balance = ExpressionWrapper(
-                (
+                Round(
                     Coalesce(
                         net_adjust
                         + F('income_tax')
@@ -223,13 +285,20 @@ def filter_unpaid_adjustment_invoice(**kwargs):
                         Sum("adjustment_invoice__adjust_amount", distinct=True),
                         0
                     )
-                ),
-                output_field=DecimalField()
+                 , 2),
+                output_field=models.FloatField()
             )
         )
-        .filter(~Q(balance=0))   # balance > 0
+ 
     )
 
+    if status == "paid":
+        return invoices.filter(balance=0)
+    elif status == "unpaid":
+        return invoices.filter(balance__gt=0)
+    elif status == "all":
+        return invoices
+    
     return invoices
 
 
@@ -501,6 +570,13 @@ class Company(models.Model):
     AWB_design =  models.CharField(max_length=255 , choices=AWB_DESIGN , default="1")
     CornJob_Logs = models.CharField(max_length=255 , choices=CRON_JOBS , default="Yes")
     logo = models.ImageField(upload_to="app/image", default=None , blank=True, null=True , max_length=1000)
+
+    Purchase_module_is = models.BooleanField(default=True)
+    Sale_module_is = models.BooleanField(default=True)
+    Inventory_module_is = models.BooleanField(default=True)
+    Shipment_module_is = models.BooleanField(default=True)
+    Payment_module_is = models.BooleanField(default=True)
+    POS_module_is = models.BooleanField(default=True)
 
     def __str__(self):
         return self.Company_Name
@@ -921,6 +997,13 @@ TAX_TYPE = (
     ('Unregistered ' , 'Unregistered')
 )
 
+BALANCE_SHEET_NATURE = (
+    ('Assets' , 'Assets'),
+    ('Liabilities' , 'Liabilities'),
+    ('Equity' , 'Equity'),
+    ('Capitals' , 'Capitals')
+)
+# Balance_Sheet_Nature
 
 class OpenAccount(models.Model):
     Code  = models.CharField(max_length=255 , default="" , blank=True , null=True)
@@ -933,6 +1016,7 @@ class OpenAccount(models.Model):
     Account_Name =  models.CharField(max_length=255 , default='')
     Business_Name = models.CharField(max_length=255 , default='' , blank=True , null=True)
     Account_type = models.CharField(max_length=255 , default='Other' , choices=ACC_TYPE , blank=True , null=True)
+    # Balance_Sheet_Nature = models.CharField(max_length=255 , default='Other' , choices=ACC_TYPE , blank=True , null=True)
     Phone = models.CharField(max_length=255 , default='' , blank=True , null=True)
     Email = models.CharField(max_length=255 , default='' , blank=True , null=True)
     Website =  models.CharField(max_length=255 , default='' , blank=True , null=True)
@@ -1299,7 +1383,7 @@ class Shipment(models.Model):
     consignee_name = models.CharField(max_length=100 , default="" , verbose_name="Consignee")
     consignee_phone = models.CharField(max_length=50 , default="" , blank=True , null=True , verbose_name="Consignee Phone")
 
-    Reference = models.CharField(max_length=100 , default="" , verbose_name="Reference")
+    Reference = models.CharField(max_length=100 , default="" , verbose_name="Reference" , blank=True , null=True)
 
     Product = models.TextField(max_length=500 , default="No" , blank=True , null=True)
     Instructions = models.TextField(max_length=500 , default="No" , blank=True , null=True)
@@ -1334,6 +1418,28 @@ class Shipment(models.Model):
     class Meta:
         verbose_name_plural = '03 Shipments'
 
+    def charge(self):
+        return numberformet(self.Total_Delivery_charges)
+        
+    def cost(self):
+        return numberformet(self.Third_Party_Delivery_charges)
+
+
+    def invoicecommondetails(self):
+        return {
+            'invoice_no':self.AWB_Number,
+            'invoice_amount':self.charge(),
+            'date':str(self.Shipment_Date.date()),
+            'due_date':'--/--/--',
+            'invoice_type':f'shipment ({self.Type})',
+            'url':'shipment'
+        }
+    
+
+  
+    def inv_Effact(self):
+        return "minus"
+
     
     def voucher_code(self):
         return mark_safe(f"<div><a href='/app/shipment/{self.id}/change/'>{self.AWB_Number}</a></div>")
@@ -1366,18 +1472,44 @@ class Shipment(models.Model):
             return mark_safe(f'<p style="color: #540000; white-space: nowrap;background: #ff9a9a;padding: 4px 12px;border-radius: 10px;margin: 0px 0px; text-align: center; ">{self.payment_status}</p>')
     
     
-    def charge(self):
-        return numberformet(self.Total_Delivery_charges)
-        
-    def cost(self):
-        return numberformet(self.Third_Party_Delivery_charges)
-
+    
+    def Net_total(self):
+        return self.charge()
+    
     def net_profit(self):
         if self.Net_Profit > 0:
             return mark_safe(f'<p style="color: #1b8900;white-space: nowrap ;padding: 4px 7px;border-radius: 10px;margin: 0px 0px;text-align: center;">{numberformet(self.Net_Profit)} <i class="fas fa-long-arrow-alt-up"></i> </p>')
         else:
             return mark_safe(f'<p style="color: #f30c0c; white-space: nowrap;padding: 4px 7px;border-radius: 10px;margin: 0px 0px; text-align: center; ">{numberformet(self.Net_Profit)} <i class="fas fa-long-arrow-alt-down"></i></p>')
-        
+
+    def Invoice_Amount(self):
+        return numberformet(self.Total_Delivery_charges)
+
+
+    def Pay_Amount_num(self):
+        get_all_adjust_invoice = AdjustmentDetail.objects.filter(shipment_invoice=self).aggregate(Total_Pay=Sum("adjust_amount"))
+        if get_all_adjust_invoice['Total_Pay']:
+            get_all_adjust_invoice = get_all_adjust_invoice['Total_Pay']
+        else:
+            get_all_adjust_invoice = 0
+        return get_all_adjust_invoice
+
+    def Pay_Amount(self):
+        pay = self.Pay_Amount_num()
+        return numberformet(pay)
+
+
+    def Balance_num(self):
+        inv_amount = self.Total_Delivery_charges
+        pay_amount = self.Pay_Amount_num()
+        bal = float(inv_amount) - float(pay_amount) 
+        return bal
+
+
+    def Balance(self):
+        final_bal = self.Balance_num()
+        return numberformet(final_bal)
+       
     
     def Percentage(self):
         return mark_safe(f'<div class="profile_percent">{self.Total_Delivery_percent} %</div>')
@@ -1415,16 +1547,21 @@ class Shipment(models.Model):
         else:
             self.CN_NUMBER = cn_number
 
-        
-        get_rate = rate_calulate(self.Third_Party_Courier.id , self.customer.id , self.destination.id , self.Type , weight=self.Total_Weight , tpl_charges=self.Third_Party_Delivery_charges)
 
-        if get_rate['status'] == "success":
-            self.Total_Delivery_percent = get_rate['data']['customer_percentage']
-            self.Total_Delivery_charges = get_rate['data']['delivery_charges']
-            # self.Third_Party_Delivery_charges = get_rate['data']['vendor_charges']
-            self.Net_Profit = get_rate['data']['parcentage_amt']
+        if self.Total_Delivery_charges == 0:
+            get_rate = rate_calulate(self.Third_Party_Courier.id , self.customer.id , self.destination.id , self.Type , weight=self.Total_Weight , tpl_charges=self.Third_Party_Delivery_charges)
+
+            if get_rate['status'] == "success":
+                self.Total_Delivery_percent = get_rate['data']['customer_percentage']
+                self.Total_Delivery_charges = get_rate['data']['delivery_charges']
+                # self.Third_Party_Delivery_charges = get_rate['data']['vendor_charges']
+                self.Net_Profit = get_rate['data']['parcentage_amt']
+            else:
+                self.message_box = get_rate['msg']
+
         else:
-            self.message_box = get_rate['msg']
+            total_net = float(self.Total_Delivery_charges) - float(self.Third_Party_Delivery_charges)
+            self.Net_Profit = total_net
 
 
         super(Shipment, self).save(*args, **kwargs)
@@ -2046,6 +2183,18 @@ class PurchaseInvoice(models.Model):
             return "---------"
 
 
+    def invoicecommondetails(self):
+        return {
+            'invoice_no':self.Voucher_Number,
+            'invoice_amount':self.Total_Get()['invoice_Net_Total'],
+            'date':self.invoice_date,
+            'due_date':self.invoice_due_date,
+            'invoice_type':self.Invoice_Type,
+            'url':'purchaseinvoice'
+        }
+
+
+
     def INVOICE_PRINT(self):
         if self.id:
             return mark_safe(f'<div class="invoice_view_btn"><a target="_blank" href="/purchase-invoice-view/{self.id}/"> <i class="fa fa-file-pdf" aria-hidden="true"></i> View Invoice </a></div>')
@@ -2124,6 +2273,13 @@ class PurchaseInvoice(models.Model):
         super(PurchaseInvoice, self).save(*args, **kwargs)
         self.sync_journal_entry()
 
+    
+    
+    def inv_Effact(self):
+        if self.Invoice_Type == "PURCHASE":
+            return "plus"
+        elif self.Invoice_Type == "PURCHASE RETURN":
+            return "minus"
 
        
     def sync_journal_entry(self):
@@ -2360,6 +2516,17 @@ class SaleInvoice(models.Model):
             return "---------"
 
 
+    def invoicecommondetails(self):
+        return {
+            'invoice_no':self.Voucher_Number,
+            'invoice_amount':self.Total_Get()['invoice_Net_Total'],
+            'date':self.invoice_date,
+            'due_date':self.invoice_due_date,
+            'invoice_type':self.Invoice_Type,
+            'url':'saleinvoice'
+        }
+
+
 
     def INVOICE_PRINT(self):
         if self.id:
@@ -2450,7 +2617,6 @@ class SaleInvoice(models.Model):
         return numberformet (final_bal)
 
 
-    
     def BookedParcelAPi(self , Api , domain , Url , Pwd=None , Acc_No=None , Acc_Pwd=None):
 
         total_pcs = 0
@@ -4154,6 +4320,14 @@ class SaleInvoice(models.Model):
         self.sync_journal_entry()
 
 
+
+    
+    def inv_Effact(self):
+        if self.Invoice_Type == "SALE":
+            return "minus"
+        elif self.Invoice_Type == "SALE RETURN":
+            return "plus"
+
        
     def sync_journal_entry(self):
         # Update or create journal entry for delivery charges
@@ -4365,7 +4539,7 @@ def sync_adjustment_voucher_journal_entry(obj , call_for):
 
     # Update or create journal entry for delivery charges
     voucher_ct = ContentType.objects.get_for_model(obj)
-    print(call_for , 'sadasds')
+
 
     if call_for == "income_tax":
         main_amount =  obj.income_tax
@@ -4478,6 +4652,25 @@ class AdjustmentInvoice(models.Model):
         return f"{self.voucher_number}"
     
 
+    def adjust_voucher_type(self):
+        if self.party_voucher_for_bank:
+            return self.party_voucher_for_bank.voucher.Voucher_Method
+        elif self.party_voucher_for_cash:
+            return self.party_voucher_for_cash.voucher.Voucher_Method
+        else:
+            return "None"
+
+
+    def invoicecommondetails(self):
+        return {
+            'invoice_no':self.voucher_number,
+            'invoice_amount':self.Net_total(),
+            'date':self.date,
+            'due_date':'--/--/--',
+            'invoice_type':self.adjust_voucher_type(),
+            'url':'adjustmentinvoice'
+        }
+
 
 
     def Net_total_num(self):
@@ -4488,7 +4681,7 @@ class AdjustmentInvoice(models.Model):
         else:
             total_adjust = 0
 
-        sum_of_total = total_adjust + self.income_tax + self.short_payment + self.excess_payment
+        sum_of_total = total_adjust + self.income_tax + self.short_payment - self.excess_payment
         return sum_of_total
 
 
@@ -4522,6 +4715,104 @@ class AdjustmentInvoice(models.Model):
         return numberformet (final_bal)
     
 
+    def adjust_by(self):
+        if self.party_voucher_for_bank and self.party_voucher_for_cash:
+            return 'both'
+        elif self.party_voucher_for_bank:
+            return 'bank'
+        elif self.party_voucher_for_cash:
+            return 'cash'
+        else:
+            return 'none'
+
+    def inv_Effact(self):
+        if self.party_voucher_for_bank:
+            voc = self.party_voucher_for_bank
+        else:
+            voc = self.party_voucher_for_cash
+
+        if voc.voucher.Voucher_Method == "Receipt Voucher":
+            return "plus"
+        elif voc.voucher.Voucher_Method == "Payment Voucher":
+            return "minus"
+        else:
+            return ""
+
+
+    def get_voucher_details(self):
+        """Get voucher details for display"""
+        if self.party_voucher_for_bank:
+            return {
+                'type': 'Bank',
+                'code': self.party_voucher_for_bank.voucher.Bank_Voucher_code,
+                'description': self.party_voucher_for_bank.description,
+                'date': self.party_voucher_for_bank.voucher.Date,
+                'voucher_type': self.party_voucher_for_bank.voucher.Voucher_Method,
+            }
+        elif self.party_voucher_for_cash:
+            return {
+                'type': 'Cash',
+                'code': self.party_voucher_for_cash.voucher.cash_Voucher_code,
+                'description': self.party_voucher_for_cash.description,
+                'date': self.party_voucher_for_cash.voucher.Date,
+                'voucher_type': self.party_voucher_for_cash.voucher.Voucher_Method,
+            }
+        return None
+    
+    def get_adjusted_invoices_summary(self):
+        """Get summary of all adjusted invoices"""
+        details = self.adjustment.all()
+        total_adj_amount_plus = 0
+        total_adj_amount_minus = 0
+
+     
+        for detail in details:
+            if detail.purchase_invoice:
+                in_ecc =  detail.purchase_invoice.inv_Effact()
+            elif detail.sales_invoice:
+                in_ecc =  detail.sales_invoice.inv_Effact()
+            elif detail.adjustment_invoice:
+                in_ecc =  detail.adjustment_invoice.inv_Effact()
+            elif detail.shipment_invoice:
+                in_ecc =  'plus'
+            else:
+                in_ecc = None
+
+            if in_ecc == "plus":
+                total_adj_amount_plus += detail.adjust_amount
+            elif in_ecc == "minus":
+                total_adj_amount_minus += detail.adjust_amount
+            else:
+                pass
+            
+                
+        total_adjusted_amt = total_adj_amount_plus - total_adj_amount_minus
+
+        summary = {
+            'total_invoices': details.count(),
+            'total_adjusted': numberformet(total_adjusted_amt),
+            'purchase_invoices': details.filter(purchase_invoice__isnull=False).count(),
+            'sales_invoices': details.filter(sales_invoice__isnull=False).count(),
+            'adjustment_invoices': details.filter(adjustment_invoice__isnull=False).count(),
+            'shipment_invoices': details.filter(shipment_invoice__isnull=False).count(),
+        }
+        return summary
+    
+    def get_financial_summary(self):
+        """Get complete financial summary"""
+        base_amount = 0
+        if self.party_voucher_for_bank:
+            base_amount = self.party_voucher_for_bank.amount
+        elif self.party_voucher_for_cash:
+            base_amount = self.party_voucher_for_cash.amount
+        
+        return {
+            'base_amount': numberformet(base_amount),
+            'income_tax': numberformet(self.income_tax),
+            'short_payment': numberformet(self.short_payment),
+            'excess_payment': numberformet(self.excess_payment),
+        }
+
 
     # def total_adjust_Amount_num(self):
     #     get_all_adjust_invoice = AdjustmentDetail.objects.filter(adjustment=self , adjustment_invoice__isnull=True).aggregate(Total_Pay=Sum("adjust_amount"))
@@ -4547,6 +4838,7 @@ class AdjustmentInvoice(models.Model):
         if self.voucher_number:
             pass
         else:
+            
             new_code = modal_code_gen("APV" , AdjustmentInvoice)
 
         self.voucher_number = new_code
@@ -4574,6 +4866,8 @@ class AdjustmentDetail(models.Model):
     sales_invoice = models.ForeignKey(SaleInvoice, on_delete=models.SET_DEFAULT, default=None , null=True, blank=True)
     adjustment_invoice = models.ForeignKey(AdjustmentInvoice, on_delete=models.SET_DEFAULT, default=None , null=True, blank=True , related_name="adjustment_invoice")
 
+    shipment_invoice = models.ForeignKey(Shipment, on_delete=models.SET_DEFAULT, default=None , null=True, blank=True)
+
     adjust_amount = models.DecimalField(max_digits=18, decimal_places=2)
     # effect = models.CharField(max_length=1, choices=(("C", "Credit"), ("D", "Debit")))
 
@@ -4585,6 +4879,29 @@ class AdjustmentDetail(models.Model):
         return f"Adjustment Detail {self.adjust_amount}"
 
 
+    def inv_Effect(self):
+        if self.purchase_invoice:
+            in_ecc =  self.purchase_invoice.inv_Effact()
+            amount = self.purchase_invoice.Total_Get()['invoice_Net_Total']
+            bal_amount = self.purchase_invoice.Balance()
+        elif self.sales_invoice:
+            in_ecc =  self.sales_invoice.inv_Effact()
+            amount = self.sales_invoice.Total_Get()['invoice_Net_Total']
+            bal_amount = self.sales_invoice.Balance()
+        elif self.adjustment_invoice:
+            in_ecc =  self.adjustment_invoice.inv_Effact()
+            amount = self.adjustment_invoice.Net_total()
+            bal_amount = self.adjustment_invoice.Balance()
+        elif self.shipment_invoice:
+            in_ecc =  'plus'
+            amount = self.shipment_invoice.cost()
+            bal_amount = self.shipment_invoice.Balance()
+        else:
+            in_ecc = None
+            amount = 0
+            bal_amount = 0
+
+        return  {'in_ecc':in_ecc , 'amount' :amount , 'bal_amount':bal_amount}  
 
 
 

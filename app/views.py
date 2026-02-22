@@ -23,12 +23,22 @@ from django.core.paginator import Paginator
 from datetime import datetime , timedelta
 
 from .filters import *
-from django.db.models import Sum, F, DecimalField
 from django.db.models.functions import Coalesce, Cast
 
 import math
-
+from itertools import chain
 from app.cron import my_scheduled_job , my_scheduled_job_payment
+
+# Add these imports at the top if not already present
+from django.db.models import Sum, Q, F, Value, DecimalField, Case, When, OuterRef, Subquery
+from decimal import Decimal
+from django.template.loader import render_to_string
+from xhtml2pdf import pisa
+import io
+import json
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
 
 
 def home(request):
@@ -134,6 +144,7 @@ def shipment_add(request):
             countries = request.POST.getlist('country')
             shippers = request.POST.getlist('shipper')
             tpl_cost = request.POST.getlist('tpl_cost')
+            delivery_charges = request.POST.getlist('delivery_charges')
             consignees = request.POST.getlist('consignee')
             vendors = request.POST.getlist('vendor')
             sale_accounts = request.POST.getlist('sale_account')
@@ -153,54 +164,65 @@ def shipment_add(request):
             for i in range(len(awb_numbers)):
                 if awb_numbers[i]:
                     try:
-                        get_vendor = OpenAccount.objects.get(id=vendors[i])
-                        get_customer = OpenAccount.objects.get(id=shippers[i])
-                        get_sale_account = OpenAccount.objects.get(id=sale_accounts[i])
-                        get_purchase_account = OpenAccount.objects.get(id=purchase_accounts[i])
 
-                        get_destination = Destination.objects.get(id=countries[i])
+                        check_awb_already = Shipment.objects.filter(AWB_Number=awb_numbers[i]).exists()
 
-                        get_rate = rate_calulate(vendors[i] , shippers[i] , countries[i] , shipment_types[i]  , weight=weights[i] , tpl_charges=tpl_cost[i])
+                        if check_awb_already == False:
 
-                        if get_rate['status'] == "success":
-                           
-                            create_obj = Shipment.objects.create(
-                                user=request.user,
-                                branche=get_emp.branche,
-                                AWB_Number=awb_numbers[i],
-                                Total_Weight=weights[i],
-                                Number_of_Pisces=pcs_list[i],
-                                Type=shipment_types[i],
-                                Reference=references[i],
-                                destination=get_destination,
-                                Third_Party_Courier=get_vendor,
-                                Third_Party_Delivery_charges=tpl_cost[i],
-                                customer=get_customer,
-                                consignee_name=consignees[i],
-                                sale_account=get_sale_account,
-                                purchase_account=get_purchase_account,
-                                manifest=manifest,
-                                Active="Yes",
-                                Shipment_Date=ship_date[i]
-                            )
+                            get_vendor = OpenAccount.objects.get(id=vendors[i])
+                            get_customer = OpenAccount.objects.get(id=shippers[i])
+                            get_sale_account = OpenAccount.objects.get(id=sale_accounts[i])
+                            get_purchase_account = OpenAccount.objects.get(id=purchase_accounts[i])
 
+                            get_destination = Destination.objects.get(id=countries[i])
 
-                            log_action(
-                                user=create_obj.user,
-                                obj=create_obj,
-                                action_flag=ADDITION,
-                                message=f"Added By {create_obj.user}"
-                            )
+                            get_rate = rate_calulate(vendors[i] , shippers[i] , countries[i] , shipment_types[i]  , weight=weights[i] , tpl_charges=tpl_cost[i])
+
+                            if get_rate['status'] == "success":
+                            
+                                create_obj = Shipment.objects.create(
+                                    user=request.user,
+                                    branche=get_emp.branche,
+                                    AWB_Number=awb_numbers[i],
+                                    Total_Weight=weights[i],
+                                    Number_of_Pisces=pcs_list[i],
+                                    Type=shipment_types[i],
+                                    Reference=references[i],
+                                    destination=get_destination,
+                                    Third_Party_Courier=get_vendor,
+                                    Third_Party_Delivery_charges=float(tpl_cost[i]),
+                                    Total_Delivery_charges=float(delivery_charges[i]),
+                                    customer=get_customer,
+                                    consignee_name=consignees[i],
+                                    sale_account=get_sale_account,
+                                    purchase_account=get_purchase_account,
+                                    manifest=manifest,
+                                    Active="Yes",
+                                    Shipment_Date=ship_date[i]
+                                )
 
 
-                            success_list.append({'awb':awb_numbers[i] , 'msg':'Successfully Added.'})
-                            success_count += 1
-                        
+                                log_action(
+                                    user=create_obj.user,
+                                    obj=create_obj,
+                                    action_flag=ADDITION,
+                                    message=f"Added By {create_obj.user}"
+                                )
+
+
+                                success_list.append({'awb':awb_numbers[i] , 'msg':'Successfully Added.'})
+                                success_count += 1
+
+                            else:
+                                get_msg = get_rate['msg']
+                                error_list.append({'awb':awb_numbers[i] , 'msg':f'{get_msg}'})
+                                error_count += 1
+
                         else:
-                            get_msg = get_rate['msg']
-                            error_list.append({'awb':awb_numbers[i] , 'msg':f'{get_msg}'})
+                            error_list.append({'awb':awb_numbers[i] , 'msg':f'Awb Already Exists'})
                             error_count += 1
 
+                            
                     except Exception as e:
                         error_list.append({'awb':awb_numbers[i] , 'msg':f'{e}'})
                         error_count += 1
@@ -654,28 +676,47 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
         get_all_open_acc = data_filter_user_wise(request , OpenAccount , Status="Active") 
 
         if get_trans.account.Account_type  == "Vendor":
-            if get_trans.voucher.Voucher_Method == "Receipt Voucher":
-                all_unpaid_invoice = filter_unpaid_invoice(PurchaseInvoice , "Purchase" , Party=get_trans.account , Invoice_Type="PURCHASE RETURN")
-                invoice_type = "Purchase_Return"
-            else:
-                all_unpaid_invoice = filter_unpaid_invoice(PurchaseInvoice , "Purchase" ,  Party=get_trans.account , Invoice_Type="PURCHASE")
-                invoice_type = "Purchase"
-
+            all_unpaid_invoice = filter_unpaid_invoice(PurchaseInvoice , "Purchase" ,  Party=get_trans.account)
+            invo_type = "PurchaseInvoice"
 
         elif get_trans.account.Account_type  == "Customer":
-            if get_trans.voucher.Voucher_Method == "Receipt Voucher":
-                all_unpaid_invoice = filter_unpaid_invoice(SaleInvoice , "Sale", Party=get_trans.account , Invoice_Type="SALE")
-                invoice_type = "Sale"
-            else:
-                all_unpaid_invoice = filter_unpaid_invoice(SaleInvoice , "Sale", Party=get_trans.account , Invoice_Type="SALE RETURN")
-                invoice_type = "Sale_Return"
+            all_unpaid_invoice = filter_unpaid_invoice(SaleInvoice , "Sale", Party=get_trans.account)
+            invo_type = "SaleInvoice"
+
         else:
             all_unpaid_invoice = None
+            invo_type = ""
 
 
-        get_all_unpaid_adjustment = filter_unpaid_adjustment_invoice(party_of_adjustment=get_trans.account)
+        get_all_unpaid_adjustment = filter_unpaid_adjustment_invoice(party_of_adjustment=get_trans.account , adjust_type="Advance")
 
-        print("unpaid invoice" , get_all_unpaid_adjustment)
+        get_all_unpaid_shipemt = filter_unpaid_shipment_invoice(Shipment , customer=get_trans.account)
+
+        all_unpaid_invoice = all_unpaid_invoice.annotate(sort_date=F('invoice_date'))
+        get_all_unpaid_adjustment = get_all_unpaid_adjustment.annotate(sort_date=F('date'))
+        get_all_unpaid_shipemt = get_all_unpaid_shipemt.annotate(sort_date=F('Shipment_Date'))
+
+    
+        def normalize_date(d):
+            if isinstance(d, date) and not isinstance(d, datetime):
+                return datetime.combine(d, datetime.min.time())
+            return d
+
+
+        combined_invoices = sorted(
+            chain(
+                all_unpaid_invoice,
+                get_all_unpaid_adjustment,
+                get_all_unpaid_shipemt
+            ),
+            key=lambda x: normalize_date(x.sort_date),
+            reverse=False
+        )
+        
+
+
+
+        # print("unpaid invoice" , get_all_unpaid_adjustment)
 
         if request.method == "POST":
 
@@ -691,10 +732,12 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
             adjust_select = request.POST.getlist('adjust_select')
             inv_id_val = request.POST.getlist('inv_id_val')
             adjust_amount = request.POST.getlist('adjust_amount')
+            adjust_module = request.POST.getlist('adjust_module')
 
-            ad_adjust_select = request.POST.getlist('ad_adjust_select')
-            ad_inv_id_val = request.POST.getlist('ad_inv_id_val')
-            ad_adjust_amount = request.POST.getlist('ad_adjust_amount')
+        
+            print("ship_adjust_select" , adjust_select , inv_id_val , adjust_amount , adjust_module)
+
+
 
             if v_type == "bank":
                 _party_voucher_for_bank = get_trans
@@ -751,99 +794,117 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
                 message=f"Added By {request.user}"
             )
 
-            for ac , i_id , a_amt in itertools.zip_longest(adjust_select , inv_id_val , adjust_amount):
-                if get_trans.account.Account_type  == "Vendor":
-                    try:
-                        get_adjust_inv_p = PurchaseInvoice.objects.get(id=i_id ,  Party=get_trans.account)
-                        get_adjust_inv_s = None
-                    except:
-                        get_adjust_inv_p = None
-                        get_adjust_inv_s = None
+           
 
-                elif  get_trans.account.Account_type  == "Customer":
-                    try:
-                        get_adjust_inv_s = SaleInvoice.objects.get(id=i_id ,  Party=get_trans.account)
-                        get_adjust_inv_p = None
-                    except:
-                        get_adjust_inv_s = None
-                        get_adjust_inv_p = None
-                else:
-                    get_adjust_inv_s = None
-                    get_adjust_inv_p = None
+            if adjust_type == "Against Invoice":
+
+                for ac , i_id , a_amt , a_mod in itertools.zip_longest(adjust_select , inv_id_val , adjust_amount , adjust_module):
+
+                    if a_mod == "purchaseinvoice" or a_mod == "saleinvoice":
+                        if get_trans.account.Account_type  == "Vendor":
+                            try:
+                                get_adjust_inv_p = PurchaseInvoice.objects.get(id=i_id ,  Party=get_trans.account)
+                                get_adjust_inv_s = None
+                            except:
+                                get_adjust_inv_p = None
+                                get_adjust_inv_s = None
+
+                        elif  get_trans.account.Account_type  == "Customer":
+                            try:
+                                get_adjust_inv_s = SaleInvoice.objects.get(id=i_id ,  Party=get_trans.account)
+                                get_adjust_inv_p = None
+                            except:
+                                get_adjust_inv_s = None
+                                get_adjust_inv_p = None
+                        else:
+                            get_adjust_inv_s = None
+                            get_adjust_inv_p = None
+                        
+        
+
+                        if get_adjust_inv_p:
+                            inv_bal = get_adjust_inv_p.Balance_num()
+                        elif get_adjust_inv_s:
+                            inv_bal = get_adjust_inv_s.Balance_num()
+                        else:
+                            inv_bal = 0
+                        
+                        if get_adjust_inv_p or get_adjust_inv_s:
+                            if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
+                                create_adjustment_payment = AdjustmentDetail.objects.create(
+                                    user=request.user,
+                                    branche=get_emp.branche,
+                                    adjustment=create_invoice,
+                                    purchase_invoice=get_adjust_inv_p,
+                                    sales_invoice=get_adjust_inv_s,
+                                    adjust_amount=float(a_amt),
+                                )
+                                log_action(
+                                    user=request.user,
+                                    obj=create_adjustment_payment,
+                                    action_flag=ADDITION,
+                                    message=f"Added By {request.user}"
+                                )
+
+
+                    elif a_mod == "shipment":
+                    
+                        if  get_trans.account.Account_type  == "Customer":
+                            try:
+                                get_adjust_inv_s = Shipment.objects.get(id=i_id ,  customer=get_trans.account)
+                                inv_bal = get_adjust_inv_s.Balance_num()
+                            except:
+                                inv_bal = 0
+                                get_adjust_inv_s = None
+                        else:
+                            inv_bal = 0
+                            get_adjust_inv_s = None
+                        
+
+                        if get_adjust_inv_s:
+                            if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
+                                create_adjustment_payment = AdjustmentDetail.objects.create(
+                                    user=request.user,
+                                    branche=get_emp.branche,
+                                    adjustment=create_invoice,
+                                    shipment_invoice=get_adjust_inv_s,
+                                    adjust_amount=float(a_amt),
+                                )
+                                log_action(
+                                    user=request.user,
+                                    obj=create_adjustment_payment,
+                                    action_flag=ADDITION,
+                                    message=f"Added By {request.user}"
+                                )
+
+
+                    elif a_mod == "adjustmentinvoice":
                 
-                if get_adjust_inv_p:
-                    inv_bal = get_adjust_inv_p.Balance_num()
-                elif get_adjust_inv_s:
-                    inv_bal = get_adjust_inv_s.Balance_num()
-                else:
-                    inv_bal = 0
-                
+                        try:
+                            ad_invo = AdjustmentInvoice.objects.get(id=i_id)
+                            inv_bal = ad_invo.Balance_num()
+                        except:
+                            inv_bal = 0
+                            ad_invo = None
+                        
 
-                if get_adjust_inv_p or get_adjust_inv_s:
-                    if ac == "Yes" and float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
-                        create_adjustment_payment = AdjustmentDetail.objects.create(
-                            user=request.user,
-                            branche=get_emp.branche,
-                            adjustment=create_invoice,
-                            purchase_invoice=get_adjust_inv_p,
-                            sales_invoice=get_adjust_inv_s,
-                            adjust_amount=float(a_amt),
-                        )
-                        log_action(
-                            user=request.user,
-                            obj=create_adjustment_payment,
-                            action_flag=ADDITION,
-                            message=f"Added By {request.user}"
-                        )
+                        if ad_invo:
+                            if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
 
-                        create_adjustment_to_be_payment = AdjustmentDetail.objects.create(
-                            user=request.user,
-                            branche=get_emp.branche,
-                            adjustment=create_invoice,
-                            adjustment_invoice=create_invoice,
-                            adjust_amount=float(a_amt),
-                        )
+                                create_adjustment_to_be_payment = AdjustmentDetail.objects.create(
+                                    user=request.user,
+                                    branche=get_emp.branche,
+                                    adjustment=create_invoice,
+                                    adjustment_invoice=ad_invo,
+                                    adjust_amount=float(a_amt),
+                                )
 
-
-                        log_action(
-                            user=request.user,
-                            obj=create_adjustment_to_be_payment,
-                            action_flag=ADDITION,
-                            message=f"Added By {request.user}"
-                        )
-
-
-
-            for ac , i_id , a_amt in itertools.zip_longest(ad_adjust_select , ad_inv_id_val , ad_adjust_amount):
-                
-                try:
-                    ad_invo = AdjustmentInvoice.objects.get(id=i_id)
-                    inv_bal = ad_invo.Balance_num()
-                except:
-                    inv_bal = 0
-                    ad_invo = None
-                
-
-                if ad_invo:
-                    if ac == "Yes" and float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
-
-                        create_adjustment_to_be_payment = AdjustmentDetail.objects.create(
-                            user=request.user,
-                            branche=get_emp.branche,
-                            adjustment=create_invoice,
-                            adjustment_invoice=ad_invo,
-                            adjust_amount=float(a_amt),
-                        )
-
-
-                        log_action(
-                            user=request.user,
-                            obj=create_adjustment_to_be_payment,
-                            action_flag=ADDITION,
-                            message=f"Added By {request.user}"
-                        )
-
-
+                                log_action(
+                                    user=request.user,
+                                    obj=create_adjustment_to_be_payment,
+                                    action_flag=ADDITION,
+                                    message=f"Added By {request.user}"
+                                )
 
 
             return JsonResponse({"success": True , 'msg':'Adjustment Saved Successfully'})
@@ -853,7 +914,10 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
             'get_all_open_acc':get_all_open_acc,
             'all_unpaid_invoice':all_unpaid_invoice,
             'get_all_unpaid_adjustment':get_all_unpaid_adjustment,
+            'get_all_unpaid_shipemt':get_all_unpaid_shipemt ,
             'get_trans':get_trans,
+            'invo_type':invo_type,
+            'combined_invoices':combined_invoices
         }
         return render(request , "admin/adjustment_add.html" , params)
     
@@ -861,6 +925,424 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
     else:
         messages.error(request , 'Voucher Add Not Allow')
         return redirect(f'/app/bankbook/')
+
+
+
+
+def invoice_aging_reports(request):
+    if not request.user.is_authenticated:
+        messages.error(request , 'Sorry User is Not Authenticated')
+        return redirect(f'/')
+    
+    try:
+        get_emp = Employee.objects.get(user=request.user)
+    except:
+        return HttpResponse("Employee Profile Not Found")
+    
+    skip_keys = ["is_download", "format", "page"]
+
+    query_string = "&".join([
+        f"{key}={value}" 
+        for key, value in request.GET.items() 
+        if key not in skip_keys
+    ])
+    
+    party_id = request.GET.get('party_id','')
+    Branche_id = request.GET.get('branche', '')
+    date_from = request.GET.get('date_from','')
+    date_to = request.GET.get('date_to','')
+    search_query = request.GET.get('search_query','')
+    invoice_status = request.GET.get('invoice_status','all')
+    is_download = request.GET.get('is_download' , 'No')
+
+   
+
+    get_party = OpenAccount.objects.filter(id=party_id).first() if party_id else None
+    get_brance = Branche.objects.filter(id=Branche_id).first() if Branche_id else None
+
+
+   
+    invoice_filters = {}
+    adjustment_filters = {}
+    shipment_filters = {}
+
+    # Branch filter
+    if get_brance:
+        invoice_filters['branche'] = get_brance
+        adjustment_filters['branche'] = get_brance
+        shipment_filters['branche'] = get_brance
+
+    # Party filter
+    if get_party:
+        invoice_filters['Party'] = get_party
+        adjustment_filters['party_of_adjustment'] = get_party
+        shipment_filters['customer'] = get_party  # apne model ke hisaab se change karein
+
+
+
+    if date_from:
+        date_from = datetime.strptime(date_from, "%Y-%m-%d")
+        invoice_filters['invoice_date__gte'] = date_from
+        adjustment_filters['date__gte'] = date_from
+        shipment_filters['Shipment_Date__gte'] = date_from
+
+    if date_to:
+        date_to = datetime.strptime(date_to, "%Y-%m-%d")
+        invoice_filters['invoice_date__lte'] = date_to
+        adjustment_filters['date__lte'] = date_to
+        shipment_filters['Shipment_Date__lte'] = date_to
+
+   
+
+
+    get_all_open_acc = data_filter_user_wise(request , OpenAccount , Status="Active") 
+    get_all_open_acc_branch = data_filter_branch_data(request) 
+
+    if get_party:
+        all_purchase_unpaid_invoice = filter_unpaid_invoice(PurchaseInvoice ,  "Purchase" , status=invoice_status, **invoice_filters).filter(Q(Voucher_Number__icontains=search_query) | Q(Comments__icontains=search_query))
+        all_sale_unpaid_invoice = filter_unpaid_invoice(SaleInvoice , "Sale" ,  status=invoice_status, **invoice_filters).filter(Q(Voucher_Number__icontains=search_query) | Q(Comments__icontains=search_query))
+    
+
+        get_all_unpaid_adjustment = filter_unpaid_adjustment_invoice(status=invoice_status, adjust_type="Advance" , **adjustment_filters).filter(Q(voucher_number__icontains=search_query))
+
+        get_all_unpaid_shipemt = filter_unpaid_shipment_invoice(Shipment , status=invoice_status, **shipment_filters).filter(Q(AWB_Number__icontains=search_query) | Q(CN_NUMBER__icontains=search_query) )
+
+        all_purchase_unpaid_invoice = all_purchase_unpaid_invoice.annotate(sort_date=F('invoice_date'))
+        all_sale_unpaid_invoice = all_sale_unpaid_invoice.annotate(sort_date=F('invoice_date'))
+        get_all_unpaid_adjustment = get_all_unpaid_adjustment.annotate(sort_date=F('date'))
+        get_all_unpaid_shipemt = get_all_unpaid_shipemt.annotate(sort_date=F('Shipment_Date'))
+
+
+        def normalize_date(d):
+            if isinstance(d, date) and not isinstance(d, datetime):
+                return datetime.combine(d, datetime.min.time())
+            return d
+
+
+        combined_invoices = sorted(
+            chain(
+                all_purchase_unpaid_invoice,
+                all_sale_unpaid_invoice,
+                get_all_unpaid_adjustment,
+                get_all_unpaid_shipemt
+            ),
+            key=lambda x: normalize_date(x.sort_date),
+            reverse=True
+        )
+        
+
+
+        purchase_qs = all_purchase_unpaid_invoice.values(
+            'invoice_total', 'total_adjusted', 'balance', 'sort_date'
+        )
+        sale_qs = all_sale_unpaid_invoice.values(
+            'invoice_total', 'total_adjusted', 'balance', 'sort_date'
+        )
+        adjust_qs = get_all_unpaid_adjustment.values(
+            'invoice_total', 'total_adjusted', 'balance', 'sort_date'
+        )
+        shipment_qs = get_all_unpaid_shipemt.values(
+            'invoice_total', 'total_adjusted', 'balance', 'sort_date'
+        )
+
+        combined_qs = purchase_qs.union(sale_qs, adjust_qs, shipment_qs)
+
+        overall_total = combined_qs.aggregate(
+            over_all_invoice_total=Coalesce(Sum('invoice_total', output_field=DecimalField()), Decimal(0)),
+            over_all_total_adjusted=Coalesce(Sum('total_adjusted', output_field=DecimalField()), Decimal(0)),
+            over_all_balance=Coalesce(Sum('balance', output_field=DecimalField()), Decimal(0)),
+            
+        )
+
+
+        # Format each number with commas
+        for key, value in overall_total.items():
+            if value:
+                overall_total[key] = f"{value:,.2f}"   # 2 decimal places
+    
+    else:
+        combined_invoices = []
+        overall_total = {
+            'over_all_invoice_total': "0.00",
+            'over_all_total_adjusted': "0.00",
+            'over_all_balance': "0.00",
+        }
+
+    # Pagination
+    if is_download == "Yes":
+
+        params = {
+            'combined_invoices':combined_invoices,
+            'query_string':query_string,
+            'a':get_party,
+            'branch':get_brance,
+            'overall_total':overall_total,
+
+        }
+
+        return params
+    else:
+        paginator = Paginator(combined_invoices, per_page=100)
+        page_number = request.GET.get('page' , 1)
+        page_obj = paginator.get_page(page_number)
+        last_page = paginator.num_pages
+        all_invoices = page_obj.object_list
+
+
+        params = {
+            'get_all_open_acc':get_all_open_acc,
+            'combined_invoices':all_invoices,
+            'get_all_open_acc_branch':get_all_open_acc_branch,
+            'paginator':paginator,'page_obj':page_obj,'page_number':int(page_number),
+            'last_page':int(last_page),
+            'query_string':query_string,
+            'a':get_party,
+            'branch':get_brance,
+            'overall_total':overall_total,
+            
+            
+        }
+
+        return render(request , 'admin/invoice_aging_reports.html' , params)
+    
+
+
+
+from django.http import HttpResponse
+from openpyxl import Workbook
+from openpyxl.styles import Font
+from decimal import Decimal
+
+
+def export_invoice_aging_excel(request):
+
+    # 🔹 Same logic call karein jo report me hai
+    response = invoice_aging_reports(request)
+    data = response['combined_invoices']
+    totals = response['overall_total']
+    party_details = response['a']
+    filter_data = response['query_string']
+
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Invoice Aging Report"
+
+    # Header
+    client_headers = [
+        f"Party : {party_details.Account_Name} | {party_details.Code} | {party_details.Account_type}",
+    ] 
+    ws.append(client_headers)
+
+    for cell in ws[1]:
+        cell.font = Font(bold=True , size=20)
+
+    filter_headers = [
+        f"Filter : {filter_data}",
+    ] 
+
+    ws.append(filter_headers)
+
+    headers = [
+        "Date",
+        "Voucher / Ref",
+        "Type",
+        "Invoice Total",
+        "Adjusted",
+        "Balance",
+        "Due Date"
+    ]
+
+    ws.append(headers)
+
+    for cell in ws[3]:
+        cell.font = Font(bold=True)
+
+    # Data Rows
+    for obj in data:
+        ws.append([
+            str(obj.invoicecommondetails()['date']),
+            obj.invoicecommondetails()['invoice_no'] ,
+            obj.invoicecommondetails()['invoice_type'],
+            obj.invoicecommondetails()['invoice_amount'],
+            obj.Pay_Amount(),
+            obj.Balance(),
+            str(obj.invoicecommondetails()['due_date'])
+        ])
+
+    # Totals Row
+    ws.append([])
+    ws.append([
+        "TOTAL",
+        "",
+        "",
+        totals['over_all_invoice_total'],
+        totals['over_all_total_adjusted'],
+        totals['over_all_balance'],
+        "",
+    ])
+
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+    response['Content-Disposition'] = 'attachment; filename="invoice_aging_report.xlsx"'
+
+    wb.save(response)
+
+    return response
+
+
+
+from django.template.loader import get_template
+from xhtml2pdf import pisa
+from django.http import HttpResponse
+
+
+def export_invoice_aging_pdf(request):
+
+    response = invoice_aging_reports(request)
+    last_com = Company.objects.all().last()
+    context = response
+    context['request'] = request
+    context['company'] = last_com
+    context['currency'] = last_com.currency_type.Currency_name
+    
+
+    template = get_template("admin/invoice_aging_pdf.html")
+    html = template.render(context)
+
+    pdf = pisa.CreatePDF(html)
+
+    if pdf.err:
+        return HttpResponse("PDF generation error")
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = 'attachment; filename="invoice_aging_report.pdf"'
+    response.write(pdf.dest.getvalue())
+
+    return response
+
+
+
+
+def adjustment_voucher_delete(request , v_id):
+
+    if not request.user.is_authenticated:
+        messages.error(request , 'Sorry User is Not Authenticated')
+        return redirect(f'/')
+    
+    if request.user.has_perm('app.delete_adjustmentinvoice'):
+        
+        try:
+            get_emp = Employee.objects.get(user=request.user , status="Active")
+        except:
+            messages.error(request , 'Error Employee Profile Not Found')
+            return redirect('/')
+        try:
+            get_adjustment = AdjustmentInvoice.objects.get(branche=get_emp.branche, id=v_id)
+        except:
+            messages.error(request , 'Adjustment Invoice Not Found')
+            return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+        
+        if request.method == "POST":
+            
+            get_adjustment.delete()
+            return JsonResponse({"success": True , 'msg':'Adjustment Deleted Successfully'})
+
+        adjustment_ct = ContentType.objects.get_for_model(AdjustmentInvoice)
+        all_jE = JournalEntry.objects.filter(voucher_type=adjustment_ct, voucher_id=get_adjustment.id)
+        get_all_details = AdjustmentDetail.objects.filter(adjustment=get_adjustment)
+
+        params = {
+            'adjustment':get_adjustment,
+            'all_jE':all_jE,
+            'get_all_details':get_all_details
+        }
+        return render(request , 'admin/adjustment_delete.html' , params)
+    else:
+        messages.error(request , 'Adjustment Invoice Delete Not Allow')
+        return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+
+
+
+from django.contrib.auth.decorators import login_required
+from xhtml2pdf import pisa
+import io
+
+@login_required
+def adjustment_invoice_view(request, adjustment_id):
+    """View to display adjustment invoice in HTML format"""
+    try:
+        # Get the adjustment invoice
+        adjustment = get_object_or_404(AdjustmentInvoice, id=adjustment_id)
+        
+        # Get company details (assuming single company)
+        company = Company.objects.first()
+        
+        # Get adjustment details
+        adjustment_details = AdjustmentDetail.objects.filter(adjustment=adjustment)
+        
+        # Calculate totals
+        context = {
+            'adjustment': adjustment,
+            'company': company,
+            'adjustment_details': adjustment_details,
+            'title': f'Adjustment Invoice - {adjustment.voucher_number}',
+        }
+        
+        return render(request, 'admin/adjustment_invoice.html', context)
+        
+    except Exception as e:
+        return HttpResponse(f"Error loading invoice: {str(e)}", status=500)
+
+
+@login_required
+def adjustment_invoice_pdf(request, adjustment_id):
+    """Generate PDF version of adjustment invoice"""
+    try:
+        # Get the adjustment invoice
+        adjustment = get_object_or_404(AdjustmentInvoice, id=adjustment_id)
+        
+        # Get company details
+        company = Company.objects.first()
+        
+        # Get adjustment details
+        adjustment_details = AdjustmentDetail.objects.filter(adjustment=adjustment)
+        
+        # Prepare context
+        context = {
+            'adjustment': adjustment,
+            'company': company,
+            'adjustment_details': adjustment_details,
+            'title': f'Adjustment Invoice - {adjustment.voucher_number}',
+        }
+        
+        # Render HTML template
+        html_string = render_to_string('admin/adjustment_invoice.html', context)
+        
+        # Create PDF
+        pdf_file = io.BytesIO()
+        pisa_status = pisa.CreatePDF(html_string, dest=pdf_file)
+        
+        if pisa_status.err:
+            return HttpResponse('Error generating PDF', status=500)
+        
+        # Prepare response
+        pdf_file.seek(0)
+        response = HttpResponse(pdf_file.read(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="adjustment_invoice_{adjustment.voucher_number}.pdf"'
+        
+        return response
+        
+    except Exception as e:
+        return HttpResponse(f"Error generating PDF: {str(e)}", status=500)
+
+
+@login_required
+def adjustment_invoice_print(request, adjustment_id):
+    """Redirect to invoice view with print parameter"""
+    return adjustment_invoice_view(request, adjustment_id)
 
 
 
@@ -904,7 +1386,7 @@ def je_report(request):
                     filter_je_data = JeReportFilter(request.GET , queryset=filter_all_je_account_wise.order_by('created_at'))
                     acc = OpenAccount.objects.filter(id=i.id).last()
                     acc.opening = opening_bal
-                    acc.je_data = filter_je_data.qs
+                    acc.je_data = filter_je_data.qs.order_by('-created_at')
                     account_list.append(acc)
             else:
                 opening_date = "00-00-0000"
@@ -1325,20 +1807,18 @@ def accounts_tree_api(request):
     if request.method == 'GET':
         # try:
         branch_id = request.GET.get('branch')
-        show_balances = request.GET.get('show_balances', 'false') == 'true'
+        fromdate = request.GET.get('from_date')
         as_of_date = request.GET.get('as_of_date')
+        include_zero = request.GET.get('include_zero' , 'true') == 'true'
+        With_Opeing_and_Closing = request.GET.get('show_balances', 'false') == 'true'
 
 
         # Filter accounts based on user permissions
         accounts = Accounts.objects.all()
-        all_je_entries = data_filter_user_wise(request, JournalEntry)
         open_accounts = data_filter_user_wise(request, OpenAccount, Status='Active')
         branch_id_is = None
         
         if branch_id:
-            branch_id_is = branch_id
-            all_je_entries = data_filter_user_wise(request, JournalEntry, branche__id=branch_id)
-
             open_accounts = open_accounts.filter(branche__id=branch_id)
         
         
@@ -1350,17 +1830,20 @@ def accounts_tree_api(request):
             child_accounts = accounts.filter(Control_Account_id=parent_id)
             for account in child_accounts:
                 # Calculate debit/credit for this account and its children
-                debit, credit, balance = calculate_account_debit_credit(account, open_accounts, as_of_date , branch_id_is)
-                
+                opening_bal , debit, credit, closing_balance = calculate_account_debit_credit(account, open_accounts, fromdate, as_of_date, branch_id_is, With_Opeing_and_Closing)
+                if include_zero == False and debit == 0 and credit == 0 and opening_bal == 0 and closing_balance == 0:
+                    continue
+
                 child_data = {
                     'id': f"account_{account.id}",
                     'account_code': account.Code,
                     'account_title': account.Account_Title,
                     'account_type': 'Control',
                     'level': level,
+                    'opening_balance': numberformet(float(opening_bal or 0)),
                     'debit': numberformet(float(debit)),
                     'credit': numberformet(float(credit)),
-                    'balance': numberformet(float(balance)),
+                    'closing_balance': numberformet(float(closing_balance)),
                     'children': build_tree(account.id, level + 1),
                     'is_open_account': False
                 }
@@ -1368,17 +1851,20 @@ def accounts_tree_api(request):
                 # Add open accounts under this control account
                 open_accs = open_accounts.filter(Nature=account)
                 for open_acc in open_accs:
-                    open_debit, open_credit, open_balance = calculate_open_account_debit_credit(open_acc, as_of_date , branch_id_is)
-                    
+                    opening_bal , open_debit, open_credit, closing_balance = calculate_open_account_debit_credit(open_acc, fromdate, as_of_date , branch_id_is ,  None , with_oc=With_Opeing_and_Closing)
+                    if include_zero == False and open_debit == 0 and open_credit == 0 and opening_bal == 0 and closing_balance == 0:
+                        continue
+
                     child_data['children'].append({
                         'id': f"openacc_{open_acc.id}",
                         'account_code': open_acc.Code,
                         'account_title': open_acc.Account_Name,
                         'account_type': open_acc.Account_type,
                         'level': level + 1,
+                        'opening_balance': numberformet(float(opening_bal or 0)),
                         'debit': numberformet(float(open_debit)),
                         'credit': numberformet(float(open_credit)),
-                        'balance': numberformet(float(open_balance)),
+                        'closing_balance': numberformet(float(closing_balance)),
                         'children': [],
                         'is_open_account': True
                     })
@@ -1393,97 +1879,884 @@ def accounts_tree_api(request):
         # Add open accounts without nature
         open_accs_no_nature = open_accounts.filter(Nature__isnull=True)
         for open_acc in open_accs_no_nature:
-            open_debit, open_credit, open_balance = calculate_open_account_debit_credit(open_acc, as_of_date , branch_id_is)
-            
+            opening_bal ,open_debit, open_credit, closing_balance = calculate_open_account_debit_credit(open_acc, fromdate , as_of_date , branch_id_is , None , with_oc=With_Opeing_and_Closing)
+            if include_zero == False and opening_bal == 0 and open_debit == 0 and open_credit == 0 and closing_balance == 0:
+                continue
+
             tree_data.append({
                 'id': f"openacc_{open_acc.id}",
                 'account_code': open_acc.Code,
                 'account_title': open_acc.Account_Name,
                 'account_type': open_acc.Account_type,
                 'level': 0,
+                'opening_balance': numberformet(float(opening_bal or 0)),
                 'debit': numberformet(float(open_debit)),
                 'credit': numberformet(float(open_credit)),
-                'balance': numberformet(float(open_balance)),
+                'closing_balance': numberformet(float(closing_balance)),
                 'children': [],
                 'is_open_account': True
             })
         
 
-        
+        all_je_entries = data_filter_user_wise(request, JournalEntry)
+    
 
-        journal_entries = all_je_entries.filter(created_at__date__lte=as_of_date)
-        debit_total = journal_entries.aggregate(total_debit=Sum('debit'))['total_debit'] or Decimal('0')
-        credit_total = journal_entries.aggregate(total_credit=Sum('credit'))['total_credit'] or Decimal('0')
-        differance = credit_total - debit_total
+        grand_opening_bal ,grand_debit, grand_credit, grand_closing_balance = calculate_open_account_debit_credit(all_je_entries , fromdate , as_of_date , branch_id_is , type="all_je" , with_oc=With_Opeing_and_Closing)
 
-        return JsonResponse({'success': True, 'data': tree_data , 'debit_total':numberformet(debit_total) , 'credit_total':numberformet(credit_total) , 'differance':numberformet(differance) , 'asOfdate':as_of_date})
+     
+        return JsonResponse({'success': True, 'data': tree_data , 'from_date': fromdate , 'asOfdate':as_of_date, 'grand_opening_bal': numberformet(grand_opening_bal), 'grand_debit': numberformet(grand_debit), 'grand_credit': numberformet(grand_credit), 'grand_closing_balance': numberformet(grand_closing_balance)})
             
         # except Exception as e:
         #     return JsonResponse({'success': False, 'error': str(e)})
 
-def calculate_account_debit_credit(account, open_accounts, as_of_date=None , branch_id_is=None):
+
+
+
+
+def calculate_account_debit_credit(account, open_accounts, from_date=None ,  as_of_date=None , branch_id_is=None , with_oc=False):
     """Calculate debit/credit breakdown for a control account"""
     total_debit = 0
     total_credit = 0
+    total_opening_balance = 0
+    
     
     # Get all open accounts under this control account
     open_accs = open_accounts.filter(Nature=account)
     for open_acc in open_accs:
-        debit, credit, balance = calculate_open_account_debit_credit(open_acc, as_of_date , branch_id_is)
+        opening_balance , debit, credit, closing_balance = calculate_open_account_debit_credit(open_acc, from_date, as_of_date , branch_id_is ,  None , with_oc=with_oc)
         total_debit += debit
         total_credit += credit
+        total_opening_balance += opening_balance
+        # total_closing_balance += closing_balance
     
     # Recursively calculate for child control accounts
     child_accounts = Accounts.objects.filter(Control_Account=account)
     for child_account in child_accounts:
-        debit, credit, balance = calculate_account_debit_credit(child_account, open_accounts, as_of_date , branch_id_is)
+        opening_balance ,debit, credit, closing_balance = calculate_account_debit_credit(child_account, open_accounts, from_date, as_of_date , branch_id_is , with_oc)
         total_debit += debit
         total_credit += credit
+        total_opening_balance += opening_balance
+        # total_closing_balance += closing_balance
     
-    balance = total_debit - total_credit
 
-    if balance >= 0:
-        total_debit = balance
-        total_credit = 0
+    if with_oc: 
+        total_closing_balance = total_opening_balance + total_debit - total_credit
+        return  abs(total_opening_balance),  abs(total_debit),  abs(total_credit), total_closing_balance
     else:
-        total_debit = 0
-        total_credit = abs(balance)
-    
-    return total_debit, total_credit, balance
+        balance = total_debit - total_credit
+        if balance >= 0:
+            total_debit = balance
+            total_credit = 0
+        else:
+            total_debit = 0
+            total_credit = abs(balance)
 
-def calculate_open_account_debit_credit(open_account, as_of_date=None , branch_id_is=None):
-    """Calculate debit/credit breakdown for an open account"""
+        return 0 , total_debit, total_credit, 0
+
+
+
+def calculate_open_account_debit_credit(open_account=None, from_date=None, as_of_date=None, branch_id_is=None, type=None , with_oc=False):
+
+    if open_account and type is None:
+        qs = JournalEntry.objects.filter(account=open_account)
+        create_opening_for = "Account"
+    else:
+        qs = open_account
+        create_opening_for = "All"
+
     if branch_id_is:
-        journal_entries = JournalEntry.objects.filter(branche__id=branch_id_is , account=open_account)
+        qs = qs.filter(branche__id=branch_id_is)
+
+    data = qs.aggregate(
+
+        opening_debit=Coalesce(Sum(
+            Case(
+                When(created_at__lt=from_date, then=F("debit")),
+                output_field=models.FloatField()
+            )
+        ), Value(0)),
+
+        opening_credit=Coalesce(Sum(
+            Case(
+                When(created_at__lt=from_date, then=F("credit")),
+                output_field=models.FloatField()
+            )
+        ), Value(0)),
+
+        period_debit=Coalesce(Sum(
+            Case(
+                When(created_at__range=(from_date, as_of_date), then=F("debit")),
+                output_field=models.FloatField()
+            )
+        ), Value(0)),
+
+        period_credit=Coalesce(Sum(
+            Case(
+                When(created_at__range=(from_date, as_of_date), then=F("credit")),
+                output_field=models.FloatField()
+            )
+        ), Value(0)),
+    )
+
+    if create_opening_for == "All":
+        opening_balance = (
+            + data['opening_debit']
+            - data['opening_credit']
+        )
     else:
-        journal_entries = JournalEntry.objects.filter(account=open_account)
+        opening_balance = (
+            open_account.Opening_Balance
+            + data['opening_debit']
+            - data['opening_credit']
+        )
+
+    closing_balance = (
+        opening_balance
+        + data['period_debit']
+        - data['period_credit']
+    )
+
+
+    if with_oc: 
+        return (
+            float(abs(opening_balance)),
+            float(data['period_debit']),
+            float(data['period_credit']),
+            float(closing_balance)
+        )
+    else:
+        if create_opening_for == "All":
+            return 0, float(data['period_debit']), float(data['period_credit']), 0
+        else:
+            balance = data['period_debit'] - data['period_credit']
+            if balance >= 0:
+                total_debit = balance
+                total_credit = 0
+            else:
+                total_debit = 0
+                total_credit = abs(balance)
+
+            return 0 , total_debit, total_credit, 0
+    
+
+    
+
+
+
+
+
+
+# ==================== PROFIT & LOSS REPORT ====================
+
+@login_required
+def profit_loss_report(request):
+    """Profit & Loss Report View"""
+    try:
+        get_emp = Employee.objects.get(user=request.user, status="Active")
+    except Employee.DoesNotExist:
+        messages.error(request, 'Employee Profile Not Found')
+        return redirect('/')
+    
+    if get_emp.Report_lock == "Yes":
+        messages.error(request, 'Report Access Not Allow')
+        return redirect('/')
+    
+    # Get filter parameters
+    from_date = request.GET.get('from_date')
+    to_date = request.GET.get('to_date')
+    branch_id = request.GET.get('branch')
+    is_download = request.GET.get('is_download', 'No')
+    
+    # Get branches for filter
+    branches = data_filter_branch_data(request)
+    
+    # Initialize report data
+    report_data = {}
+    summary = {}
+    
+    if from_date and to_date:
+        try:
+            from_date_obj = datetime.strptime(from_date, '%Y-%m-%d').date()
+            to_date_obj = datetime.strptime(to_date, '%Y-%m-%d').date()
+            
+            # Calculate previous period for comparison
+            days_diff = (to_date_obj - from_date_obj).days
+            prev_from_date = from_date_obj - timedelta(days=days_diff)
+            prev_to_date = from_date_obj - timedelta(days=1)
+            
+            # Get all active accounts
+            accounts = data_filter_user_wise(request, OpenAccount, Status='Active')
+            
+            if branch_id:
+                accounts = accounts.filter(branche_id=branch_id)
+            
+            # Income Accounts (Sale/Revenue)
+            income_accounts = accounts.filter(
+                Q(Account_type='Sale') | 
+                Q(Account_type='Sale/Revenue') |
+                Q(Nature__Account_Title__icontains='Revenue') |
+                Q(Nature__Account_Title__icontains='Sale')
+            )
+            
+            # Expense Accounts
+            expense_accounts = accounts.filter(
+                Q(Account_type='Expense') |
+                Q(Nature__Account_Title__icontains='Expense')
+            )
+            
+            # Calculate income
+            income_data = []
+            total_income = 0
+            prev_total_income = 0
+            
+            for account in income_accounts:
+                # Current period
+                current_credit = JournalEntry.objects.filter(
+                    account=account,
+                    created_at__date__range=[from_date_obj, to_date_obj]
+                ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
+                
+                current_debit = JournalEntry.objects.filter(
+                    account=account,
+                    created_at__date__range=[from_date_obj, to_date_obj]
+                ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
+                
+                current_balance =  float(current_credit) - float(current_debit)
+                
+                # Previous period
+                prev_credit = JournalEntry.objects.filter(
+                    account=account,
+                    created_at__date__range=[prev_from_date, prev_to_date]
+                ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
+                
+                prev_debit = JournalEntry.objects.filter(
+                    account=account,
+                    created_at__date__range=[prev_from_date, prev_to_date]
+                ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
+                
+                prev_balance = float(prev_credit) - float(prev_debit)
+
+                if current_balance != 0 or prev_balance != 0:
+                    income_data.append({
+                        'code': account.Code,
+                        'name': account.Account_Name,
+                        'current_amount':current_balance,
+                        'previous_amount': prev_balance,
+                        'increase_decrease': current_balance - prev_balance,
+                        'current_amount_comma':numberformet(current_balance),
+                        'previous_amount_comma': numberformet(prev_balance),
+                        'increase_decrease_comma': numberformet(current_balance - prev_balance),
+                        'percentage': ((current_balance - prev_balance) / prev_balance * 100) if prev_balance != 0 else 0
+                    })
+                    
+                    total_income += current_balance
+                    prev_total_income += prev_balance
+            
+            # Calculate expenses
+            expense_data = []
+            total_expense = 0
+            prev_total_expense = 0
+            
+            for account in expense_accounts:
+                # Current period
+                current_debit = JournalEntry.objects.filter(
+                    account=account,
+                    created_at__date__range=[from_date_obj, to_date_obj]
+                ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
+                
+                current_credit = JournalEntry.objects.filter(
+                    account=account,
+                    created_at__date__range=[from_date_obj, to_date_obj]
+                ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
+                
+                current_balance = float(current_debit) - float(current_credit)
+                
+                # Previous period
+                prev_debit = JournalEntry.objects.filter(
+                    account=account,
+                    created_at__date__range=[prev_from_date, prev_to_date]
+                ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
+                
+                prev_credit = JournalEntry.objects.filter(
+                    account=account,
+                    created_at__date__range=[prev_from_date, prev_to_date]
+                ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
+                
+                prev_balance = float(prev_debit) - float(prev_credit)
+                
+                if current_balance != 0 or prev_balance != 0:
+                    expense_data.append({
+                        'code': account.Code,
+                        'name': account.Account_Name,
+                        'current_amount': current_balance,
+                        'previous_amount': prev_balance,
+                        'increase_decrease': current_balance - prev_balance,
+                        'current_amount_comma':numberformet(current_balance),
+                        'previous_amount_comma': numberformet(prev_balance),
+                        'increase_decrease_comma': numberformet(current_balance - prev_balance),
+                        'percentage': ((current_balance - prev_balance) / prev_balance * 100) if prev_balance != 0 else 0
+                    })
+                    
+                    total_expense += current_balance
+                    prev_total_expense += prev_balance
+            
+            # Calculate Net Profit/Loss
+            net_profit = total_income - total_expense
+            prev_net_profit = prev_total_income - prev_total_expense
+            
+            # Get company details
+            company = Company.objects.first()
+            
+            report_data = {
+                'income_accounts': income_data,
+                'expense_accounts': expense_data,
+                'total_income': total_income,
+                'total_expense': total_expense, 
+                'net_profit': net_profit,
+                'prev_total_income': prev_total_income,
+                'prev_total_expense': prev_total_expense,
+                'prev_net_profit': prev_net_profit,
+                'total_income_plus_prev_income':total_income - prev_total_income,
+                'total_expense_plus_prev_expense':total_expense - prev_total_expense,
+
+                'total_income_comma':numberformet(total_income),
+                'total_expense_comma': numberformet(total_expense), 
+                'net_profit_comma': numberformet(net_profit),
+                'prev_total_income_comma': numberformet(prev_total_income),
+                'prev_total_expense_comma': numberformet(prev_total_expense),
+                'prev_net_profit_comma': numberformet(prev_net_profit),
+                'total_income_plus_prev_income_comma':numberformet(total_income - prev_total_income),
+
+                'total_expense_plus_prev_expense_comma':numberformet(total_expense - prev_total_expense),
+
+                'from_date': from_date_obj,
+                'to_date': to_date_obj,
+                'prev_from_date': prev_from_date,
+                'prev_to_date': prev_to_date,
+                'company': company,
+                'branch': Branche.objects.get(id=branch_id) if branch_id else None
+            }
+            
+            summary = {
+                'total_income': total_income,
+                'total_expense': total_expense,
+                'net_profit': net_profit,
+                'net_profit_inc_dec':numberformet(net_profit + report_data['prev_net_profit']),
+
+                'total_income_comma':numberformet(total_income),
+                'total_expense_comma':numberformet(total_expense),
+                'net_profit_comma':numberformet(net_profit),
+                'net_profit_inc_dec_comma':numberformet(net_profit + report_data['prev_net_profit']),
+
+                'profit_margin': (net_profit / total_income * 100) if total_income != 0 else 0
+            }
+            
+        except Exception as e:
+            messages.error(request, f'Error generating report: {str(e)}')
+    
+    context = {
+        'branches': branches,
+        'report_data': report_data,
+        'summary': summary,
+        'from_date': from_date,
+        'to_date': to_date,
+        'branch_id': branch_id,
+        'page_title': 'Profit & Loss Report'
+    }
+    
+    # Handle download
+    if is_download == 'Yes':
+        format_type = request.GET.get('format', 'pdf')
+        if format_type == 'excel':
+            return export_profit_loss_excel(request, report_data, summary)
+        else:
+            return export_profit_loss_pdf(request, report_data, summary)
+    
+    return render(request, 'admin/profit_loss_report.html', context)
+
+
+def export_profit_loss_excel(request, report_data, summary):
+    """Export Profit & Loss to Excel"""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Profit & Loss Report"
+    
+    # Company Info
+    company = report_data.get('company', Company.objects.first())
+    ws.merge_cells('A1:F1')
+    title_cell = ws['A1']
+    title_cell.value = f"{company.Company_Name if company else 'Company'} - Profit & Loss Report"
+    title_cell.font = Font(size=16, bold=True)
+    title_cell.alignment = Alignment(horizontal='center')
+    
+    # Period Info
+    ws.merge_cells('A2:F2')
+    period_cell = ws['A2']
+    period_cell.value = f"Period: {report_data['from_date']} to {report_data['to_date']}"
+    period_cell.font = Font(size=12, italic=True)
+    period_cell.alignment = Alignment(horizontal='center')
+    
+    # Headers
+    headers = ['Account Code', 'Account Name', 'Current Period', 'Previous Period', 'Increase/Decrease', 'Change %']
+    ws.append([])
+    ws.append(headers)
+    
+    # Style headers
+    header_fill = PatternFill(start_color=company.Color.replace('#' , ''), end_color=company.Color.replace('#' , ''), fill_type='solid')
+    header_font = Font(color='FFFFFF', bold=True)
+    
+    for col in range(1, 7):
+        cell = ws.cell(row=4, column=col)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal='center')
+    
+    # Income Section
+    ws.append(['INCOME', '', '', '', '', ''])
+    row_num = ws.max_row + 1
+    ws.cell(row=row_num-1, column=1).font = Font(bold=True, size=11)
+    
+    total_income = 0
+    for acc in report_data['income_accounts']:
+        ws.append([
+            acc['code'],
+            acc['name'],
+            acc['current_amount_comma'],
+            acc['previous_amount_comma'],
+            acc['increase_decrease_comma'],
+            f"{acc['percentage']:.2f}%"
+        ])
+        total_income += acc['current_amount']
+    
+    # Total Income
+    ws.append(['Total Income', '', total_income, report_data['prev_total_income'], 
+               report_data['total_income_plus_prev_income_comma'], ''])
+    row_num = ws.max_row
+    for col in range(3, 6):
+        ws.cell(row=row_num, column=col).font = Font(bold=True)
+    
+    # Expense Section
+    ws.append([])
+    ws.append(['EXPENSES', '', '', '', '', ''])
+    row_num = ws.max_row
+    ws.cell(row=row_num, column=1).font = Font(bold=True, size=11)
+    
+    total_expense = 0
+    for acc in report_data['expense_accounts']:
+        ws.append([
+            acc['code'],
+            acc['name'],
+            acc['current_amount_comma'],
+            acc['previous_amount_comma'],
+            acc['increase_decrease_comma'],
+            f"{acc['percentage']:.2f}%"
+        ])
+        total_expense += acc['current_amount']
+    
+    # Total Expense
+    ws.append(['Total Expenses', '', total_expense, report_data['prev_total_expense'],
+               report_data['total_expense_plus_prev_expense_comma'], ''])
+    row_num = ws.max_row
+    for col in range(3, 6):
+        ws.cell(row=row_num, column=col).font = Font(bold=True)
+    
+    # Net Profit/Loss
+    ws.append([])
+    ws.append(['NET PROFIT/LOSS', '', summary['net_profit_comma'], report_data['prev_net_profit_comma'],
+               summary['net_profit_inc_dec_comma'], 
+               f"{summary['profit_margin']:.2f}%"])
+    row_num = ws.max_row
+    for col in range(3, 7):
+        ws.cell(row=row_num, column=col).font = Font(bold=True)
+    
+    # Format numbers
+    for row in range(6, ws.max_row + 1):
+        for col in range(3, 7):
+            cell = ws.cell(row=row, column=col)
+            if cell.value and isinstance(cell.value, (int, float)):
+                cell.number_format = '#,##0.00'
+    
+    # Adjust column widths
+    for col in range(1, 7):
+        ws.column_dimensions[get_column_letter(col)].width = 18
+    
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="profit_loss_report_{report_data["from_date"]}_to_{report_data["to_date"]}.xlsx"'
+    wb.save(response)
+    return response
+
+
+def export_profit_loss_pdf(request, report_data, summary):
+    """Export Profit & Loss to PDF"""
+    context = {
+        'report_data': report_data,
+        'summary': summary,
+        'company': report_data.get('company', Company.objects.first()),
+        'request': request
+    }
+    
+    html_string = render_to_string('admin/profit_loss_pdf.html', context)
+    
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="profit_loss_report_{report_data["from_date"]}_to_{report_data["to_date"]}.pdf"'
+    
+    pisa_status = pisa.CreatePDF(html_string, dest=response)
+    
+    if pisa_status.err:
+        return HttpResponse('Error generating PDF', status=500)
+    
+    return response
+
+
+# ==================== BALANCE SHEET REPORT ====================
+
+@login_required
+def balance_sheet_report(request):
+    """Balance Sheet Report View"""
+    try:
+        get_emp = Employee.objects.get(user=request.user, status="Active")
+    except Employee.DoesNotExist:
+        messages.error(request, 'Employee Profile Not Found')
+        return redirect('/')
+    
+    if get_emp.Report_lock == "Yes":
+        messages.error(request, 'Report Access Not Allow')
+        return redirect('/')
+    
+    # Get filter parameters
+    as_of_date = request.GET.get('as_of_date')
+    branch_id = request.GET.get('branch')
+    is_download = request.GET.get('is_download', 'No')
+    
+    # Get branches for filter
+    branches = data_filter_branch_data(request)
+    
+    # Initialize report data
+    report_data = {}
     
     if as_of_date:
-        journal_entries = journal_entries.filter(created_at__date__lte=as_of_date)
+        try:
+            as_of_date_obj = datetime.strptime(as_of_date, '%Y-%m-%d').date()
+            
+            # # Get all accounts
+            # accounts = data_filter_user_wise(request, OpenAccount, Status='Active')
+            # print('asadasdasd' , accounts)
+            
+            # if branch_id:
+            #     accounts = accounts.filter(branche_id=branch_id)
+
+            accounts = Accounts.objects.all()
+            
+            # Categorize accounts
+            assets = []
+            liabilities = []
+            equity = []
+            
+            total_assets = 0
+            total_liabilities = 0
+            total_income = 0
+            total_expense = 0
+            total_equity = 0
+            
+            for account in accounts:
+                # Calculate balance up to as_of_date
+          
+                # Categorize based on account type
+                if  account.Code.startswith('CA-01'):
+                    balance = calculate_account_balance(account, 'CA-01' ,  as_of_date_obj , branch_id )
+                    if balance != 0:
+                        assets.append({
+                            'code': account.Code,
+                            'name': account.Account_Title,
+                            'balance': abs(balance) if balance < 0 else balance,
+                            'balance_comma': numberformet(abs(balance) if balance < 0 else balance)
+                        })
+                        total_assets += abs(balance) if balance < 0 else balance
+                    
+                elif account.Code.startswith('CA-02'):
+                    balance = calculate_account_balance(account, 'CA-02' , as_of_date_obj  , branch_id)
+                    if balance != 0:
+                        liabilities.append({
+                            'code': account.Code,
+                            'name': account.Account_Title,
+                            'balance': abs(balance) if balance < 0 else balance,
+                            'balance_comma': numberformet(abs(balance) if balance < 0 else balance)
+                        })
+                        total_liabilities += abs(balance) if balance < 0 else balance
+                
+                elif account.Code.startswith('CA-03'):
+                    balance = calculate_account_balance(account, 'CA-03' , as_of_date_obj  , branch_id)
+                    total_income += abs(balance) if balance < 0 else balance
+
+                
+                elif account.Code.startswith('CA-04'):
+                    balance = calculate_account_balance(account, 'CA-04' , as_of_date_obj  , branch_id)
+                    total_expense += abs(balance) if balance < 0 else balance
+                    
+                elif account.Code.startswith('CA-05'):
+
+                    balance = calculate_account_balance(account, 'CA-05' , as_of_date_obj  , branch_id)
+                    if balance != 0:
+                        equity.append({
+                            'code': account.Code,
+                            'name': account.Account_Title,
+                            'balance': abs(balance) if balance < 0 else balance,
+                            'balance_comma': numberformet(abs(balance) if balance < 0 else balance)
+                        })
+                        total_equity += abs(balance) if balance < 0 else balance
+            
+            # Calculate Net Profit/Loss for the period
+            # Get income and expense accounts
+
+        
+
+            # income_total = JournalEntry.objects.filter(
+            #     account__in=accounts.filter(Code__startswith='CA-04'),
+            #     created_at__date__lte=as_of_date_obj
+            # ).aggregate(total=Coalesce(Sum('credit') - Sum('debit'), 0))['total']
+            
+            # expense_total = JournalEntry.objects.filter(
+            #     account__in=accounts.filter(Code__startswith='CA-03'),
+            #     created_at__date__lte=as_of_date_obj
+            # ).aggregate(total=Coalesce(Sum('debit') - Sum('credit'), 0))['total']
+            
+            net_profit = float(total_income) - float(total_expense)
+            
+            # Add net profit to equity
+            if net_profit != 0:
+                equity.append({
+                    'code': 'PL',
+                    'name': 'Retained Earnings / Net Profit',
+                    'balance': abs(net_profit) if net_profit < 0 else net_profit ,
+                    'balance_comma': numberformet(abs(net_profit) if net_profit < 0 else net_profit),
+                    'is_pl': True
+                })
+                total_equity += abs(net_profit) if net_profit < 0 else net_profit
+            
+            # Get company details
+            company = Company.objects.first()
+            
+            report_data = {
+                'assets': assets,
+                'liabilities': liabilities,
+                'equity': equity,
+                'total_assets': total_assets,
+                'total_liabilities': total_liabilities,
+                'total_equity': total_equity,
+                'total_liabilities_equity':total_liabilities + total_equity,
+
+                'total_assets_comma':numberformet(total_assets),
+                'total_liabilities_comma':numberformet(total_liabilities),
+                'total_equity_comma':numberformet(total_equity),
+                'total_liabilities_equity_comma':numberformet(total_liabilities + total_equity),
+
+                'as_of_date': as_of_date_obj,
+                'company': company,
+                'branch': Branche.objects.get(id=branch_id) if branch_id else None,
+                'difference': total_assets - (total_liabilities + total_equity)
+            }
+            
+        except Exception as e:
+            messages.error(request, f'Error generating report: {str(e)}')
     
-    debit_total = journal_entries.aggregate(total_debit=Sum('debit'))['total_debit'] or Decimal('0')
-    credit_total = journal_entries.aggregate(total_credit=Sum('credit'))['total_credit'] or Decimal('0')
+    context = {
+        'branches': branches,
+        'report_data': report_data,
+        'as_of_date': as_of_date,
+        'branch_id': branch_id,
+        'page_title': 'Balance Sheet'
+    }
     
-    opening_balance = Decimal(str(open_account.Opening_Balance))
+    # Handle download
+    if is_download == 'Yes':
+        format_type = request.GET.get('format', 'pdf')
+        if format_type == 'excel':
+            return export_balance_sheet_excel(request, report_data)
+        else:
+            return export_balance_sheet_pdf(request, report_data)
     
-    # Determine if opening balance is debit or credit
-    if opening_balance >= 0:
-        debit_total += opening_balance
+    return render(request, 'admin/balance_sheet_report.html', context)
+
+
+def calculate_account_balance(account, start_code , as_of_date ,  branch_id=None):
+    """Helper function to calculate account balance up to a date"""
+    journal_entries = JournalEntry.objects.filter(
+        account__Nature=account,
+        created_at__date__lte=as_of_date
+    )
+
+    filter_Open_accounts = OpenAccount.objects.filter(Nature=account , Status="Active")
+
+    if branch_id:
+        journal_entries = journal_entries.filter(branche__id=branch_id)
+        filter_Open_accounts = filter_Open_accounts.filter(branche__id=branch_id)
+
+    
+    total_opening = filter_Open_accounts.aggregate(total_opening=Coalesce(Sum('Opening_Balance'), 0))['total_opening']
+    
+    total_debit = journal_entries.aggregate(total=Coalesce(Sum('debit'), 0))['total']
+    total_credit = journal_entries.aggregate(total=Coalesce(Sum('credit'), 0))['total']
+    
+    return float(abs(total_debit)) - float(abs(total_credit)) + float((total_opening))
+
+
+def export_balance_sheet_excel(request, report_data):
+    """Export Balance Sheet to Excel"""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Balance Sheet"
+    
+    # Company Info
+    company = report_data.get('company', Company.objects.first())
+    ws.merge_cells('A1:D1')
+    title_cell = ws['A1']
+    title_cell.value = f"{company.Company_Name if company else 'Company'} - Balance Sheet"
+    title_cell.font = Font(size=16, bold=True)
+    title_cell.alignment = Alignment(horizontal='center')
+    
+    # As of Date
+    ws.merge_cells('A2:D2')
+    date_cell = ws['A2']
+    date_cell.value = f"As of {report_data['as_of_date']}"
+    date_cell.font = Font(size=12, italic=True)
+    date_cell.alignment = Alignment(horizontal='center')
+    
+    # Assets Section
+    ws.append([])
+    ws.append(['ASSETS', '', '', ''])
+    row_num = ws.max_row
+    ws.cell(row=row_num, column=1).font = Font(bold=True, size=12)
+    
+    # Assets headers
+    headers = ['Account Code', 'Account Name', 'Amount', 'Note']
+    ws.append(headers)
+    
+    # Style headers
+    header_fill = PatternFill(start_color=company.Color.replace('#' , ''), end_color=company.Color.replace('#' , ''), fill_type='solid')
+    header_font = Font(color='FFFFFF', bold=True)
+    
+    for col in range(1, 5):
+        cell = ws.cell(row=ws.max_row, column=col)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal='center')
+    
+    # Assets data
+    total_assets = 0
+    for asset in report_data['assets']:
+        ws.append([asset['code'], asset['name'], asset['balance_comma'], ''])
+        total_assets += asset['balance']
+    
+    # Total Assets
+    
+    ws.append(['', 'TOTAL ASSETS', numberformet(total_assets), ''])
+    row_num = ws.max_row
+    for col in range(3, 4):
+        ws.cell(row=row_num, column=col).font = Font(bold=True)
+    
+    # Liabilities Section
+    ws.append([])
+    ws.append(['LIABILITIES', '', '', ''])
+    row_num = ws.max_row
+    ws.cell(row=row_num, column=1).font = Font(bold=True, size=12)
+    
+    ws.append(headers)
+    for col in range(1, 5):
+        cell = ws.cell(row=ws.max_row, column=col)
+        cell.fill = header_fill
+        cell.font = header_font
+    
+    total_liabilities = 0
+    for liability in report_data['liabilities']:
+        ws.append([liability['code'], liability['name'], liability['balance_comma'], ''])
+        total_liabilities += liability['balance']
+    
+    ws.append(['', 'TOTAL LIABILITIES', numberformet(total_liabilities), ''])
+    row_num = ws.max_row
+    for col in range(3, 4):
+        ws.cell(row=row_num, column=col).font = Font(bold=True)
+    
+    # Equity Section
+    ws.append([])
+    ws.append(["OWNER'S EQUITY", '', '', ''])
+    row_num = ws.max_row
+    ws.cell(row=row_num, column=1).font = Font(bold=True, size=12)
+    
+    ws.append(headers)
+    for col in range(1, 5):
+        cell = ws.cell(row=ws.max_row, column=col)
+        cell.fill = header_fill
+        cell.font = header_font
+    
+    total_equity = 0
+    for eq in report_data['equity']:
+        ws.append([eq['code'], eq['name'], eq['balance_comma'], 'Retained Earnings' if eq.get('is_pl') else ''])
+        total_equity += eq['balance']
+    
+    ws.append(['', 'TOTAL EQUITY', numberformet(total_equity) , ''])
+    row_num = ws.max_row
+    for col in range(3, 4):
+        ws.cell(row=row_num, column=col).font = Font(bold=True)
+    
+    # Summary
+    ws.append([])
+    ws.append(['', '', '', ''])
+    ws.append(['Total Assets', '', numberformet(total_assets), ''])
+    ws.append(['Total Liabilities + Equity', '', numberformet(total_liabilities + total_equity), ''])
+    ws.append(['Difference (should be 0)', '', report_data['difference'], ''])
+    
+    # Format numbers
+    for row in range(6, ws.max_row + 1):
+        for col in range(3, 4):
+            cell = ws.cell(row=row, column=col)
+            if cell.value and isinstance(cell.value, (int, float)):
+                cell.number_format = '#,##0.00'
+    
+    # Adjust column widths
+    ws.column_dimensions['A'].width = 15
+    ws.column_dimensions['B'].width = 30
+    ws.column_dimensions['C'].width = 15
+    ws.column_dimensions['D'].width = 20
+    
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="balance_sheet_{report_data["as_of_date"]}.xlsx"'
+    wb.save(response)
+    return response
+
+
+def export_balance_sheet_pdf(request, report_data):
+    """Export Balance Sheet to PDF"""
+    context = {
+        'report_data': report_data,
+        'company': report_data.get('company', Company.objects.first()),
+        'request': request
+    }
+    
+    html_string = render_to_string('admin/balance_sheet_pdf.html', context)
+    
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="balance_sheet_{report_data["as_of_date"]}.pdf"'
+    
+    pisa_status = pisa.CreatePDF(html_string, dest=response)
+    
+    if pisa_status.err:
+        return HttpResponse('Error generating PDF', status=500)
+    
+    return response
+
+
+# ==================== REPORT DOWNLOAD HANDLER ====================
+
+@login_required
+def download_report(request, report_type):
+    """Handle report downloads"""
+    if report_type == 'profit_loss':
+        return profit_loss_report(request)
+    elif report_type == 'balance_sheet':
+        return balance_sheet_report(request)
     else:
-        credit_total += abs(opening_balance)
-    
-    balance = debit_total - credit_total
-
-    if balance >= 0:
-        debit_total = balance
-        credit_total = Decimal('0')
-    else:
-        debit_total = Decimal('0')
-        credit_total = abs(balance)
-
-    return float(debit_total), float(credit_total), balance
-
-
+        messages.error(request, 'Invalid report type')
+        return redirect('/')
 
 
 def account_details_api(request, account_id):
@@ -1570,6 +2843,8 @@ from openpyxl.utils import get_column_letter
 def export_trail_balance(request):
     # Your JSON data
 
+    get_com = Company.objects.first()
+    
     request_data = accounts_tree_api(request)
 
     data_parse = json.loads(request_data.content)
@@ -1601,10 +2876,11 @@ def export_trail_balance(request):
         worksheet = writer.sheets['Chart of Accounts']
 
         # Add header title
-        worksheet.merge_cells('A1:D1')
+       
+        worksheet.merge_cells('A1:F1')
         title_cell = worksheet['A1']
-        title_cell.value = f"Trial Balance Report | {data_parse['asOfdate']}"
-        title_cell.font = Font(size=16, bold=True)
+        title_cell.value = f"{get_com.Company_Name} | Trial Balance Report | From :{data_parse['from_date']} - To:{data_parse['asOfdate']}"
+        title_cell.font = Font(size=15, bold=True)
         title_cell.alignment = Alignment(horizontal='center', vertical='center')
         
         # Add total row
@@ -1615,18 +2891,27 @@ def export_trail_balance(request):
         worksheet.cell(row=total_row, column=1).font = Font(bold=True)
         worksheet.cell(row=total_row, column=1).alignment = Alignment(horizontal='right')
         
-        # Add total debit
-        worksheet.cell(row=total_row, column=3).value = data_parse['debit_total']
+        # Add total openig balance
+        worksheet.cell(row=total_row, column=3).value = data_parse['grand_opening_bal']
         worksheet.cell(row=total_row, column=3).font = Font(bold=True)
+
+        # Add total debit
+        worksheet.cell(row=total_row, column=4).value = data_parse['grand_debit']
+        worksheet.cell(row=total_row, column=4).font = Font(bold=True)
         
         # Add total credit
-        worksheet.cell(row=total_row, column=4).value = data_parse['credit_total']
-        worksheet.cell(row=total_row, column=4).font = Font(bold=True)
+        worksheet.cell(row=total_row, column=5).value = data_parse['grand_credit']
+        worksheet.cell(row=total_row, column=5).font = Font(bold=True)
+
+
+        # Add total closing balance
+        worksheet.cell(row=total_row, column=6).value = data_parse['grand_closing_balance']
+        worksheet.cell(row=total_row, column=6).font = Font(bold=True)
         
         # Format total row
         thin = Side(border_style='thin', color='000000')
         border = Border(top=thin, bottom=thin)
-        for col in range(1, 5):  # Columns A to F
+        for col in range(1, 7):  # Columns A to G
             worksheet.cell(row=total_row, column=col).border = border
 
         
@@ -1647,8 +2932,10 @@ def flatten_data(accounts, data=None ,  level=0, flattened=None):
             'Account Title': "Account Title",
             # 'Account Type': "Account_Type",
             'Level': "Level",
+            "Opening Balance": "Opening Balance",
             'Debit':"Debit",
             'Credit': "Credit",
+            "Closing Balance": "Closing Balance",
             # 'Balance': account['balance'],
             # 'Is Open Account': account['is_open_account']
         })
@@ -1663,8 +2950,10 @@ def flatten_data(accounts, data=None ,  level=0, flattened=None):
             'Account Title': f"{spance_str} {account['account_title']} | {account['account_code']}",
             # 'Account Type': account['account_type'],
             'Level': account['level'],
+            "Opening Balance": account['opening_balance'],
             'Debit': account['debit'],
             'Credit': account['credit'],
+            "Closing Balance": account['closing_balance'],
             # 'Balance': account['balance'],
             # 'Is Open Account': account['is_open_account']
         })
@@ -1689,8 +2978,9 @@ def format_excel_sheet(worksheet, workbook):
     #     'border': 1
     # })
 
+    get_com = Company.objects.first()
      # Styles
-    header_fill = PatternFill(start_color='FF366092', end_color='FF366092', fill_type='solid')
+    header_fill = PatternFill(start_color=get_com.Color.replace('#' , ''), end_color=get_com.Color.replace('#' , ''), fill_type='solid')
     header_font = Font(color='FFFFFF', bold=True)
     header_align = Alignment(wrap_text=True, vertical='top')
     thin = Side(border_style='thin', color='000000')
@@ -1721,7 +3011,7 @@ def format_excel_sheet(worksheet, workbook):
 
     # Loop rows (skip header row)
     for row in worksheet.iter_rows(min_row=2):
-        level = row[ worksheet.max_column - 3 ].value if "Level" in [c.value for c in worksheet[2]] else None  # try to get "Level" col
+        level = row[ worksheet.max_column - 5 ].value if "Level" in [c.value for c in worksheet[2]] else None  # try to get "Level" col
         if level == 0:  # only root-level accounts
             cell = row[col_idx - 1]  # adjust index
             cell.fill = fill

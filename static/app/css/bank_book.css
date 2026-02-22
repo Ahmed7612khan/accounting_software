@@ -21,6 +21,29 @@ p {
 }
 
 
+.adj_action_btn_style {
+    background: antiquewhite;
+    border: none;
+    padding: 7px 9px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.in_adj_del {
+    color: red;
+    background: antiquewhite;
+}
+
+.in_adj_view {
+    color: blue;
+    background: #d2ddff;
+}
+
+.in_adj_add {
+    background: #a9ff77;
+    color: #005c1c;
+}
+
 .check_comp_name {
     margin-right: 5px;
     border-right: 1px solid #999999;

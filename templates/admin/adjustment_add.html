@@ -200,6 +200,14 @@ input[readonly] {
     border: 1px solid #bcbcbc;
 }
 
+tr.row_effct_plus {
+    background: #bcffbc;
+}
+
+tr.row_effct_minus {
+    background: #ffc0c0;
+}
+
 .adjust_amt {
     background: #d6d6d6;
     width: fit-content;
@@ -315,7 +323,7 @@ input[readonly] {
         <div class="grp_box_net_total">
             <div class="total-box">
                 Adjust Amount: <span id="adjust_amount">{{currency}}{{get_trans.amount_in_humnaize}}</span>
-                <input type="hidden" id="adjust_amount_val" value="{{get_trans.amount}}">
+                <input type="hidden" step="any" min="0"  id="adjust_amount_val" value="{{get_trans.amount}}">
             </div>
 
         </div>
@@ -336,7 +344,7 @@ input[readonly] {
                     </select>
                 </div>
                 <div class="select_box_val">
-                    <input type="number" name="income_tax_val" id="income_tax" value="0">
+                    <input type="number" step="any" min="0"  name="income_tax_val" id="income_tax" value="0">
     
                 </div>
 
@@ -353,7 +361,7 @@ input[readonly] {
                 </div>
 
                 <div class="select_box_val">
-                    <input type="number" name="short_payment_val" id="short_payment" value="0">
+                    <input type="number" step="any" min="0"  name="short_payment_val" id="short_payment" value="0">
     
                 </div>
 
@@ -378,7 +386,7 @@ input[readonly] {
                     </select>
                 </div>
                 <div class="select_box_val">
-                    <input type="number" name="excess_payment_val" id="excess_payment" value="0">
+                    <input type="number" step="any" min="0"  name="excess_payment_val" id="excess_payment" value="0">
     
                 </div>
 
@@ -391,7 +399,7 @@ input[readonly] {
         <div class="grp_box_net_total">
             <div class="total-box">
                 Net Amount: <span id="net_amount">{{currency}}{{get_trans.amount_in_humnaize}}</span>
-                <input type="hidden" name="net_amount" id="net_amount_val" value="{{get_trans.amount}}">
+                <input type="hidden" step="any" min="0" name="net_amount" id="net_amount_val" value="{{get_trans.amount}}">
             </div>
 
         </div>
@@ -416,47 +424,32 @@ input[readonly] {
             </thead>
 
             <tbody>
-                {% for inv in all_unpaid_invoice %}
-                <tr>
+                
+
+                {% for inv in combined_invoices %}
+                <tr class="row_effct_{{inv.inv_Effact}}">
                     <td>
-                        <input type="checkbox" name="adjust_select" class="row-select" data-rowid="{{inv.id}}"  value="No">
-                        <input type="hidden" name="inv_id_val" id="inv_id" data-rowid="{{inv.id}}" value="{{inv.id}}">
+                        <input type="checkbox" name="adjust_select" class="row-select" data-rowid="ad{{inv.id}}"  value="No">
+                        <input type="hidden" name="inv_id_val" id="inv_id" data-rowid="ad{{inv.id}}" value="{{inv.id}}">
+                        <input type="hidden" name="adjust_module" value="{{inv.invoicecommondetails.url}}">
                     </td>
-                    <td>{{ inv.Voucher_Number }}</td>
-                    <td>{{ inv.invoice_date }}</td>
-                    <td>{{currency}}{{ inv.Invoice_Amount }}</td>
+                    <td>{{ inv.invoicecommondetails.invoice_no }} ({{inv.invoicecommondetails.invoice_type}})</td>
+                    <td>{{ inv.invoicecommondetails.date }}</td>
+                    <td>{{currency}}{{ inv.invoicecommondetails.invoice_amount }}</td>
                     <td>{{currency}}{{ inv.Pay_Amount }}</td>
                     <td>
                         {{currency}}{{ inv.Balance }}
-                        <input type="hidden" id="balance_id_{{inv.id}}" data-rowid="{{inv.id}}" value="{{inv.balance}}">
-
-                    </td>
-                    <td>{{ inv.Invoice_Type }}</td>
-
-                    <td><input type="number" name="adjust_amount" readonly data-rowid="{{inv.id}}" id="adjust_amount_id_{{inv.id}}" class="amount-input adjust-amount" value="0"></td>
-                </tr>
-                {% endfor %}
-
-                {% for inv in get_all_unpaid_adjustment %}
-                <tr>
-                    <td>
-                        <input type="checkbox" name="ad_adjust_select" class="row-select" data-rowid="ad{{inv.id}}"  value="No">
-                        <input type="hidden" name="ad_inv_id_val" id="inv_id" data-rowid="ad{{inv.id}}" value="{{inv.id}}">
-                    </td>
-                    <td>{{ inv.voucher_number }}</td>
-                    <td>{{ inv.date }}</td>
-                    <td>{{currency}}{{ inv.Net_total }} {{inv.net_total}}</td>
-                    <td>{{currency}}{{ inv.Pay_Amount }} {{inv.total_adjusted}}</td>
-                    <td>
-                        {{currency}}{{ inv.balance }}
                         <input type="hidden" id="balance_id_ad{{inv.id}}" data-rowid="ad{{inv.id}}" value="{{inv.balance}}">
 
                     </td>
-                    <td>{{ inv.voucher_type }}</td>
+                    <td>{% if inv.inv_Effact == "plus" %} (+D) {% elif inv.inv_Effact == "minus" %} (-C) {% endif %}</td>
 
-                    <td><input type="number" name="ad_adjust_amount" readonly data-rowid="ad{{inv.id}}" id="adjust_amount_id_ad{{inv.id}}" class="amount-input ad_inv_adjust_amount " value="0"></td>
+                    <td><input type="number" step="any" min="0" name="adjust_amount" readonly data-rowid="ad{{inv.id}}" id="adjust_amount_id_ad{{inv.id}}" class="amount-input ad_inv_adjust_amount adjust-amount adjust-amount-{{inv.inv_Effact}} " value="0"></td>
                 </tr>
                 {% endfor %}
+
+
+                
 
             </tbody>
         </table>
@@ -492,8 +485,20 @@ input[readonly] {
     $(".form-select").select2()
 
     function humanizeNumber(num) {
-        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+            num = Number(num) || 0;   // safe conversion
+            return num.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     }
+
+    $("#adjust_type").change(function(){
+
+        if ($(this).val() == "Advance"){
+
+            $(".tabel_overflow").css({'display':'none'})
+        }else{
+            $(".tabel_overflow").css({'display':'block'})
+        }
+
+    })
 
 
     function calculateTotals() {
@@ -510,28 +515,47 @@ input[readonly] {
         let shortPay = parseFloat(document.getElementById("short_payment").value || 0);
         let excess = parseFloat(document.getElementById("excess_payment").value || 0);
 
-        var balance_adjust = 0
-        $(".ad_inv_adjust_amount").each(function(index , val){
-            balance_adjust += parseFloat($(this).val())
-        })
+        //var balance_adjust = 0
+        //$(".ad_inv_adjust_amount").each(function(index , val){
+        //    balance_adjust += parseFloat($(this).val())
+        //})
+        let netAmount = toAdjust + income + shortPay - excess;
 
-        let netAmount = toAdjust + income + shortPay + balance_adjust - excess;
+        $("#net_amount_val").val(netAmount.toFixed(2));
+        document.getElementById("net_amount").innerText =
+            "{{currency}}" + humanizeNumber(netAmount.toFixed(2));
 
-        // document.getElementById("to_adjust").innerText = toAdjust.toFixed(2);
-        $("#net_amount_val").val(netAmount.toFixed(2))
-        document.getElementById("net_amount").innerText = humanizeNumber(netAmount.toFixed(2)) ;
+        let net_amount_val = parseFloat($("#net_amount_val").val()) || 0;
 
-         let net_amount_val = parseFloat($("#net_amount_val").val() || 0);
-        var total_payment_adjust = 0
-        $(".adjust-amount").each(function(index , val){
-            total_payment_adjust += parseFloat($(this).val())
-        })
+        // Calculate total plus
+        let total_payment_adjust_plus = 0;
+        $(".adjust-amount-plus").each(function () {
+            total_payment_adjust_plus += parseFloat($(this).val()) || 0;
+        });
 
-        var to_be_ad = net_amount_val - total_payment_adjust
+        // Calculate total minus
+        let total_payment_adjust_minus = 0;
+        $(".adjust-amount-minus").each(function () {
+            total_payment_adjust_minus += parseFloat($(this).val()) || 0;
+        });
 
-        $("#to_adjust_val").val(to_be_ad)
-        $("#to_adjust").text(`{{currency}}${humanizeNumber(to_be_ad)}`)
-        $("#total_adjusted").text(`{{currency}}${humanizeNumber(total_payment_adjust)}`)
+        let total_payment_adjust = total_payment_adjust_plus - total_payment_adjust_minus;
+
+        // ✅ FINAL CLEAN LOGIC
+        let voucherType = "{{get_trans.voucher.Voucher_Method}}";
+
+        let to_be_ad = voucherType === "Receipt Voucher"
+            ? net_amount_val + total_payment_adjust
+            : voucherType === "Payment Voucher"
+                ? net_amount_val - total_payment_adjust
+                : net_amount_val;
+
+        // Format properly
+        let to_be_decimal = parseFloat(to_be_ad || 0).toFixed(2);
+
+        $("#to_adjust_val").val(to_be_decimal);
+        $("#to_adjust").text(`{{currency}}${humanizeNumber(to_be_decimal)}`);
+        $("#total_adjusted").text(`{{currency}}${humanizeNumber(total_payment_adjust.toFixed(2))}`);
 
     }
 
@@ -596,20 +620,36 @@ document.getElementById("myForm").addEventListener("submit", function(event) {
     $('.loading_spin').text("Loading...")
     let formData = new FormData(this);
 
-    fetch("", {
-        method: "POST",
-        body: formData
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            // send message to parent window
+    var to_adjust_val = Number($("#to_adjust_val").val())
+
+    var adjust_type = $("#adjust_type").val()
+
+    if (to_adjust_val == 0 || adjust_type == "Advance"){
+        
+            fetch("", {
+                method: "POST",
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    // send message to parent window
+                    $('.loading_spin').text('')
+                    window.parent.postMessage("form-submitted", "*");
+                }
+            }).catch(err => {
+                 $('.loading_spin').text(err)
+            });
+
+    }else{
+        $('.loading_spin').text('Please To Be Adjus = 0 Then Save Invoice')
+        setTimeout(function(){
             $('.loading_spin').text('')
-            window.parent.postMessage("form-submitted", "*");
-        }
-    }).catch(err => {
-         $('.loading_spin').text(err)
-    });
+        },5000)
+
+    }
+
+
 });
 </script>
 

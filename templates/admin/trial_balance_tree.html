@@ -99,7 +99,7 @@
             justify-content: flex-end;
         }
         
-        .debit-amount, .credit-amount, .net-balance {
+        .debit-amount, .credit-amount, .opening-amount , .closing-amount  {
             padding: 2px 8px;
             border-radius: 3px;
             font-weight: 600;
@@ -108,6 +108,14 @@
             width: 151px;
         }
         
+        .closing-amount {background: #becbff;border-left: 3px solid #4600ff;}
+
+        .opening-amount {
+            background: #ffe384;
+            border-left: 3px solid #cd8600;
+        }
+
+
         .debit-amount {
             background-color: rgba(39, 174, 96, 0.1);
             color: var(--success-color);
@@ -266,6 +274,16 @@
             gap: 6px;
     }
 
+
+    .jstree-default .jstree-wholerow-clicked{
+        background: none !important;
+    }
+
+    .jstree-clicked {
+        background-color: #d6d6d6 !important;
+        color: inherit !important;
+    }
+
     @media screen and (max-width:500px) {
         .card_header_flex{
             display: block !important;
@@ -274,7 +292,7 @@
     </style>
 </head>
 <body>
-    <div class="container py-4">
+    <div class="container-fluid px-4 py-4">
         <div class="row mb-4">
             <div class="col-12">
                 <div class="d-flex justify-content-between align-items-center">
@@ -313,7 +331,8 @@
                                     <div class="row">
                                         <div class="col-md-6">
                                               <label for="fromDate" class="form-label">From Date</label>
-                                                <input type="text" readonly class="form-control" id="fromDate" value="{{get_first_je_date.date}}">
+                                                <input type="date" class="form-control" id="fromDate" value="{{get_first_je_date.date|date:'Y-m-d'}}">
+                                                <input type="hidden" id="fixed_date" value="{{get_first_je_date.date|date:'Y-m-d'}}">
                                         </div>
                                         <div class="col-md-6">
                                               <label for="asOfDate" class="form-label">As of Date</label>
@@ -328,7 +347,7 @@
                                     <div class="form-check mt-2">
                                         <input class="form-check-input" type="checkbox" id="showBalances" checked>
                                         <label class="form-check-label" for="showBalances">
-                                            Show Balances
+                                            With Opeing and Closing Balance
                                         </label>
                                     </div>
                                     <div class="form-check">
@@ -337,6 +356,15 @@
                                             Auto Expand All
                                         </label>
                                     </div>
+
+                                     <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="include_zero" checked>
+                                        <label class="form-check-label" for="include_zero">
+                                            Include Zero Value
+                                        </label>
+                                    </div>
+
+
                                 </div>
                                 <div class="col-md-12 d-flex align-items-end">
                                     <button type="submit" class="btn btn-primary w-100 me-2"  style="background-color: {{web_color}}; border:none;">
@@ -380,6 +408,13 @@
         </div>
 
         <div class="row mb-4">
+            {% comment %} <div class="col-md-6">
+                <div class="summary-card summary-debit">
+                    <div class="title">Total Opening Balance</div>
+                    <div class="value" id="totalOpeningBalance">0.00</div>
+                </div>
+            </div> {% endcomment %}
+
             <div class="col-md-6">
                 <div class="summary-card summary-debit">
                     <div class="title">Total Debit</div>
@@ -392,18 +427,13 @@
                     <div class="value" id="totalCredit">0.00</div>
                 </div>
             </div>
-            <!-- <div class="col-md-3">
+            {% comment %} <div class="col-md-6">
                 <div class="summary-card summary-balance">
-                    <div class="title">Net Balance</div>
+                    <div class="title">Total Closing Balance</div>
                     <div class="value" id="netBalance">0.00</div>
                 </div>
-            </div> -->
-            <!-- <div class="col-md-3">
-                <div class="summary-card">
-                    <div class="title">Total Accounts</div>
-                    <div class="value" id="totalAccounts">0</div>
-                </div>
-            </div> -->
+            </div> {% endcomment %}
+          
         </div>
                 </div>
                 <div class="col-md-8">
@@ -416,7 +446,7 @@
                             <div class="com_name">
                                 <img class="main_company_logo" src="/media/{{logo}}" alt="logo">
                             </div>
-                            <div class="title_date">as of date: <div id="asofdatetext"></div> | user : {{request.user}}</div> 
+                            <div class="title_date">From: <div id="fromdatetext"></div> - as of date: <div id="asofdatetext"></div> | user : {{request.user}}</div> 
                         </div>
 
 
@@ -438,6 +468,10 @@
                         <div id="accountsTree" class="p-3" style="min-height: 600px; overflow: scroll;"></div>
                         <div class="tree-totals">
                             <div class="total-row">
+                                <span>Opening Balance:</span>
+                                <span class="net-balance" id="grandOpeningBalance">0.00</span>
+                            </div>
+                            <div class="total-row">
                                 <span>Total Debit:</span>
                                 <span class="debit-amount" id="grandTotalDebit">0.00</span>
                             </div>
@@ -446,8 +480,8 @@
                                 <span class="credit-amount" id="grandTotalCredit">0.00</span>
                             </div>
                             <div class="total-row total-grand">
-                                <span>Grand Balance:</span>
-                                <span class="net-balance" id="grandNetBalance">0.00</span>
+                                <span>Closing Balance:</span>
+                                <span class="net-balance" id="grandclosingBalance">0.00</span>
                             </div>
                         </div>
                     </div>
@@ -471,10 +505,14 @@
 
             $('#export_btn_excel').click(function(){
                 const branch = document.getElementById('branch').value;
+                const fromDate = document.getElementById('fromDate').value;
                 const asOfDate = document.getElementById('asOfDate').value;
+                const include_zero = document.getElementById('include_zero').checked;
+                
+                
                 const showBalances = document.getElementById('showBalances').checked;
 
-                window.location.href = `/api/export-trail-balance/?branch=${branch}&as_of_date=${asOfDate}&show_balances=${showBalances}`
+                window.location.href = `/api/export-trail-balance/?branch=${branch}&from_date=${fromDate}&as_of_date=${asOfDate}&show_balances=${showBalances}&include_zero=${include_zero}`
             })
 
             // Set default date to today
@@ -544,12 +582,17 @@
                 
 
                 const branch = document.getElementById('branch').value;
+                const fromDate = document.getElementById('fromDate').value;
                 const asOfDate = document.getElementById('asOfDate').value;
+                const include_zero = document.getElementById('include_zero').checked;
+                
+                
                 const showBalances = document.getElementById('showBalances').checked;
 
                 $("#asofdatetext").text(asOfDate)
+                $("#fromdatetext").text(fromDate)
                 
-                fetch(`{% url 'accounts_tree_api' %}?branch=${branch}&as_of_date=${asOfDate}&show_balances=${showBalances}`)
+                fetch(`{% url 'accounts_tree_api' %}?branch=${branch}&from_date=${fromDate}&as_of_date=${asOfDate}&show_balances=${showBalances}&include_zero=${include_zero}`)
                     .then(response => response.json())
                     .then(data => {
                         if (data.success) {
@@ -593,10 +636,18 @@
                     
                     const balanceDisplay = document.getElementById('showBalances').checked ? 
                         `<div class="account-balances">
+                            <span class="opening-amount">Opening: ${node.opening_balance}</span>
                             <span class="debit-amount">Dr: ${node.debit}</span>
                             <span class="credit-amount">Cr: ${node.credit}</span>
+                            <span class="closing-amount">Closing: ${node.closing_balance}</span>
                          
-                        </div>` : '';
+                        </div>` : `<div class="account-balances">
+                           
+                            <span class="debit-amount">Dr: ${node.debit}</span>
+                            <span class="credit-amount">Cr: ${node.credit}</span>
+                            
+                         
+                        </div>`;
                        // <span class="net-balance ${netBalance >= 0 ? 'balance-positive' : 'balance-negative'}">
                             //     ${netBalance >= 0 ? '+' : ''}${formatBalance(netBalance)}
                             // </span>
@@ -625,8 +676,10 @@
             
             // Update tree summary
             function updateTreeSummary(data) {
-                let totalDebit = data.debit_total;
-                let totalCredit = data.credit_total;
+                let totalDebit = data.grand_debit;
+                let totalCredit = data.grand_credit;
+                let total_closing_balance = data.grand_closing_balance;
+                let opening_balance = data.grand_opening_bal;
                 let totalAccounts = 0;
                 
                 // function calculateTotals(nodes) {
@@ -636,22 +689,21 @@
                 // }
                 
                 // calculateTotals(data);
-                
-                const netBalance = data.differance;
+      
                 
                 // Update summary cards
+                //document.getElementById('totalOpeningBalance').textContent = opening_balance;
                 document.getElementById('totalDebit').textContent = totalDebit;
                 document.getElementById('totalCredit').textContent = totalCredit;
-                // document.getElementById('netBalance').textContent = netBalance;
-                // document.getElementById('totalAccounts').textContent = totalAccounts;
+                //document.getElementById('netBalance').textContent = total_closing_balance;
                 
+                document.getElementById('grandclosingBalance').textContent = total_closing_balance;
+                document.getElementById('grandOpeningBalance').textContent = opening_balance;
                 // Update grand totals
                 document.getElementById('grandTotalDebit').textContent = totalDebit;
                 document.getElementById('grandTotalCredit').textContent = totalCredit;
-                document.getElementById('grandNetBalance').textContent = netBalance;
-                document.getElementById('grandNetBalance').className = 
-                    `net-balance ${netBalance >= 0 ? 'balance-positive' : 'balance-negative'}`;
-            }
+                }
+
             
             // Form submission
             document.getElementById('accountsTreeForm').addEventListener('submit', function(e) {
@@ -709,6 +761,20 @@
             
             // Toggle balances display
             document.getElementById('showBalances').addEventListener('change', function() {
+                if (accountsTree) {
+                    var checked =  document.getElementById('showBalances').checked;
+                    if (checked) {
+                        $("#fromDate").removeAttr('readonly');
+                    } else {
+                        $("#fromDate").val($("#fixed_date").val());
+                        $("#fromDate").attr('readonly', 'readonly');
+                    }             
+
+                    accountsTree.refresh();
+                }
+            });
+
+            document.getElementById('include_zero').addEventListener('change', function() {
                 if (accountsTree) {
                     accountsTree.refresh();
                 }

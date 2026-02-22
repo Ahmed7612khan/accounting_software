@@ -86,9 +86,51 @@ padding: 9px 3px;
 font-size: 11px;
 font-family: sans-serif;
 color: #252525;
-width: 100%;
+/* width: 100%; */
 }
 
+p.party_name {
+    font-size: 18px;
+    font-family: sans-serif;
+    margin: 10px 0px;
+    color: #000000;
+    background: #dadada;
+    padding: 8px 7px;
+    width: fit-content;
+}
+
+
+.no_data_found {
+    text-align: center;
+    font-family: sans-serif;
+    height: 145px;
+    background: #f5f5f5;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+
+.no_data_found h3 {
+    margin: 0px 0px;
+}
+
+.no_data_found p {
+    margin: 4px 0px !important;
+}
+
+
+.btn.btn-danger-outline {
+    display: block;
+    padding: 6px 8px;
+    border-radius: 4px;
+    text-align: center;
+    text-decoration: none;
+    font-family: sans-serif;
+    font-size: 15px;
+    border: 1px solid red;
+    color: red;
+}
 
 td.bg-danger {
     background: #ff6666;
@@ -124,21 +166,21 @@ text-align: center;
 }
 
 
-.filter_form_tag > label {
+.filter_form_tag  label {
 display: block;
 margin-top: 9px;
 font-family: sans-serif;
 font-size: 14px;
 }
 
-.filter_form_tag > select , #filter_models {
+.filter_form_tag  select , #filter_models {
     height: 37px;
     width: 100%;
     border: 1px solid lightgrey;
     border-radius: 3px;
 }
 
-.filter_form_tag > input {
+.filter_form_tag  input {
 height: 37px;
 border: 1px solid lightgrey;
 border-radius: 3px;
@@ -182,7 +224,9 @@ button.filter_submit {
     background: #509314;
     width:-webkit-fill-available;
     text-align: center;
-    padding: 10px 2px;
+        text-decoration: none;
+    padding: 9px 18px;
+    white-space: nowrap;
     font-size: 16px;
     color: white;
     font-family: sans-serif;

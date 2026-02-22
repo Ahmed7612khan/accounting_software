@@ -1,0 +1,390 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .report-container {
+        padding: 20px;
+        background: #fff;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .report-header {
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f0f0f0;
+    }
+    .report-title {
+        font-size: 24px;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 5px;
+    }
+    .report-subtitle {
+        font-size: 14px;
+        color: #666;
+    }
+    .filter-section {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+    }
+    .filter-form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 15px;
+        align-items: flex-end;
+    }
+    .filter-group {
+        flex: 1;
+        min-width: 150px;
+    }
+    .filter-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 500;
+        color: #555;
+    }
+    .filter-group input, .filter-group select {
+        width: -webkit-fill-available;
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    .btn-group {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+    .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: 500;
+        text-decoration: none;
+        display: inline-block;
+    }
+    .btn-primary {
+        background: #417690;
+        color: white;
+    }
+    .btn-primary:hover {
+        background: #2c5a73;
+    }
+    .btn-success {
+        background: #28a745;
+        color: white;
+    }
+    .btn-info {
+        background: #17a2b8;
+        color: white;
+    }
+    .btn-warning {
+        background: #ffc107;
+        color: #333;
+    }
+    .balance-sheet {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 30px;
+        margin-top: 20px;
+    }
+    .assets-section, .liabilities-section {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 8px;
+    }
+    .section-title {
+        font-size: 18px;
+        font-weight: bold;
+        color: #417690;
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #417690;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    th {
+        background: #e9ecef;
+        padding: 10px;
+        font-weight: 600;
+        text-align: left;
+    }
+    td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #dee2e6;
+    }
+    .total-row {
+        background: #d4edda;
+        font-weight: bold;
+    }
+    .text-right {
+        text-align: right;
+    }
+    .difference-row {
+        background: #fff3cd;
+        font-weight: bold;
+    }
+    .summary-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 15px;
+        margin: 20px 0;
+    }
+    .summary-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: center;
+    }
+    .summary-card.success {
+            background: linear-gradient(135deg, #73ffa7 0%, #08dd52 100%);
+    color: #fffafa;
+    }
+    .summary-card h3 {
+        margin: 0 0 10px 0;
+        font-size: 16px;
+        opacity: 0.9;
+            color: #fefefe;
+    }
+    .summary-card .amount {
+        font-size: 24px;
+        font-weight: bold;
+    }
+    .verification-box {
+        margin-top: 30px;
+        padding: 15px;
+        background: #e8f4f8;
+        border-radius: 8px;
+        text-align: center;
+    }
+    .verified {
+        color: #28a745;
+        font-weight: bold;
+    }
+    .not-verified {
+        color: #dc3545;
+        font-weight: bold;
+    }
+
+    a:link, a:visited {
+    color: #f3fbff;
+    text-decoration: none;
+    transition: color 0.15s, background 0.15s;
+    text-align: center;
+}
+
+.dashboard_header_logo {
+        display: block !important;
+    }
+
+
+    thead th {
+    padding: 5px 8px;
+    line-height: normal;
+    text-transform: uppercase;
+    background: var(--web_color_var);
+}
+
+    @media screen and (max-width:700px){
+        .balance-sheet {
+            display: flex;
+            flex-direction: column;
+            overflow-x: scroll;
+        }
+
+        .summary-cards {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .btn-group {flex-direction: column;width: 100%;}
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="report-container">
+    <div class="report-header">
+        <h1 class="report-title">{% trans 'Balance Sheet' %}</h1>
+        <p class="report-subtitle">{% trans 'View balance sheet with assets, liabilities, and equity' %}</p>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="filter-section">
+        <form method="get" class="filter-form">
+            <div class="filter-group">
+                <label for="report list" class="form-label">Reports List</label>
+                {% include 'admin/filter_select.html' %}
+            </div>
+
+            <div class="filter-group">
+                <label for="as_of_date">{% trans 'As of Date' %}</label>
+                <input type="date" id="as_of_date" name="as_of_date" value="{{ as_of_date }}" required>
+            </div>
+            <div class="filter-group">
+                <label for="branch">{% trans 'Branch' %}</label>
+                <select id="branch" name="branch">
+                    <option value="">{% trans 'All Branches' %}</option>
+                    {% for branch in branches %}
+                        <option value="{{ branch.id }}" {% if branch.id|stringformat:"s" == branch_id %}selected{% endif %}>
+                            {{ branch.Branche_Name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary">{% trans 'Generate Report' %}</button>
+                <a href="?{{ request.GET.urlencode }}&is_download=Yes&format=pdf" class="btn btn-warning">{% trans 'Download PDF' %}</a>
+                <a href="?{{ request.GET.urlencode }}&is_download=Yes&format=excel" class="btn btn-success">{% trans 'Download Excel' %}</a>
+                <a href="?" class="btn btn-info">{% trans 'Reset' %}</a>
+            </div>
+        </form>
+    </div>
+
+    {% if report_data %}
+        <!-- Summary Cards -->
+        <div class="summary-cards">
+            <div class="summary-card">
+                <h3>{% trans 'Total Assets' %}</h3>
+                <div class="amount">{{ report_data.total_assets_comma }}</div>
+            </div>
+            <div class="summary-card">
+                <h3>{% trans 'Total Liabilities' %}</h3>
+                <div class="amount">{{ report_data.total_liabilities_comma }}</div>
+            </div>
+            <div class="summary-card success">
+                <h3>{% trans 'Total Equity' %}</h3>
+                <div class="amount">{{ report_data.total_equity_comma }}</div>
+            </div>
+        </div>
+
+        <!-- Balance Sheet -->
+        <div class="balance-sheet">
+            <!-- Assets Section -->
+            <div class="assets-section">
+                <div class="section-title">{% trans 'ASSETS' %}</div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>{% trans 'Account Code' %}</th>
+                            <th>{% trans 'Account Name' %}</th>
+                            <th class="text-right">{% trans 'Amount' %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for asset in report_data.assets %}
+                        <tr>
+                            <td>{{ asset.code }}</td>
+                            <td>{{ asset.name }}</td>
+                            <td class="text-right">{{ asset.balance_comma }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr class="total-row">
+                            <td colspan="2"><strong>{% trans 'Total Assets' %}</strong></td>
+                            <td class="text-right"><strong>{{ report_data.total_assets_comma }}</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Liabilities & Equity Section -->
+            <div>
+                <div class="liabilities-section">
+                    <div class="section-title">{% trans 'LIABILITIES' %}</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>{% trans 'Account Code' %}</th>
+                                <th>{% trans 'Account Name' %}</th>
+                                <th class="text-right">{% trans 'Amount' %}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for liability in report_data.liabilities %}
+                            <tr>
+                                <td>{{ liability.code }}</td>
+                                <td>{{ liability.name }}</td>
+                                <td class="text-right">{{ liability.balance_comma }}</td>
+                            </tr>
+                            {% endfor %}
+                            <tr class="total-row">
+                                <td colspan="2"><strong>{% trans 'Total Liabilities' %}</strong></td>
+                                <td class="text-right"><strong>{{ report_data.total_liabilities_comma }}</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="liabilities-section" style="margin-top: 20px;">
+                    <div class="section-title">{% trans "OWNER'S EQUITY" %}</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>{% trans 'Account Code' %}</th>
+                                <th>{% trans 'Account Name' %}</th>
+                                <th class="text-right">{% trans 'Amount' %}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for eq in report_data.equity %}
+                            <tr>
+                                <td>{{ eq.code }}</td>
+                                <td>{{ eq.name }}</td>
+                                <td class="text-right">{{ eq.balance_comma }}</td>
+                            </tr>
+                            {% endfor %}
+                            <tr class="total-row">
+                                <td colspan="2"><strong>{% trans 'Total Equity' %}</strong></td>
+                                <td class="text-right"><strong>{{ report_data.total_equity_comma }}</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="liabilities-section" style="margin-top: 20px;">
+                    <table>
+                        <tr class="total-row">
+                            <td><strong>{% trans 'Total Liabilities & Equity' %}</strong></td>
+                            <td class="text-right"><strong>{{ report_data.total_liabilities_equity_comma }}</strong></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Verification Box -->
+        <div class="verification-box">
+            <h3>{% trans 'Balance Sheet Verification' %}</h3>
+            <p>
+                {% trans 'Total Assets' %}: <strong>{{ report_data.total_assets_comma }}</strong> |
+                {% trans 'Total Liabilities + Equity' %}: <strong>{{ report_data.total_liabilities_equity_comma }}</strong>
+            </p>
+            <p class="{% if report_data.difference == 0 %}verified{% else %}not-verified{% endif %}">
+                {% if report_data.difference == 0 %}
+                    ✓ {% trans 'Balance Sheet is Balanced' %}
+                {% else %}
+                    ✗ {% trans 'Balance Sheet is not Balanced (Difference:' %} {{ report_data.difference_comma }})
+                {% endif %}
+            </p>
+        </div>
+
+        <!-- Report Footer -->
+        <div style="margin-top: 30px; font-size: 12px; color: #666; text-align: center;">
+            <p>{% trans 'Generated on' %} {% now "F j, Y H:i" %} | 
+               {% trans 'As of' %} {{ report_data.as_of_date }} |
+               {% if report_data.branch %}{% trans 'Branch' %}: {{ report_data.branch.Branche_Name }}{% else %}{% trans 'All Branches' %}{% endif %}</p>
+        </div>
+    {% elif as_of_date %}
+        <div style="text-align: center; padding: 40px; color: #666;">
+            <p>{% trans 'No data available for the selected date.' %}</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

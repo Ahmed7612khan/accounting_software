@@ -30,6 +30,16 @@ urlpatterns = [
 
     path('adjustment_voucher_add/<int:trans_id>/<str:v_id>/<str:v_type>/', views.adjustment_voucher_add , name="adjustment_voucher_add"),
 
+    path('adjustment_voucher_delete/<str:v_id>/', views.adjustment_voucher_delete , name="adjustment_voucher_delete"),
+
+    path('adjustment-invoice/<int:adjustment_id>/', views.adjustment_invoice_view, name='adjustment_invoice_view'),
+    path('adjustment-invoice/<int:adjustment_id>/pdf/', views.adjustment_invoice_pdf, name='adjustment_invoice_pdf'),
+    path('adjustment-invoice/print/<int:adjustment_id>/', views.adjustment_invoice_print, name='adjustment_invoice_print'),
+
+    path('invoice_aging_reports/', views.invoice_aging_reports, name='invoice_aging_reports'),
+    path('invoice-aging/excel/', views.export_invoice_aging_excel, name='invoice-aging-excel'),
+    path('invoice-aging/pdf/', views.export_invoice_aging_pdf, name='invoice-aging-pdf'),
+    
 
     path('get-rate-api/', views.get_rate_api , name="get_rate_api"),
 
@@ -70,6 +80,15 @@ urlpatterns = [
 
     path('auto_status_mark/' , views.auto_update_status_fun , name="auto_update_status_fun"),
     path('auto_pay_mark/' , views.auto_update_payment_fun , name="auto_update_payment_fun"),
+
+    # Profit & Loss Report
+    path('reports/profit-loss/', views.profit_loss_report, name='profit_loss_report'),
+    
+    # Balance Sheet Report
+    path('reports/balance-sheet/', views.balance_sheet_report, name='balance_sheet_report'),
+    
+    # Download Reports
+    path('reports/download/<str:report_type>/', views.download_report, name='download_report'),
 
 
 ]

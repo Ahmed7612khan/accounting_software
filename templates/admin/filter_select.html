@@ -1,16 +1,112 @@
 
 <style>
-    :root {
-        --web_color_var: {{web_color}};
-    }
+          :root {
+                --web_color_var: {{web_color}};
+        }
+
+
+.pagination > a {
+    display: flex;
+    background: var(--web_color_var);
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    font-family: sans-serif;
+    color: white;
+    border-radius: 3px;
+     cursor: pointer;
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+}
+
+.pagination_container {
+    margin: 12px 4px;
+}
+
+.pagination > a.active {
+    background: #00a32f;
+}
+
+
+.first_and_last {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-content: space-between;
+}
+
+.first_and_last > a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:var(--web_color_var);
+    width: 100%;
+    margin-top: 15px;
+    color: white;
+    padding: 6px 1px;
+    border-radius: 4px;
+    text-decoration: auto;
+    font-family: system-ui;
+    font-weight: bold;
+    cursor: pointer;
+}
 </style>
 
 <input type="hidden" id="webcolor" value="{{web_color}}">
-
+<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.2/css/all.css">
 <select  class="form-select" name="filter_models" id="filter_models" onchange="if (this.value) window.location.href=this.value">
  
     <option {% if request.path == '/api/je-report/' %} selected {% endif %}  value="/api/je-report/">JE-Reports</option>
     <option {% if request.path == '/api/accounts-tree/' %} selected {% endif %}  value="/api/accounts-tree/">Trial Balance Reports</option>
+
+    <option {% if request.path == '/api/reports/profit-loss/' %} selected {% endif %}  value="/api/reports/profit-loss/">Profit and Loss Report</option>
+
+
+    <option {% if request.path == '/api/reports/balance-sheet/' %} selected {% endif %}  value="/api/reports/balance-sheet/">Balance Sheet Reports</option>
+
+    
     <option {% if request.path == '/api/shipper_invoice/' %} selected {% endif %}  value="/api/shipper_invoice/">Invoice Reports</option>
 
+    
+    <option {% if request.path == '/api/invoice_aging_reports/' %} selected {% endif %}  value="/api/invoice_aging_reports/">Invoice Aging Reports</option>
+
 </select>
+
+
+
+{% if request.path == '/api/invoice_aging_reports/' %} 
+<div class="pagination_container">
+
+        <div class="pagination ml-auto">
+        {% if page_obj.has_previous %} 
+            <a href="{{request.path}}?{{query_string}}&page={{page_obj.previous_page_number}}" class="prev-arrow"><i class="fas fa-arrow-left mr-0"></i></a>
+        {% endif %}
+        {% for i in paginator.page_range%}
+            {% if page_obj.number == i %}
+            <a href="{{request.path}}?{{query_string}}&page={{ i }}"
+                class="{% if i == page_number%} active  {% endif %}">{{ i }}</a>
+            {%elif i > page_obj.number|add:'-3' and i < page_obj.number|add:'3'%}
+            <a href="{{request.path}}?{{query_string}}&page={{ i }}"
+                class="{% if i == page_number%} active  {% endif %}">{{ i }}</a>
+            {% endif %}
+        {%endfor%}
+        {% if page_obj.has_next %}
+            <a href="{{request.path}}?{{query_string}}&page={{page_obj.next_page_number}}" class="next-arrow"><i class="fas fa-arrow-right mr-0"></i></a>
+        {% endif %}
+        </div>
+
+
+        <div class="first_and_last">
+            <a href="{{request.path}}?{{query_string}}&page=1" class="prev-arrow">First Page</a>
+
+            <a href="{{request.path}}?{{query_string}}&page={{last_page}}" class="prev-arrow">Last Page</a>
+        </div>
+</div>
+{% endif %} 

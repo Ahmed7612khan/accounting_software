@@ -1,0 +1,368 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .report-container {
+        padding: 20px;
+        background: #fff;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .report-header {
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f0f0f0;
+    }
+    .report-title {
+        font-size: 24px;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 5px;
+    }
+    .report-subtitle {
+        font-size: 14px;
+        color: #666;
+    }
+    .filter-section {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+    }
+    .filter-form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 15px;
+        align-items: flex-end;
+    }
+    .filter-group {
+        flex: 1;
+        min-width: 150px;
+    }
+    .filter-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 500;
+        color: #555;
+    }
+    .filter-group input, .filter-group select {
+        width: -webkit-fill-available;
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    .btn-group {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+    }
+    .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: 500;
+        text-decoration: none;
+        display: inline-block;
+    }
+    .btn-primary {
+        background: #417690;
+        color: white;
+    }
+    .btn-primary:hover {
+        background: #2c5a73;
+    }
+    .btn-success {
+        background: #28a745;
+        color: white;
+    }
+    .btn-info {
+        background: #17a2b8;
+        color: white;
+    }
+    .btn-warning {
+        background: #ffc107;
+        color: #333;
+    }
+    .table-responsive {
+        overflow-x: auto;
+        margin-top: 20px;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    th {
+        background: #417690;
+        color: white;
+        padding: 12px;
+        font-weight: 500;
+        text-align: left;
+    }
+    td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #eee;
+    }
+    .section-header {
+        background: #e8f4f8;
+        font-weight: bold;
+        font-size: 16px;
+    }
+    .total-row {
+        background: #f0f0f0;
+        font-weight: bold;
+    }
+    .profit-row {
+        background: #d4edda;
+        font-weight: bold;
+    }
+    .loss-row {
+        background: #f8d7da;
+        font-weight: bold;
+    }
+    .text-right {
+        text-align: right;
+    }
+    .summary-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+        margin: 20px 0;
+    }
+    .summary-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: center;
+    }
+    .summary-card.warning {
+            background: linear-gradient(135deg, #ea3a3a 0%, #f5576c 100%);
+    }
+    .summary-card.success {
+        background: linear-gradient(135deg, #73ffa7 0%, #08dd52 100%);
+    color: #fffafa;
+    }
+    .summary-card h3 {
+        margin: 0 0 10px 0;
+        font-size: 16px;
+        opacity: 0.9;
+        color: #fdfdfd;
+    }
+    .summary-card .amount {
+        font-size: 28px;
+        font-weight: bold;
+    }
+
+    td {
+    padding: 12px 10px !important;
+  
+}
+
+    
+    a:link, a:visited {
+    color: #f3fbff;
+    text-decoration: none;
+    transition: color 0.15s, background 0.15s;
+    text-align: center;
+}
+
+.dashboard_header_logo {
+        display: block !important;
+    }
+
+
+    thead th {
+    padding: 5px 8px;
+    line-height: normal;
+    text-transform: uppercase;
+    background: var(--web_color_var);
+}
+
+.profit-row {
+        background: #78e654 !important;
+
+}
+
+.loss-row {
+    background: #ff3838 !important;
+      
+}
+
+
+.summary-card-profit {
+        background: linear-gradient(135deg, #78e654 0%, #44ff46 100%);
+}
+
+    @media screen and (max-width:700px){
+        .balance-sheet {
+            display: flex;
+            flex-direction: column;
+            overflow-x: scroll;
+        }
+
+        .summary-cards {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .btn-group {flex-direction: column;width: 100%;}
+    }
+
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="report-container">
+    <div class="report-header">
+        <h1 class="report-title">{% trans 'Profit & Loss Statement' %}</h1>
+        <p class="report-subtitle">{% trans 'Generate and view profit & loss reports with comparative analysis' %}</p>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="filter-section">
+        <form method="get" class="filter-form">
+            <div class="filter-group">
+                <label for="report list" class="form-label">Reports List</label>
+                {% include 'admin/filter_select.html' %}
+            </div>
+            
+            <div class="filter-group">
+                <label for="from_date">{% trans 'From Date' %}</label>
+                <input type="date" id="from_date" name="from_date" value="{{ from_date }}" required>
+            </div>
+            <div class="filter-group">
+                <label for="to_date">{% trans 'To Date' %}</label>
+                <input type="date" id="to_date" name="to_date" value="{{ to_date }}" required>
+            </div>
+            <div class="filter-group">
+                <label for="branch">{% trans 'Branch' %}</label>
+                <select id="branch" name="branch">
+                    <option value="">{% trans 'All Branches' %}</option>
+                    {% for branch in branches %}
+                        <option value="{{ branch.id }}" {% if branch.id|stringformat:"s" == branch_id %}selected{% endif %}>
+                            {{ branch.Branche_Name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="btn-group">
+                <button type="submit" class="btn btn-primary">{% trans 'Generate Report' %}</button>
+                <a href="?{{ request.GET.urlencode }}&is_download=Yes&format=pdf" class="btn btn-warning">{% trans 'Download PDF' %}</a>
+                <a href="?{{ request.GET.urlencode }}&is_download=Yes&format=excel" class="btn btn-success">{% trans 'Download Excel' %}</a>
+                <a href="?" class="btn btn-info">{% trans 'Reset' %}</a>
+            </div>
+        </form>
+    </div>
+
+    {% if report_data %}
+        <!-- Summary Cards -->
+        <div class="summary-cards">
+            <div class="summary-card summary-card-profit">
+                <h3>{% trans 'Total Income' %}</h3>
+                <div class="amount">{{ report_data.total_income_comma }}</div>
+            </div>
+            <div class="summary-card warning">
+                <h3>{% trans 'Total Expenses' %}</h3>
+                <div class="amount">{{ report_data.total_expense_comma }}</div>
+            </div>
+            <div class="summary-card {% if summary.net_profit >= 0 %}summary-card-profit{% else %}warning{% endif %}">
+                <h3>{% trans 'Net Profit/Loss' %}</h3>
+                <div class="amount">{{ summary.net_profit_comma }}</div>
+            </div>
+            <div class="summary-card">
+                <h3>{% trans 'Profit Margin' %}</h3>
+                <div class="amount">{{ summary.profit_margin|floatformat:2 }}%</div>
+            </div>
+        </div>
+
+        <!-- Report Table -->
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>{% trans 'Account Code' %}</th>
+                        <th>{% trans 'Account Name' %}</th>
+                        <th class="text-right">{% trans 'Current Period' %}</th>
+                        <th class="text-right">{% trans 'Previous Period' %}</th>
+                        <th class="text-right">{% trans 'Increase/Decrease' %}</th>
+                        <th class="text-right">{% trans 'Change %' %}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Income Section -->
+                    <tr class="section-header profit-row">
+                        <td colspan="6">{% trans 'INCOME' %}</td>
+                    </tr>
+                    {% for acc in report_data.income_accounts %}
+                    <tr>
+                        <td>{{ acc.code }}</td>
+                        <td>{{ acc.name }}</td>
+                        <td class="text-right">{{ acc.current_amount_comma }}</td>
+                        <td class="text-right">{{ acc.previous_amount_comma }}</td>
+                        <td class="text-right {% if acc.increase_decrease >= 0 %}profit-row{% else %}loss-row{% endif %}">
+                            {{ acc.increase_decrease_comma }}
+                        </td>
+                        <td class="text-right">{{ acc.percentage|floatformat:2 }}%</td>
+                    </tr>
+                    {% endfor %}
+                    <tr class="total-row">
+                        <td colspan="2"><strong>{% trans 'Total Income' %}</strong></td>
+                        <td class="text-right"><strong>{{ report_data.total_income_comma }}</strong></td>
+                        <td class="text-right"><strong>{{ report_data.prev_total_income_comma }}</strong></td>
+                        <td class="text-right"><strong>{{ report_data.total_income_plus_prev_income_comma }}</strong></td>
+                        <td class="text-right"><strong>--</strong></td>
+                    </tr>
+
+                    <!-- Expense Section -->
+                    <tr class="section-header loss-row">
+                        <td colspan="6">{% trans 'EXPENSES' %}</td>
+                    </tr>
+                    {% for acc in report_data.expense_accounts %}
+                    <tr>
+                        <td>{{ acc.code }}</td>
+                        <td>{{ acc.name }}</td>
+                        <td class="text-right">{{ acc.current_amount_comma }}</td>
+                        <td class="text-right">{{ acc.previous_amount_comma }}</td>
+                        <td class="text-right {% if acc.increase_decrease >= 0 %}loss-row{% else %}profit-row{% endif %}">
+                            {{ acc.increase_decrease_comma }}
+                        </td>
+                        <td class="text-right">{{ acc.percentage|floatformat:2 }}%</td>
+                    </tr>
+                    {% endfor %}
+                    <tr class="total-row">
+                        <td colspan="2"><strong>{% trans 'Total Expenses' %}</strong></td>
+                        <td class="text-right"><strong>{{ report_data.total_expense_comma }}</strong></td>
+                        <td class="text-right"><strong>{{ report_data.prev_total_expense_comma }}</strong></td>
+                        <td class="text-right"><strong>{{ report_data.total_expense_plus_prev_expense_comma }}</strong></td>
+                        <td class="text-right"><strong>--</strong></td>
+                    </tr>
+
+                    <!-- Net Profit/Loss -->
+                    <tr class="{% if summary.net_profit >= 0 %}profit-row{% else %}loss-row{% endif %}">
+                        <td colspan="2"><strong>{% trans 'NET PROFIT/LOSS' %}</strong></td>
+                        <td class="text-right"><strong>{{ summary.net_profit_comma }}</strong></td>
+                        <td class="text-right"><strong>{{ report_data.prev_net_profit_comma }}</strong></td>
+                        <td class="text-right"><strong>{{ summary.net_profit_inc_dec_comma }}</strong></td>
+                        <td class="text-right"><strong>{{ summary.profit_margin|floatformat:2 }}%</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Report Footer -->
+        <div style="margin-top: 30px; font-size: 12px; color: #666; text-align: center;">
+            <p>{% trans 'Generated on' %} {% now "F j, Y H:i" %} | 
+               {% trans 'Period' %}: {{ report_data.from_date }} {% trans 'to' %} {{ report_data.to_date }} |
+               {% if report_data.branch %}{% trans 'Branch' %}: {{ report_data.branch.Branche_Name }}{% else %}{% trans 'All Branches' %}{% endif %}</p>
+        </div>
+    {% elif from_date and to_date %}
+        <div style="text-align: center; padding: 40px; color: #666;">
+            <p>{% trans 'No data available for the selected period.' %}</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
