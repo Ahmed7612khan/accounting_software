@@ -1834,6 +1834,7 @@ def accounts_tree_api(request):
 
                 child_data = {
                     'id': f"account_{account.id}",
+                    'main_id':account.id,
                     'account_code': account.Code,
                     'account_title': account.Account_Title,
                     'account_type': 'Control',
@@ -1855,6 +1856,7 @@ def accounts_tree_api(request):
 
                     child_data['children'].append({
                         'id': f"openacc_{open_acc.id}",
+                        'main_id':open_acc.id,
                         'account_code': open_acc.Code,
                         'account_title': open_acc.Account_Name,
                         'account_type': open_acc.Account_type,
@@ -1883,6 +1885,7 @@ def accounts_tree_api(request):
 
             tree_data.append({
                 'id': f"openacc_{open_acc.id}",
+                'main_id':open_acc.id,
                 'account_code': open_acc.Code,
                 'account_title': open_acc.Account_Name,
                 'account_type': open_acc.Account_type,

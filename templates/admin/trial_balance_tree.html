@@ -597,7 +597,7 @@
                     .then(data => {
                         if (data.success) {
                             treeData = data.data;
-                            console.log(treeData)
+                         
                             const formattedData = formatTreeData(treeData);
                             cb(formattedData);
                             updateTreeSummary(data);
@@ -620,6 +620,9 @@
                     const isOpenAccount = node.is_open_account;
                     const accountType = isOpenAccount ? node.account_type : 'Control';
                     const badgeClass = getBadgeClass(accountType);
+
+                    const fromdate = $("#fromDate").val()
+                    const asOfDate = $("#asOfDate").val()
                     
                     // Calculate debit/credit based on balance
                     // let debit = 0;
@@ -655,7 +658,7 @@
                         'id': node.id,
                         'text': `
                             <div class="account-info">
-                                <span class="account-code">${node.account_code}</span>
+                                <span class="account-code"><a style="  color: black;font-weight: bold;" href="/api/je-report/?id=${node.main_id}&from_date=${fromdate}&to_date=${asOfDate}"> ${node.account_code}</a></span>
                                 <span class="account-name">${node.account_title}</span>
                                 <span class="badge ${badgeClass} account-badge">${accountType}</span>
                                 ${balanceDisplay}
