@@ -71,11 +71,17 @@
 
     <option {% if request.path == '/api/reports/balance-sheet/' %} selected {% endif %}  value="/api/reports/balance-sheet/">Balance Sheet Reports</option>
 
-    
-    <option {% if request.path == '/api/shipper_invoice/' %} selected {% endif %}  value="/api/shipper_invoice/">Invoice Reports</option>
 
+    {% if invoice_method == "FIFO" or  invoice_method == "LIFO" %}
+    <option {% if request.path == '/api/shipper_invoice/' %} selected {% endif %}  value="/api/shipper_invoice/">Invoice Reports</option>
+    
+    {% endif %}
+    
+    {% if invoice_method == "Bill Adjust" %}
     
     <option {% if request.path == '/api/invoice_aging_reports/' %} selected {% endif %}  value="/api/invoice_aging_reports/">Invoice Aging Reports</option>
+
+    {% endif %}
 
 </select>
 

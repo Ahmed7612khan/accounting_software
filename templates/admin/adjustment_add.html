@@ -429,8 +429,8 @@ tr.row_effct_minus {
                 {% for inv in combined_invoices %}
                 <tr class="row_effct_{{inv.inv_Effact}}">
                     <td>
-                        <input type="checkbox" name="adjust_select" class="row-select" data-rowid="ad{{inv.id}}"  value="No">
-                        <input type="hidden" name="inv_id_val" id="inv_id" data-rowid="ad{{inv.id}}" value="{{inv.id}}">
+                        <input type="checkbox" name="adjust_select" class="row-select" data-rowid="{{inv.invoicecommondetails.url}}{{inv.id}}"  value="No">
+                        <input type="hidden" name="inv_id_val" id="inv_id" data-rowid="{{inv.invoicecommondetails.url}}{{inv.id}}" value="{{inv.id}}">
                         <input type="hidden" name="adjust_module" value="{{inv.invoicecommondetails.url}}">
                     </td>
                     <td>{{ inv.invoicecommondetails.invoice_no }} ({{inv.invoicecommondetails.invoice_type}})</td>
@@ -439,12 +439,12 @@ tr.row_effct_minus {
                     <td>{{currency}}{{ inv.Pay_Amount }}</td>
                     <td>
                         {{currency}}{{ inv.Balance }}
-                        <input type="hidden" id="balance_id_ad{{inv.id}}" data-rowid="ad{{inv.id}}" value="{{inv.balance}}">
+                        <input type="hidden" id="balance_id_{{inv.invoicecommondetails.url}}{{inv.id}}" data-rowid="{{inv.invoicecommondetails.url}}{{inv.id}}" value="{{inv.balance}}">
 
                     </td>
                     <td>{% if inv.inv_Effact == "plus" %} (+D) {% elif inv.inv_Effact == "minus" %} (-C) {% endif %}</td>
 
-                    <td><input type="number" step="any" min="0" name="adjust_amount" readonly data-rowid="ad{{inv.id}}" id="adjust_amount_id_ad{{inv.id}}" class="amount-input ad_inv_adjust_amount adjust-amount adjust-amount-{{inv.inv_Effact}} " value="0"></td>
+                    <td><input type="number" step="any" min="0" name="adjust_amount" readonly data-rowid="{{inv.invoicecommondetails.url}}{{inv.id}}" id="adjust_amount_id_{{inv.invoicecommondetails.url}}{{inv.id}}" class="amount-input ad_inv_adjust_amount adjust-amount adjust-amount-{{inv.inv_Effact}} " value="0"></td>
                 </tr>
                 {% endfor %}
 

@@ -331,7 +331,11 @@
                         
                         {% else %}
                         <div class="no_data_found">
+                            {% if a %}
+                            <h3>Invoice Not Found</h3>
+                            {% else %}
                             <h3>Please Select Party</h3>
+                            {% endif %}
                             <p  style="text-align: center; margin-top: 20px; width: 8.20in;">No records found</p>
 
                         </div>

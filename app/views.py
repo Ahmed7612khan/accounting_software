@@ -735,9 +735,7 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
             adjust_module = request.POST.getlist('adjust_module')
 
         
-            print("ship_adjust_select" , adjust_select , inv_id_val , adjust_amount , adjust_module)
-
-
+          
 
             if v_type == "bank":
                 _party_voucher_for_bank = get_trans

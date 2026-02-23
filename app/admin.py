@@ -180,7 +180,7 @@ def transition_anilytics(year , request , voucher_filters , Voucher_type , color
     bank_totals = [bank_dict.get(m, 0) for m in all_months]
     cash_totals = [cash_dict.get(m, 0) for m in all_months]
 
-    print(voucher_filters , "voucher_filters")
+ 
     bank_label = f"Bank {Voucher_type}"
     cash_label = f"Cash {Voucher_type}"
 
@@ -2095,6 +2095,154 @@ class ThirdPartyTrackingAdmin(admin.ModelAdmin):
 
 custom_admin_site.register(ThirdPartyTracking , ThirdPartyTrackingAdmin)
 
+
+
+# =========================
+# Inline for Voucher Entries
+# =========================
+class JournalVoucherEntryInline(admin.TabularInline):
+    model = JournalVoucherEntry
+    extra = 0
+    fields = (
+        "party",
+        "comment",
+        "debit",
+        "credit",
+        "chq_No_or_inv_No",
+        "chq_date_or_inv_date",
+
+    )
+    autocomplete_fields = ["party",]
+    show_change_link = True
+
+
+# =========================
+# Journal Voucher Admin
+# =========================
+
+class JournalVoucherAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "Code",
+        "date",
+        "branche",
+        "user",
+        "comment",
+    )
+
+    list_filter = (
+        "date",
+        "branche",
+        "user",
+    )
+
+    search_fields = (
+        "Code",
+        "comment",
+        "branche__name",
+        "user__username",
+    )
+
+    fieldsets = (
+        ("Journal Voucher Info", {
+            "fields": (
+                ("Code", "comment", "date"),
+                
+            )
+        }),
+    )
+
+    readonly_fields = ('Code' ,)
+
+    inlines = [JournalVoucherEntryInline]
+    date_hierarchy = "date"
+    ordering = ("-date",)
+
+
+    def save_model(self,  request, obj, form, change):
+        if change:
+            super(JournalVoucherAdmin, self).save_model(request, obj, form, change)
+        else:
+            set_com_user =  user_branch_save(request, obj, form, change)
+            if set_com_user == True:
+                super(JournalVoucherAdmin, self).save_model(request, obj, form, change)
+
+
+    def get_queryset(self, request):
+        qs = super(JournalVoucherAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , JournalVoucher)
+        return data
+    
+
+custom_admin_site.register(JournalVoucher , JournalVoucherAdmin)
+# =========================
+# Journal Voucher Entry Admin
+# =========================
+
+class JournalVoucherEntryAdmin(admin.ModelAdmin):
+
+    list_display = (
+        "voucher",
+        "party",
+        "debit",
+        "credit",
+        "date",
+        "branche",
+        "user",
+    )
+
+    list_filter = (
+        "date",
+        "branche",
+        "user",
+    )
+
+    search_fields = (
+        "voucher__Code",
+        "party__name",
+        "comment",
+        "chq_No_or_inv_No",
+    )
+
+    fieldsets = (
+        ("Entry Details", {
+            "fields": (
+                "voucher",
+                "party",
+                "comment",
+            )
+        }),
+        ("Amounts", {
+            "fields": (
+                ("debit", "credit"),
+            )
+        }),
+        ("Cheque / Invoice Info", {
+            "fields": (
+                ("chq_No_or_inv_No", "chq_date_or_inv_date"),
+            )
+        }),
+       
+    )
+
+    date_hierarchy = "date"
+    ordering = ("-date",)
+
+    def save_model(self,  request, obj, form, change):
+        if change:
+            super(JournalVoucherEntryAdmin, self).save_model(request, obj, form, change)
+        else:
+            set_com_user =  user_branch_save(request, obj, form, change)
+            if set_com_user == True:
+                super(JournalVoucherEntryAdmin, self).save_model(request, obj, form, change)
+
+
+    def get_queryset(self, request):
+        qs = super(JournalVoucherEntryAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , JournalVoucherEntry)
+        return data
+
+custom_admin_site.register(JournalVoucherEntry , JournalVoucherEntryAdmin)
 
 
 

@@ -70,3 +70,10 @@ def delete_related_adjustment_journal_entries(sender, instance, **kwargs):
     adjustment_ct = ContentType.objects.get_for_model(AdjustmentInvoice)
     JournalEntry.objects.filter(voucher_type=adjustment_ct, voucher_id=instance.id).delete()
     AdjustmentDetail.objects.filter(adjustment__id=instance.id).delete()
+
+
+
+@receiver(pre_delete, sender=JournalVoucherEntry)
+def delete_related_JournalVoucherEntry_journal_entries(sender, instance, **kwargs):
+    jv_ct = ContentType.objects.get_for_model(JournalVoucherEntry)
+    JournalEntry.objects.filter(voucher_type=jv_ct, voucher_id=instance.id).delete()

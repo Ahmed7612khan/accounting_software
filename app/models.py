@@ -241,56 +241,63 @@ def filter_sum_of_invoice(Obj , inv_type ,  status="unpaid"):
   
 
 
-
 def filter_unpaid_adjustment_invoice(status="unpaid", **kwargs):
-
-    net_adjust = Case(
-        When(party_voucher_for_bank__isnull=False, then=F('party_voucher_for_bank__amount')),
-        When(party_voucher_for_cash__isnull=False, then=F('party_voucher_for_cash__amount')),
-        default=Value(0)
-    )
 
     invoices = (
         AdjustmentInvoice.objects.filter(**kwargs)
         .annotate(
+            bank_amt=F('party_voucher_for_bank__amount'),
+            cash_amt=F('party_voucher_for_cash__amount')
+        )
+        .annotate(
+            net_adjust=ExpressionWrapper(
+                Case(
+                    When(party_voucher_for_bank__isnull=False, then=F('bank_amt')),
+                    When(party_voucher_for_cash__isnull=False, then=F('cash_amt')),
+                    default=Value(0),
+                    output_field=DecimalField(max_digits=18, decimal_places=2)
+                ),
+                output_field=DecimalField(max_digits=18, decimal_places=2)
+            ),
+        )
+        .annotate(
 
             # 1) Net Total
-            invoice_total = ExpressionWrapper(
-                Round(Coalesce(net_adjust, 0)
-                + F('income_tax')
-                + F('short_payment')
-                + F('excess_payment'), 2),
+            invoice_total=ExpressionWrapper(
+                Round(
+                    Coalesce(F('net_adjust'), 0)
+                    + Coalesce(F('income_tax'), 0)
+                    + Coalesce(F('short_payment'), 0)
+                    + Coalesce(F('excess_payment'), 0),
+                    2
+                ),
                 output_field=models.FloatField()
             ),
 
             # 2) Total adjusted amount
-            total_adjusted = ExpressionWrapper(Round(Coalesce(
-                Sum("adjustment_invoice__adjust_amount", distinct=True),
-                0
-            ), 2),
+            total_adjusted=ExpressionWrapper(
+                Round(
+                    Coalesce(Sum("adjustment_invoice__adjust_amount", distinct=True), 0),
+                    2
+                ),
                 output_field=models.FloatField()
             ),
 
             # 3) Final Balance
-            balance = ExpressionWrapper(
+            balance=ExpressionWrapper(
                 Round(
-                    Coalesce(
-                        net_adjust
-                        + F('income_tax')
-                        + F('short_payment')
-                        + F('excess_payment'),
-                        0
-                    )
-                    - Coalesce(
-                        Sum("adjustment_invoice__adjust_amount", distinct=True),
-                        0
-                    )
-                 , 2),
+                    Coalesce(F('net_adjust'), 0)
+                    + Coalesce(F('income_tax'), 0)
+                    + Coalesce(F('short_payment'), 0)
+                    + Coalesce(F('excess_payment'), 0)
+                    - Coalesce(Sum("adjustment_invoice__adjust_amount", distinct=True), 0),
+                    2
+                ),
                 output_field=models.FloatField()
             )
         )
- 
     )
+
 
     if status == "paid":
         return invoices.filter(balance=0)
@@ -5429,3 +5436,73 @@ class CornJobs(models.Model):
     class Meta:
         verbose_name_plural = '28 Corn Jobs Log'
     
+
+
+class JournalVoucher(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True , verbose_name="Branch")
+    Code = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    date = models.DateField(auto_now_add=False , default=timezone.now)
+    comment = models.CharField(default="" , max_length=255 , blank=True , null=True)
+
+    def __str__(self):
+        return self.Code
+
+    def save(self, *args, **kwargs):
+        if not self.Code:
+            self.Code = modal_code_gen("JV", JournalVoucher)
+        super(JournalVoucher , self).save(*args, **kwargs)
+        # self.sync_journal_entry()
+
+    class Meta:
+        verbose_name_plural = '29 Journal Voucher'
+
+
+class JournalVoucherEntry(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True , verbose_name="Branch")
+    voucher = models.ForeignKey(JournalVoucher, on_delete=models.CASCADE)
+    party =  models.ForeignKey(OpenAccount , on_delete=models.CASCADE)
+    comment = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    debit = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    credit = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    chq_No_or_inv_No = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    chq_date_or_inv_date = models.DateField(auto_now_add=False , default=None ,  blank=True , null=True)
+    date = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        if self.voucher:
+            return self.voucher.Code
+        
+    def voucher_code(self):
+        return mark_safe(f"<div><a href='/app/journalvoucher/{self.voucher.id}/change/'>{self.voucher.Code}</a></div>")
+
+
+    def save(self, *args, **kwargs):
+        self.user = self.voucher.user
+        self.branche = self.voucher.branche
+        super(JournalVoucherEntry , self).save(*args, **kwargs)
+        jv_ct = ContentType.objects.get_for_model(JournalVoucherEntry)
+        #Sale A/C credit
+        JournalEntry.objects.update_or_create(
+            voucher_type=jv_ct,
+            voucher_id=self.id,
+            create_index=1,
+            defaults={
+                'user': self.voucher.user,
+                'branche': self.voucher.branche,
+                'account':self.party,
+                'party_account':self.party,
+                'voucher_type':jv_ct,
+                'voucher_id':self.id,
+                'create_index':1,
+                'description': f"{self.comment}",
+                'debit': self.debit,
+                'credit': self.credit,
+                'created_at':self.voucher.date
+            }
+        )
+
+
+    class Meta:
+        verbose_name_plural = '30 Journal Voucher Entry'
