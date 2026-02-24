@@ -135,6 +135,8 @@ def filter_unpaid_invoice(Obj , inv_type , status="unpaid", **kwargs):
         
     )
 
+
+
     if status == "paid":
         return invoices.filter(balance=0)
     elif status == "unpaid":
@@ -179,14 +181,14 @@ def filter_unpaid_shipment_invoice(Obj, status="unpaid", **kwargs):
     return invoices
 
 
-def filter_sum_of_invoice(Obj , inv_type ,  status="unpaid"):
+def filter_sum_of_invoice(Obj , inv_type):
     if inv_type == "Purchase":
         inv_item_child_model = "purchaseinvoiceitem"
     elif inv_type == "Sale":
         inv_item_child_model = "saleinvoiceitem"
     else:
         return None
-
+    
     invoices = (
         Obj.annotate(
 
@@ -218,24 +220,19 @@ def filter_sum_of_invoice(Obj , inv_type ,  status="unpaid"):
 
             # 3) Total Adjusted amount
             total_adjusted = ExpressionWrapper(
-                Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2), 
+                Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2),
                 output_field=models.FloatField()
             ),
 
             # 4) Balance
             balance = ExpressionWrapper(
-                Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0) , 2),
+                Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0), 2),
                 output_field=models.FloatField()
             ),
         )
+  
+        
     )
-
-    if status == "paid":
-        return invoices.filter(balance=0)
-    elif status == "unpaid":
-        return invoices.filter(balance__gt=0)
-    elif status == "all":
-        return invoices
 
     return invoices
   

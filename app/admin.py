@@ -211,35 +211,63 @@ def transition_anilytics(year , request , voucher_filters , Voucher_type , color
     return chart_data
 
 
-
-def calc_sum_of_receivable_and_payable(request , invoice_filters , voucher_filters):
-    
+def invoice_total_filter_paid_or_unpaid(status , invoice_filters , voucher_filters , shipment_filter ):
     ##### SALE Invoice ###########
-    Sale__invoice = data_filter_user_wise(request , SaleInvoice , Invoice_Type="SALE").filter(**invoice_filters)
-    Sale_with_sum_invoice  = filter_sum_of_invoice(Sale__invoice , "Sale").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
+
+    filter_all_sale = filter_unpaid_invoice(SaleInvoice , "Sale" , status=status, **invoice_filters)
+    Sale_with_sum_invoice  = filter_all_sale.filter(Invoice_Type="SALE").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
+   
+    shipment_all_invoice = filter_unpaid_shipment_invoice(Shipment  , status=status, **shipment_filter)
+    shipment_with_sum_invoice  = shipment_all_invoice.aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
+
     ######## END SALE Invoice #########
 
     ##### SALE RETURN Invoice ###########
-    Sale__return__invoice = data_filter_user_wise(request , SaleInvoice , Invoice_Type="SALE RETURN").filter(**invoice_filters)
-    Sale_return_with_sum_invoice  = filter_sum_of_invoice(Sale__return__invoice , "Sale").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
+    filter_all_sale_return = filter_unpaid_invoice(SaleInvoice , "Sale" , status=status, **invoice_filters)
+    Sale_return_with_sum_invoice  = filter_all_sale_return.filter(Invoice_Type="SALE RETURN").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
+
     ##### END SALE RETURN Invoice ###########
 
     #### PURCHASE INVOICE ##########
-    Purchase__invoice = data_filter_user_wise(request , PurchaseInvoice , Invoice_Type="PURCHASE").filter(**invoice_filters)
-    # print("pusds" , Purchase__invoice )
-    Purchase_with_sum_invoice  = filter_sum_of_invoice(Purchase__invoice , "Purchase").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
+
+    filter_all_purchase = filter_unpaid_invoice(PurchaseInvoice , "Purchase" , status=status, **invoice_filters)
+    Purchase_with_sum_invoice  = filter_all_purchase.filter(Invoice_Type="PURCHASE").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
+
+    shipment_purchase_with_sum_invoice  = shipment_all_invoice.aggregate(sum_invoice_total=Coalesce(Sum('Third_Party_Delivery_charges') , Decimal(0)))
 
     #### END PURCHASE INVOICE ##########
 
     #### PURCHASE RETRUN INVOICE ##########
-    Purchase__return__invoice = data_filter_user_wise(request , PurchaseInvoice , Invoice_Type="PURCHASE RETURN").filter(**invoice_filters)
-    Purchase_return_with_sum_invoice  = filter_sum_of_invoice(Purchase__return__invoice , "Purchase").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
+    filter_all_purchase_return = filter_unpaid_invoice(PurchaseInvoice , "Purchase" , status=status, **invoice_filters)
+    Purchase_return_with_sum_invoice  = filter_all_purchase_return.filter(Invoice_Type="PURCHASE RETURN").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
     #### END PURCHASE RETRUN INVOICE ##########
-
-    total_sale_amt = Decimal(Sale_with_sum_invoice['sum_invoice_total'])
+    
+    total_sale_amt = Decimal(Sale_with_sum_invoice['sum_invoice_total']) + Decimal(shipment_with_sum_invoice['sum_invoice_total'])
     total_sale_return_amt = Decimal(Sale_return_with_sum_invoice['sum_invoice_total'])
-    total_purchase_amt = Decimal(Purchase_with_sum_invoice['sum_invoice_total'])
+    total_purchase_amt = Decimal(Purchase_with_sum_invoice['sum_invoice_total']) + Decimal(shipment_purchase_with_sum_invoice['sum_invoice_total'])
     total_purchase_return_amt = Decimal(Purchase_return_with_sum_invoice['sum_invoice_total'])
+
+    return {'total_sale_amt' : total_sale_amt , 'total_sale_return_amt':total_sale_return_amt , 'total_purchase_amt':total_purchase_amt , 'total_purchase_return_amt':total_purchase_return_amt}
+
+
+def calc_sum_of_receivable_and_payable(request , invoice_filters , voucher_filters , shipment_filter):
+    
+    com = Company.objects.all().last()
+
+    all_invoice_amounts = invoice_total_filter_paid_or_unpaid('all' , invoice_filters , voucher_filters , shipment_filter)
+    
+    total_sale_amt = all_invoice_amounts['total_sale_amt']
+    total_sale_return_amt = all_invoice_amounts['total_sale_return_amt']
+    total_purchase_amt = all_invoice_amounts['total_purchase_amt']
+    total_purchase_return_amt = all_invoice_amounts['total_purchase_return_amt']
+
+
+    unpaid_invoice_amounts = invoice_total_filter_paid_or_unpaid('unpaid' , invoice_filters , voucher_filters , shipment_filter)
+    
+    unpaid_total_sale_amt = unpaid_invoice_amounts['total_sale_amt']
+    unpaid_total_sale_return_amt = unpaid_invoice_amounts['total_sale_return_amt']
+    unpaid_total_purchase_amt = unpaid_invoice_amounts['total_purchase_amt']
+    unpaid_total_purchase_return_amt = unpaid_invoice_amounts['total_purchase_return_amt']
 
     # total receviable 
     total_bank_receivable = data_filter_user_wise(request , BankVoucherTransaction , voucher__Voucher_Method="Receipt Voucher").filter(**voucher_filters).aggregate(total_amount=Coalesce(Sum('amount'), Decimal(0)))
@@ -248,7 +276,13 @@ def calc_sum_of_receivable_and_payable(request , invoice_filters , voucher_filte
 
 
     sum_of_receivable = total_bank_receivable['total_amount'] + total_cash_receivable['total_amount']
-    final_receivable = total_sale_amt  + total_purchase_return_amt - sum_of_receivable 
+    
+    
+
+    if com and com.invoice_method == "Bill Adjust":
+        final_receivable = unpaid_total_sale_amt + unpaid_total_purchase_return_amt
+    else:
+        final_receivable = total_sale_amt  + total_purchase_return_amt - sum_of_receivable 
 
     # end total receviable 
 
@@ -260,7 +294,11 @@ def calc_sum_of_receivable_and_payable(request , invoice_filters , voucher_filte
 
 
     sum_of_payable = total_bank_payable['total_amount'] + total_cash_payable['total_amount']
-    final_payable = total_purchase_amt  + total_sale_return_amt - sum_of_payable 
+
+    if com and com.invoice_method == "Bill Adjust":
+        final_payable = unpaid_total_purchase_amt + unpaid_total_sale_return_amt
+    else:
+        final_payable = total_purchase_amt  + total_sale_return_amt - sum_of_payable 
 
     return {'final_receivable':final_receivable , 'final_payable':final_payable , 'total_sale_amt':total_sale_amt, 'total_sale_return_amt':total_sale_return_amt , 'total_purchase_amt':total_purchase_amt , 'total_purchase_return_amt':total_purchase_return_amt}
 
@@ -335,6 +373,7 @@ class MyAdminSite(AdminSite):
         recent_transaction_filter = {}
         sale_invoice_filter = {}
         shipment_filter = {}
+        shipment_filter_as_of_date = {}
 
         if get_branch:
             invoice_filters['branche'] = get_branch
@@ -345,6 +384,12 @@ class MyAdminSite(AdminSite):
             POS_filters['branche'] = get_branch
             sale_invoice_filter['branche'] = get_branch
             shipment_filter['branche'] = get_branch
+
+            invoice_filters_as_of_date['branche'] = get_branch
+            je_filters_as_of_date['branche'] = get_branch
+            voucher_filters_as_of_date['branche'] = get_branch
+            shipment_filter_as_of_date['branche'] = get_branch
+            
 
 
         if date_from and date_to:
@@ -362,9 +407,10 @@ class MyAdminSite(AdminSite):
             shipment_filter['Shipment_Date__lte'] = date_to
 
 
-            invoice_filters_as_of_date['invoice_date__lte'] = date_to
-            je_filters_as_of_date['created_at__date__lte'] = date_to
-            voucher_filters_as_of_date['date__lte'] = date_to
+            invoice_filters_as_of_date['invoice_date__lte'] = datetime.now()
+            je_filters_as_of_date['created_at__date__lte'] = datetime.now()
+            voucher_filters_as_of_date['date__lte'] = datetime.now()
+            shipment_filter_as_of_date['Shipment_Date__lte'] = datetime.now()
 
 
         else:
@@ -397,7 +443,7 @@ class MyAdminSite(AdminSite):
         final_bank_balance = total_bank_amount['total_debit'] - total_bank_amount['total_credit']
 
 
-        total_bank_amount_with_opening = data_filter_user_wise(request , JournalEntry , account__Nature__Account_Title="Bank").filter(**je_filters).aggregate(total_debit=Coalesce(Sum('debit') , Decimal(0)) , total_credit=Coalesce(Sum('credit'),Decimal(0)))
+        total_bank_amount_with_opening = data_filter_user_wise(request , JournalEntry , account__Nature__Account_Title="Bank").filter(**je_filters_as_of_date).aggregate(total_debit=Coalesce(Sum('debit') , Decimal(0)) , total_credit=Coalesce(Sum('credit'),Decimal(0)))
 
         total_bank_opening_balance = data_filter_user_wise(request , OpenAccount , Nature__Account_Title="Bank").filter(**openaccount_filters).aggregate(total_opening=Coalesce(Sum('Opening_Balance'), Decimal(0)))
 
@@ -432,7 +478,7 @@ class MyAdminSite(AdminSite):
         # final_purchase_balance = sum_of_total_purchse + Decimal(total_Purchase_opening_balance['total_opening'])
         # end purchase Total
 
-        call_for_return = calc_sum_of_receivable_and_payable(request , invoice_filters, voucher_filters)
+        call_for_return = calc_sum_of_receivable_and_payable(request , invoice_filters, voucher_filters , shipment_filter)
 
         total_sale_amt = call_for_return['total_sale_amt']
         total_sale_return_amt = call_for_return['total_sale_return_amt']
@@ -445,7 +491,7 @@ class MyAdminSite(AdminSite):
         net_balance = final_receivable - final_payable
 
 
-        call_for_return_with_opening =  calc_sum_of_receivable_and_payable(request , invoice_filters_as_of_date, voucher_filters_as_of_date)
+        call_for_return_with_opening =  calc_sum_of_receivable_and_payable(request , invoice_filters_as_of_date, voucher_filters_as_of_date , shipment_filter_as_of_date)
 
         final_receivable_with_opening = call_for_return_with_opening['final_receivable']
         final_payable_with_opening = call_for_return_with_opening['final_payable']
