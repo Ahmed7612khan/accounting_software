@@ -432,7 +432,7 @@ class MyAdminSite(AdminSite):
         total_cash_in_hand_opening = data_filter_user_wise(request , OpenAccount , Nature__Account_Title="Cash in hand").filter(**openaccount_filters).aggregate(total_opening=Coalesce(Sum('Opening_Balance'), Decimal(0)))
 
         sum_of_total_cash = total_cash_in_hand_with_opening['total_debit'] - total_cash_in_hand_with_opening['total_credit']
-        final_cash_balance_with_opening = sum_of_total_cash + Decimal(total_cash_in_hand_opening['total_opening'])
+        final_cash_balance_with_opening = sum_of_total_cash 
 
         # end cash in hand 
 
@@ -449,7 +449,7 @@ class MyAdminSite(AdminSite):
 
         sum_of_total_bank = total_bank_amount_with_opening['total_debit'] - total_bank_amount_with_opening['total_credit']
 
-        final_bank_balance_with_opening = sum_of_total_bank + Decimal(total_bank_opening_balance['total_opening'])
+        final_bank_balance_with_opening = sum_of_total_bank
         # end bank balance
      
         total_je = data_filter_user_wise(request , JournalEntry).filter(**je_filters).aggregate(total_debit=Coalesce(Sum('debit') , Decimal(0)) , total_credit=Coalesce(Sum('credit'),Decimal(0)))
