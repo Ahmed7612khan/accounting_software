@@ -1384,7 +1384,7 @@ def je_report(request):
                     filter_je_data = JeReportFilter(request.GET , queryset=filter_all_je_account_wise.order_by('created_at'))
                     acc = OpenAccount.objects.filter(id=i.id).last()
                     acc.opening = opening_bal
-                    acc.je_data = filter_je_data.qs.order_by('-created_at')
+                    acc.je_data = filter_je_data.qs
                     account_list.append(acc)
             else:
                 opening_date = "00-00-0000"

@@ -238,14 +238,36 @@ def filter_sum_of_invoice(Obj , inv_type):
   
 
 
+from django.db.models import OuterRef, Subquery
+
+
+
 def filter_unpaid_adjustment_invoice(status="unpaid", **kwargs):
+
+    # 🔹 Subquery: total adjusted amount per invoice
+    adjusted_subquery = (
+        AdjustmentInvoice.objects
+        .filter(id=OuterRef('id'))
+        .values('id')
+        .annotate(
+            total=Coalesce(
+                Sum('adjustment_invoice__adjust_amount'),
+                Value(0)
+            )
+        )
+        .values('total')[:1]
+    )
 
     invoices = (
         AdjustmentInvoice.objects.filter(**kwargs)
+
+        # 🔹 Bank / Cash Amount
         .annotate(
             bank_amt=F('party_voucher_for_bank__amount'),
-            cash_amt=F('party_voucher_for_cash__amount')
+            cash_amt=F('party_voucher_for_cash__amount'),
         )
+
+        # 🔹 Net Adjust (Bank or Cash)
         .annotate(
             net_adjust=ExpressionWrapper(
                 Case(
@@ -255,11 +277,11 @@ def filter_unpaid_adjustment_invoice(status="unpaid", **kwargs):
                     output_field=DecimalField(max_digits=18, decimal_places=2)
                 ),
                 output_field=DecimalField(max_digits=18, decimal_places=2)
-            ),
+            )
         )
-        .annotate(
 
-            # 1) Net Total
+        # 🔹 Invoice Total
+        .annotate(
             invoice_total=ExpressionWrapper(
                 Round(
                     Coalesce(F('net_adjust'), 0)
@@ -268,43 +290,47 @@ def filter_unpaid_adjustment_invoice(status="unpaid", **kwargs):
                     + Coalesce(F('excess_payment'), 0),
                     2
                 ),
-                output_field=models.FloatField()
-            ),
+                output_field=DecimalField(max_digits=18, decimal_places=2)
+            )
+        )
 
-            # 2) Total adjusted amount
+        # 🔹 Total Adjusted via Subquery
+        .annotate(
             total_adjusted=ExpressionWrapper(
                 Round(
-                    Coalesce(Sum("adjustment_invoice__adjust_amount", distinct=True), 0),
+                    Coalesce(
+                        Subquery(adjusted_subquery),
+                        Value(0)
+                    ),
                     2
                 ),
-                output_field=models.FloatField()
-            ),
+                output_field=DecimalField(max_digits=18, decimal_places=2)
+            )
+        )
 
-            # 3) Final Balance
+        # 🔹 Final Balance
+        .annotate(
             balance=ExpressionWrapper(
                 Round(
-                    Coalesce(F('net_adjust'), 0)
-                    + Coalesce(F('income_tax'), 0)
-                    + Coalesce(F('short_payment'), 0)
-                    + Coalesce(F('excess_payment'), 0)
-                    - Coalesce(Sum("adjustment_invoice__adjust_amount", distinct=True), 0),
+                    F('invoice_total') - F('total_adjusted'),
                     2
                 ),
-                output_field=models.FloatField()
+                output_field=DecimalField(max_digits=18, decimal_places=2)
             )
         )
     )
 
-
+    # 🔹 Status Filter
     if status == "paid":
-        return invoices.filter(balance=0)
-    elif status == "unpaid":
-        return invoices.filter(balance__gt=0)
-    elif status == "all":
-        return invoices
-    
-    return invoices
+        invoices = invoices.filter(balance__lte=0)
 
+    elif status == "unpaid":
+        invoices = invoices.filter(balance__gt=0)
+
+    elif status == "all":
+        pass
+
+    return invoices
 
 
 
