@@ -2294,7 +2294,7 @@ try:
 except:
     com = None
 
-version = "v8.1"
+version = "v8.2"
 
 if com:
     custom_admin_site.site_header = com.Company_Name
