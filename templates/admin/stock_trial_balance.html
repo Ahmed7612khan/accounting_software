@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chart of Accounts - Tree View</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/themes/default/style.min.css">
+    <style id="all_style">
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2c3e50;
+            --success-color: #27ae60;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .card {
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: none;
+            margin-bottom: 20px;
+        }
+        
+        .card-header {
+            background-color: var(--secondary-color);
+            color: white;
+            border-radius: 10px 10px 0 0 !important;
+            padding: 15px 20px;
+            font-weight: 600;
+        }
+        
+        .filter-section {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .accounts-tree-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 600px;
+        }
+        
+        .jstree-node {
+            margin: 2px 0;
+        }
+        
+        .jstree-anchor {
+            font-size: 14px;
+            padding: 8px 10px;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .jstree-anchor:hover {
+            background-color: rgba(52, 152, 219, 0.1);
+        }
+        
+        .jstree-clicked {
+            background-color: var(--primary-color) !important;
+            color: white !important;
+        }
+        
+        .account-info {
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+        
+        .account-code {
+            font-weight: 600;
+            color: var(--secondary-color);
+            min-width: 80px;
+        }
+        
+        .account-name {
+            flex: 1;
+            margin: 0 10px;
+        }
+        
+        .account-balances {
+            display: flex;
+            gap: 15px;
+            font-size: 13px;
+            min-width: 200px;
+            justify-content: flex-end;
+        }
+        
+        .debit-amount, .credit-amount, .opening-amount , .closing-amount  {
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-weight: 600;
+            min-width: 80px;
+            text-align: right;
+            width: 151px;
+        }
+        
+        .closing-amount {background: #becbff;border-left: 3px solid #4600ff;}
+
+        .opening-amount {
+            background: #ffe384;
+            border-left: 3px solid #cd8600;
+        }
+
+
+        .debit-amount {
+            background-color: rgba(39, 174, 96, 0.1);
+            color: var(--success-color);
+            border-left: 3px solid var(--success-color);
+        }
+        
+        .credit-amount {
+            background-color: rgba(231, 76, 60, 0.1);
+            color: var(--danger-color);
+            border-left: 3px solid var(--danger-color);
+        }
+        
+        .net-balance {
+            background-color: rgba(52, 152, 219, 0.1);
+            color: var(--primary-color);
+            border-left: 3px solid var(--primary-color);
+        }
+        
+        .balance-positive {
+            color: var(--success-color);
+        }
+        
+        .balance-negative {
+            color: var(--danger-color);
+        }
+        
+        .account-badge {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-left: 8px;
+        }
+        
+        .badge-control {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .badge-customer {
+            background-color: var(--success-color);
+            color: white;
+        }
+        
+        .badge-vendor {
+            background-color: var(--warning-color);
+            color: white;
+        }
+        
+        .badge-sale {
+            background-color: #9b59b6;
+            color: white;
+        }
+        
+        .badge-purchase {
+            background-color: #e67e22;
+            color: white;
+        }
+        
+        .badge-expense {
+            background-color: #e74c3c;
+            color: white;
+        }
+        
+        .badge-other {
+            background-color: #95a5a6;
+            color: white;
+        }
+        
+        .jstree-icon {
+            margin-right: 8px !important;
+        }
+        
+        .tree-totals {
+            background: #f8f9fa;
+            border-top: 2px solid #e9ecef;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 0 0 10px 10px;
+        }
+        
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-weight: 600;
+        }
+        
+        .total-grand {
+            border-top: 2px solid #dee2e6;
+            margin-top: 10px;
+            padding-top: 10px;
+            font-size: 1.1em;
+        }
+        
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .tree-controls {
+            margin-bottom: 15px;
+        }
+        
+        .summary-card {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .summary-card .value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 10px 0;
+        }
+        
+        .summary-debit {
+            background: rgba(39, 174, 96, 0.1);
+            border-left: 4px solid var(--success-color);
+        }
+        
+        .summary-credit {
+            background: rgba(231, 76, 60, 0.1);
+            border-left: 4px solid var(--danger-color);
+        }
+        
+        .summary-balance {
+            background: rgba(52, 152, 219, 0.1);
+            border-left: 4px solid var(--primary-color);
+        }
+        
+        .jstree-leaf > a {
+            padding-left: 30px !important;
+        }
+        
+        .jstree-closed > a, .jstree-open > a {
+            font-weight: 600;
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+        }
+        img.main_company_logo {
+            width: 200px;
+        }
+        .title_date {
+        display: flex;
+        color: #ffffff;
+            gap: 6px;
+    }
+
+
+    .jstree-default .jstree-wholerow-clicked{
+        background: none !important;
+    }
+
+    .jstree-clicked {
+        background-color: #d6d6d6 !important;
+        color: inherit !important;
+    }
+
+    @media screen and (max-width:500px) {
+        .card_header_flex{
+            display: block !important;
+        }
+    }
+    </style>
+</head>
+<body>
+    <div class="container-fluid px-4 py-4">
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h2 class="mb-0"><i class="fas fa-sitemap me-2"></i>Chart of Accounts - Trial Balance Reports</h2>
+                   
+                </div>
+                <p class="text-muted">Hierarchical view of your chart of accounts with debit/credit balances</p>
+            </div>
+        </div>
+
+
+        <div class="col-md-12">
+            <div class="row">
+                <div class="col-md-4">
+                        <div class="row">
+            <div class="col-12">
+                <div class="filter-section card">
+                    <div class="card-body">
+                        <form id="accountsTreeForm">
+                            {% csrf_token %}
+                            <div class="g-3">
+                                <div class="col-md-12">
+                                     <label for="report list" class="form-label">Reports List</label>
+                                    {% include 'admin/filter_select.html' %}
+                                </div>
+                                <div class="col-md-12">
+                                    <label for="branch" class="form-label">Branch</label>
+                                    <select class="form-select" id="branch">
+                                        <option value="">All Branches</option>
+                                        {% for branch in branches %}
+                                            <option value="{{ branch.id }}">{{ branch.Branche_Name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-12">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                              <label for="fromDate" class="form-label">From Date</label>
+                                                <input type="date" class="form-control" id="fromDate" value="{{get_first_je_date.date|date:'Y-m-d'}}">
+                                                <input type="hidden" id="fixed_date" value="{{get_first_je_date.date|date:'Y-m-d'}}">
+                                        </div>
+                                        <div class="col-md-6">
+                                              <label for="asOfDate" class="form-label">As of Date</label>
+                                    <input type="date" class="form-control"  id="asOfDate">
+                                        </div>
+                                    </div>
+                                  
+                                </div>
+                         
+                                <div class="col-md-12">
+                                    <label class="form-label">Options</label>
+                                    <div class="form-check mt-2">
+                                        <input class="form-check-input" type="checkbox" id="showBalances" checked>
+                                        <label class="form-check-label" for="showBalances">
+                                            With Opeing and Closing Balance
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="autoExpand" checked>
+                                        <label class="form-check-label" for="autoExpand">
+                                            Auto Expand All
+                                        </label>
+                                    </div>
+
+                                     <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="include_zero" checked>
+                                        <label class="form-check-label" for="include_zero">
+                                            Include Zero Value
+                                        </label>
+                                    </div>
+
+
+                                </div>
+                                <div class="col-md-12 d-flex align-items-end">
+                                    <button type="submit" class="btn btn-primary w-100 me-2"  style="background-color: {{web_color}}; border:none;">
+                                        <i class="fas fa-refresh me-1"></i> Generate Report
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary w-100" id="resetBtn">
+                                        <i class="fas fa-redo me-1"></i> Reset
+                                    </button>
+
+                                    
+                                </div>
+
+                                 <div class="col-md-12 d-flex align-items-end mt-2">
+
+                                    <button type="button" id="export_btn_excel" class="btn btn-success me-2 w-100">
+                                        <i class="fas fa-excel me-1"></i> Export Excel
+                                    </button>
+
+                                    <button type="button" class="btn btn-outline-primary  w-100" id="printBtn">
+                                        <i class="fas fa-print me-1"></i> Print
+                                    </button>
+                             
+                                </div>
+                                
+                                <div class="col-md-12 d-flex align-items-end mt-2">
+                                     
+                                    <button type="button" class="btn btn-outline-primary  w-100 me-2" id="expandAllBtn">
+                                        <i class="fas fa-expand me-1"></i> Expand All
+                                    </button>
+                                    <button type="button" class="btn btn-outline-primary  w-100" id="collapseAllBtn">
+                                        <i class="fas fa-compress me-1"></i> Collapse All
+                                    </button>
+                                    
+                            
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            {% comment %} <div class="col-md-6">
+                <div class="summary-card summary-debit">
+                    <div class="title">Total Opening Balance</div>
+                    <div class="value" id="totalOpeningBalance">0.00</div>
+                </div>
+            </div> {% endcomment %}
+
+            <div class="col-md-6">
+                <div class="summary-card summary-debit">
+                    <div class="title">Total Debit</div>
+                    <div class="value" id="totalDebit">0.00</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="summary-card summary-credit">
+                    <div class="title">Total Credit</div>
+                    <div class="value" id="totalCredit">0.00</div>
+                </div>
+            </div>
+            {% comment %} <div class="col-md-6">
+                <div class="summary-card summary-balance">
+                    <div class="title">Total Closing Balance</div>
+                    <div class="value" id="netBalance">0.00</div>
+                </div>
+            </div> {% endcomment %}
+          
+        </div>
+                </div>
+                <div class="col-md-8">
+                         <div class="row">
+            <div class="col-12">
+                <div class="card" id="report_container">
+                    <div class="card_header_flex card-header d-flex justify-content-between align-items-center"  style="background-color: {{web_color}}; border:none;">
+                   
+                        <div class="com_details_and_report_titel">
+                            <div class="com_name">
+                                <img class="main_company_logo" src="/media/{{logo}}" alt="logo">
+                            </div>
+                            <div class="title_date">From: <div id="fromdatetext"></div> - as of date: <div id="asofdatetext"></div> | user : {{request.user}}</div> 
+                        </div>
+
+
+                        <div class="tree-controls">
+                            <div class="input-group input-group-sm" style="width: 250px;">
+                                <input type="text" class="form-control" placeholder="Search accounts..." id="searchInput">
+                                <button class="btn btn-outline-secondary" type="button" id="searchBtn">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body p-0 position-relative">
+                        <div class="loading-overlay" id="treeLoading">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                        <div id="accountsTree" class="p-3" style="min-height: 600px; overflow: scroll;"></div>
+                        <div class="tree-totals">
+                            <div class="total-row">
+                                <span>Opening Balance:</span>
+                                <span class="net-balance" id="grandOpeningBalance">0.00</span>
+                            </div>
+                            <div class="total-row">
+                                <span>Total Debit:</span>
+                                <span class="debit-amount" id="grandTotalDebit">0.00</span>
+                            </div>
+                            <div class="total-row">
+                                <span>Total Credit:</span>
+                                <span class="credit-amount" id="grandTotalCredit">0.00</span>
+                            </div>
+                            <div class="total-row total-grand">
+                                <span>Closing Balance:</span>
+                                <span class="net-balance" id="grandclosingBalance">0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+                </div>
+            </div>
+        </div>
+    
+
+   
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/jstree.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+
+            $('#export_btn_excel').click(function(){
+                const branch = document.getElementById('branch').value;
+                const fromDate = document.getElementById('fromDate').value;
+                const asOfDate = document.getElementById('asOfDate').value;
+                const include_zero = document.getElementById('include_zero').checked;
+                
+                
+                const showBalances = document.getElementById('showBalances').checked;
+
+                window.location.href = `/api/export-trail-balance/?branch=${branch}&from_date=${fromDate}&as_of_date=${asOfDate}&show_balances=${showBalances}&include_zero=${include_zero}`
+            })
+
+            // Set default date to today
+            document.getElementById('asOfDate').valueAsDate = new Date();
+            //  document.getElementById('fromDate').valueAsDate = new Date();
+            
+            let accountsTree = null;
+            let treeData = [];
+            
+            // Initialize tree
+            function initTree() {
+                $('#accountsTree').jstree({
+                    'core': {
+                        'data': loadTreeData,
+                        'themes': {
+                            'responsive': false,
+                            'dots': true,
+                            'icons': true
+                        },
+                        'check_callback': true
+                    },
+                    'plugins': ['search', 'wholerow'],
+                    'search': {
+                        'show_only_matches': true,
+                        'case_sensitive': false,
+                        'search_leaves_only': false
+                    }
+                });
+                
+                accountsTree = $('#accountsTree').jstree(true);
+                
+                // Auto-expand all nodes after loading
+                $('#accountsTree').on('ready.jstree', function() {
+                    if (document.getElementById('autoExpand').checked) {
+                        accountsTree.open_all();
+                    }
+                });
+                
+                // Handle node selection
+                $('#accountsTree').on('select_node.jstree', function(e, data) {
+                    const node = data.node;
+                    // You can add detail panel functionality here if needed
+                });
+            }
+            
+            // Format balances for display
+            function formatBalance(amount) {
+                return Math.abs(amount).toFixed(2);
+            }
+            
+            // Get badge class based on account type
+            function getBadgeClass(accountType) {
+                const typeMap = {
+                    'Customer': 'badge-customer',
+                    'Vendor': 'badge-vendor',
+                    'Sale': 'badge-sale',
+                    'Purchase': 'badge-purchase',
+                    'Expense': 'badge-expense',
+                    'Control': 'badge-control'
+                };
+                return typeMap[accountType] || 'badge-other';
+            }
+            
+            // Load tree data
+            function loadTreeData(node, cb) {
+                showTreeLoading();
+                
+
+                const branch = document.getElementById('branch').value;
+                const fromDate = document.getElementById('fromDate').value;
+                const asOfDate = document.getElementById('asOfDate').value;
+                const include_zero = document.getElementById('include_zero').checked;
+                
+                
+                const showBalances = document.getElementById('showBalances').checked;
+
+                $("#asofdatetext").text(asOfDate)
+                $("#fromdatetext").text(fromDate)
+                
+                fetch(`{% url 'accounts_tree_api' %}?branch=${branch}&from_date=${fromDate}&as_of_date=${asOfDate}&show_balances=${showBalances}&include_zero=${include_zero}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            treeData = data.data;
+                         
+                            const formattedData = formatTreeData(treeData);
+                            cb(formattedData);
+                            updateTreeSummary(data);
+                        } else {
+                            console.error('Error loading tree:', data.error);
+                            cb([]);
+                        }
+                        hideTreeLoading();
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        cb([]);
+                        hideTreeLoading();
+                    });
+            }
+            
+            // Format tree data with custom HTML
+            function formatTreeData(nodes) {
+                return nodes.map(node => {
+                    const isOpenAccount = node.is_open_account;
+                    const accountType = isOpenAccount ? node.account_type : 'Control';
+                    const badgeClass = getBadgeClass(accountType);
+
+                    const fromdate = $("#fromDate").val()
+                    const asOfDate = $("#asOfDate").val()
+                    
+                    // Calculate debit/credit based on balance
+                    // let debit = 0;
+                    // let credit = 0;
+                    // let netBalance = node.balance || 0;
+                    
+                    // if (netBalance >= 0) {
+                    //     debit = netBalance;
+                    //     credit = 0;
+                    // } else {
+                    //     debit = 0;
+                    //     credit = Math.abs(netBalance);
+                    // }
+                    
+                    const balanceDisplay = document.getElementById('showBalances').checked ? 
+                        `<div class="account-balances">
+                            <span class="opening-amount">Opening: ${node.opening_balance}</span>
+                            <span class="debit-amount">Dr: ${node.debit}</span>
+                            <span class="credit-amount">Cr: ${node.credit}</span>
+                            <span class="closing-amount">Closing: ${node.closing_balance}</span>
+                         
+                        </div>` : `<div class="account-balances">
+                           
+                            <span class="debit-amount">Dr: ${node.debit}</span>
+                            <span class="credit-amount">Cr: ${node.credit}</span>
+                            
+                         
+                        </div>`;
+                       // <span class="net-balance ${netBalance >= 0 ? 'balance-positive' : 'balance-negative'}">
+                            //     ${netBalance >= 0 ? '+' : ''}${formatBalance(netBalance)}
+                            // </span>
+                    const formattedNode = {
+                        'id': node.id,
+                        'text': `
+                            <div class="account-info">
+                                <span class="account-code"><a style="  color: black;font-weight: bold;" href="/api/je-report/?id=${node.main_id}&from_date=${fromdate}&to_date=${asOfDate}"> ${node.account_code}</a></span>
+                                <span class="account-name">${node.account_title}</span>
+                                <span class="badge ${badgeClass} account-badge">${accountType}</span>
+                                ${balanceDisplay}
+                            </div>
+                        `,
+                        'children': formatTreeData(node.children),
+                        'state': {
+                            'opened': document.getElementById('autoExpand').checked
+                        },
+                        'li_attr': {
+                            'title': `${node.account_code} - ${node.account_title}`
+                        }
+                    };
+                    
+                    return formattedNode;
+                });
+            }
+            
+            // Update tree summary
+            function updateTreeSummary(data) {
+                let totalDebit = data.grand_debit;
+                let totalCredit = data.grand_credit;
+                let total_closing_balance = data.grand_closing_balance;
+                let opening_balance = data.grand_opening_bal;
+                let totalAccounts = 0;
+                
+                // function calculateTotals(nodes) {
+                //     nodes.forEach(node => {
+                //         totalAccounts++;
+                //     });
+                // }
+                
+                // calculateTotals(data);
+      
+                
+                // Update summary cards
+                //document.getElementById('totalOpeningBalance').textContent = opening_balance;
+                document.getElementById('totalDebit').textContent = totalDebit;
+                document.getElementById('totalCredit').textContent = totalCredit;
+                //document.getElementById('netBalance').textContent = total_closing_balance;
+                
+                document.getElementById('grandclosingBalance').textContent = total_closing_balance;
+                document.getElementById('grandOpeningBalance').textContent = opening_balance;
+                // Update grand totals
+                document.getElementById('grandTotalDebit').textContent = totalDebit;
+                document.getElementById('grandTotalCredit').textContent = totalCredit;
+                }
+
+            
+            // Form submission
+            document.getElementById('accountsTreeForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                if (accountsTree) {
+                    accountsTree.refresh();
+                } else {
+                    initTree();
+                }
+            });
+            
+            // Tree controls
+            document.getElementById('expandAllBtn').addEventListener('click', function() {
+                if (accountsTree) {
+                    accountsTree.open_all();
+                }
+            });
+            
+            document.getElementById('collapseAllBtn').addEventListener('click', function() {
+                if (accountsTree) {
+                    accountsTree.close_all();
+                }
+            });
+            
+            // Search functionality
+            document.getElementById('searchBtn').addEventListener('click', function() {
+                const searchTerm = document.getElementById('searchInput').value;
+                if (searchTerm && accountsTree) {
+                    accountsTree.search(searchTerm);
+                }
+            });
+            
+            document.getElementById('searchInput').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    document.getElementById('searchBtn').click();
+                }
+            });
+            
+            // Clear search when input is cleared
+            document.getElementById('searchInput').addEventListener('input', function() {
+                if (this.value === '' && accountsTree) {
+                    accountsTree.clear_search();
+                }
+            });
+            
+            // Reset form
+            document.getElementById('resetBtn').addEventListener('click', function() {
+                document.getElementById('accountsTreeForm').reset();
+                document.getElementById('asOfDate').valueAsDate = new Date();
+                document.getElementById('searchInput').value = '';
+                if (accountsTree) {
+                    accountsTree.clear_search();
+                }
+            });
+            
+            // Toggle balances display
+            document.getElementById('showBalances').addEventListener('change', function() {
+                if (accountsTree) {
+                    var checked =  document.getElementById('showBalances').checked;
+                    if (checked) {
+                        $("#fromDate").removeAttr('readonly');
+                    } else {
+                        $("#fromDate").val($("#fixed_date").val());
+                        $("#fromDate").attr('readonly', 'readonly');
+                    }             
+
+                    accountsTree.refresh();
+                }
+            });
+
+            document.getElementById('include_zero').addEventListener('change', function() {
+                if (accountsTree) {
+                    accountsTree.refresh();
+                }
+            });
+            
+            // Loading functions
+            function showTreeLoading() {
+                document.getElementById('treeLoading').style.display = 'flex';
+            }
+            
+            function hideTreeLoading() {
+                document.getElementById('treeLoading').style.display = 'none';
+            }
+            
+            // Initialize tree on page load
+            initTree();
+        });
+    </script>
+
+
+<script>
+
+    
+
+$("#printBtn").click(function(){
+                     
+                     
+    // var download = document.getElementById("table_img_tag");
+    // var image = document.querySelector("canvas").toDataURL("image/png")
+    // .replace("image/png", "image/octet-stream");
+    // download.setAttribute("src", image);
+    var divContents = $("#report_container").html();
+    var all_style = $("#all_style").text()
+    
+
+
+    var web_color = $("#webcolor").val()
+    
+        var printWindow = window.open('', '', 'height=800,width=1000');
+        printWindow.document.write(`<html><head><title>Trial Balance Reports </title>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/themes/default/style.min.css">
+        <style>
+         ${all_style}
+
+         .tree-controls{
+         display:none;
+         }
+        </style>
+        `);
+        printWindow.document.write('</head><body>');
+        
+  
+        printWindow.document.write(divContents);
+       
+        printWindow.document.write('</body></html>');
+
+        printWindow.document.close();
+        setTimeout(function(){
+            printWindow.print();
+
+        },1500)
+        
+        
+        
+
+})
+
+
+
+</script>
+
+</body>
+</html>

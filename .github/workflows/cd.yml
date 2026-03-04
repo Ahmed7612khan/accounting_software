@@ -41,4 +41,19 @@ jobs:
               python manage.py migrate
               systemctl restart apache2
 
+      - name: Deploy Demo Portal
+        uses: appleboy/ssh-action@v0.1.5
+        with:
+          host: ${{ secrets.DEMO_HOST }}
+          username: ${{ secrets.DEMO_USER }}
+          key: ${{ secrets.DEMO_KEY }}
+          script: |
+              cd /accounts_by_ieps
+              . env/bin/activate
+              cd accounts_by_ieps/
+              git pull origin master
+              pip install -r requirement.txt
+              python manage.py makemigrations
+              python manage.py migrate
+              systemctl restart apache2
       
