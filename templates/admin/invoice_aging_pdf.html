@@ -53,6 +53,9 @@
         <th style="border: 1px solid #949494; padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Invoice No#</th>
         
         <th style="border: 1px solid #949494; padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Type</th>
+
+        <th style="border: 1px solid #949494; padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Details</th>
+
         
         <th style="border: 1px solid #949494; padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Amount</th>
         <th style="border: 1px solid #949494; padding: 9px 3px;font-size: 11px;font-family: sans-serif;color: #252525; background: #e3e3e3;">Adjusted</th>
@@ -67,6 +70,8 @@
             <td style="border: 1px solid #949494;" ><a href="https://{{request.get_host}}/app/{{i.invoicecommondetails.url}}/{{i.id}}/change/" target="_blank">{{i.invoicecommondetails.invoice_no}}</a> </td>
 
             <td style="border: 1px solid #949494; text-transform: lowercase;">{{i.invoicecommondetails.invoice_type}}</td>
+
+            <td style="border: 1px solid #949494; text-transform: lowercase;">{{i.invoicecommondetails.invoice_details}}</td>
             
             <td style="border: 1px solid #949494; background: #ffe200;color: #000000;">{{currency}}{{i.invoicecommondetails.invoice_amount}}<input type="hidden" class="all_amount_for_acc_id_{{a.id}}"></td>
 
@@ -104,6 +109,7 @@
     <tr>
         <td style="border: 1px solid #949494;">--</td>
         <td style="border: 1px solid #949494; background: #00aea7;">OverAll Total</td>
+        <td style="border: 1px solid #949494;">--</td>
         <td style="border: 1px solid #949494;">--</td>
         <td style="border: 1px solid #949494;">--</td>
 

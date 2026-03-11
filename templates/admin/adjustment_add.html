@@ -15,6 +15,10 @@
             background: #f7f7f7;
         }
 
+        :disabled {
+            opacity: 0.5;
+        }
+
         .window-box {
                 width: auto;
                 background: white;
@@ -466,9 +470,10 @@ tr.row_effct_minus {
     </div>
 
     <div class="btn-row">
-        <button class="btn">Save & Print</button>
+        <input type="hidden" name="save_type" value="Save" id="save_type">
+        <input type="submit" value="Save & Print" class="btn main_submit_btn"  name="_continue">
         <div class="loading_spin"></div>
-        <button class="btn">Save</button>
+        <input type="submit" value="Save" class="btn main_submit_btn" name="_save">
 
     </div>
 
@@ -481,6 +486,18 @@ tr.row_effct_minus {
   <script src="/static/admin/js/vendor/select2/select2.full.js"></script>
 
 <script>
+
+    $(".main_submit_btn").click(function(){
+        $("#save_type").val($(this).val())
+    })
+
+    document.querySelectorAll('input[type="number"]').forEach(function(input){
+    input.addEventListener("blur", function(){
+            if(this.value.trim() === ""){
+                this.value = 0;
+            }
+        });
+    });
 
     $(".form-select").select2()
 
@@ -618,6 +635,7 @@ $(".adjust-amount").change(function(){
 document.getElementById("myForm").addEventListener("submit", function(event) {
     event.preventDefault();
     $('.loading_spin').text("Loading...")
+    
     let formData = new FormData(this);
 
     var to_adjust_val = Number($("#to_adjust_val").val())
@@ -625,6 +643,7 @@ document.getElementById("myForm").addEventListener("submit", function(event) {
     var adjust_type = $("#adjust_type").val()
 
     if (to_adjust_val == 0 || adjust_type == "Advance"){
+            $('.main_submit_btn').attr('disabled' , 'disabled')
         
             fetch("", {
                 method: "POST",
@@ -635,9 +654,16 @@ document.getElementById("myForm").addEventListener("submit", function(event) {
                 if (data.success) {
                     // send message to parent window
                     $('.loading_spin').text('')
-                    window.parent.postMessage("form-submitted", "*");
+                    $('.main_submit_btn').removeAttr('disabled')
+                    if (data.msg == "Print"){
+                        window.location.href = "/api/adjustment-invoice/"+data.inv_id+"/"
+                    }else{
+                        window.parent.postMessage("form-submitted", "*");
+
+                    }
                 }
             }).catch(err => {
+                $('.main_submit_btn').removeAttr('disabled')
                  $('.loading_spin').text(err)
             });
 

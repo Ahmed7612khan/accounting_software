@@ -367,7 +367,7 @@ def data_filter_user_wise(request , obj , **kwargs):
             if get_emp.Data_Access == "Full Data":
                 filtered_qs = obj.objects.filter(**kwargs)
             elif get_emp.Data_Access == "City Data":
-                filtered_qs=obj.objects.filter(**kwargs , branche__City=get_emp.branche.City)
+                filtered_qs=obj.objects.filter(**kwargs , branche__Loaction=get_emp.branche.Loaction)
                 
             else:
                 filtered_qs=obj.objects.filter(**kwargs , branche=get_emp.branche)
@@ -378,6 +378,7 @@ def data_filter_user_wise(request , obj , **kwargs):
 
     elif request.user.is_authenticated and request.user.is_staff and request.user.is_superuser == True:
         return obj.objects.filter(**kwargs)
+
 
 
 def data_filter_branch_data(request):
@@ -1456,13 +1457,18 @@ class Shipment(models.Model):
 
 
     def invoicecommondetails(self):
+        if self.Reference:
+            ref = self.Reference
+        else:
+            ref = "N/A"
         return {
             'invoice_no':self.AWB_Number,
             'invoice_amount':self.charge(),
             'date':str(self.Shipment_Date.date()),
             'due_date':'--/--/--',
             'invoice_type':f'shipment ({self.Type})',
-            'url':'shipment'
+            'url':'shipment',
+            'invoice_details':f"Ref: {ref} - Consignee: {self.consignee_name} - desti: {self.destination.name} - W:{self.Total_Weight}kg"
         }
     
 
@@ -2214,13 +2220,20 @@ class PurchaseInvoice(models.Model):
 
 
     def invoicecommondetails(self):
+        if self.Comments:
+            comm = self.Comments
+        else:
+            comm = "N/A"
         return {
             'invoice_no':self.Voucher_Number,
             'invoice_amount':self.Total_Get()['invoice_Net_Total'],
             'date':self.invoice_date,
             'due_date':self.invoice_due_date,
             'invoice_type':self.Invoice_Type,
-            'url':'purchaseinvoice'
+            'url':'purchaseinvoice',
+            'invoice_details':f"Descriptions: {comm}"
+
+            
         }
 
 
@@ -2547,13 +2560,18 @@ class SaleInvoice(models.Model):
 
 
     def invoicecommondetails(self):
+        if self.Comments:
+            comm = self.Comments
+        else:
+            comm = "N/A"
         return {
             'invoice_no':self.Voucher_Number,
             'invoice_amount':self.Total_Get()['invoice_Net_Total'],
             'date':self.invoice_date,
             'due_date':self.invoice_due_date,
             'invoice_type':self.Invoice_Type,
-            'url':'saleinvoice'
+            'url':'saleinvoice',
+            'invoice_details':f"Descriptions: {comm}"
         }
 
 
@@ -4698,7 +4716,8 @@ class AdjustmentInvoice(models.Model):
             'date':self.date,
             'due_date':'--/--/--',
             'invoice_type':self.adjust_voucher_type(),
-            'url':'adjustmentinvoice'
+            'url':'adjustmentinvoice',
+            'invoice_details':f"",
         }
 
 

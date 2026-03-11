@@ -59,7 +59,18 @@ urlpatterns = [
     path('api/account-details/<int:account_id>/', views.account_details_api, name='account_details_api'),
 
     path('export-trail-balance/', views.export_trail_balance , name='export_trail_balance'),
+
+    path('stock-accounts-tree/', views.stock_accounts_tree, name='stock_accounts_tree'),
+    path('api/stock-accounts-tree/', views.stock_accounts_tree_api, name='stock_accounts_tree_api'),
     
+    path('export-stock-balance/', views.export_stock_balance , name='export_stock_balance'),
+
+    path("stock-report/", views.stock_report_view, name="stock_report"),
+
+
+
+    # path("stock-report/pdf/", views.stock_report_pdf, name="stock_report_pdf"),
+
     # Trial Balance Report URLs
     # path('trial-balance/', views.trial_balance_report, name='trial_balance_report'),
     # path('trial-balance/data/', views.trial_balance_data, name='trial_balance_data'),

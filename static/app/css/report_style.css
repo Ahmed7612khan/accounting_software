@@ -636,6 +636,64 @@ div#main_chart {
 }
 
 
+.card{
+border-radius:12px;
+box-shadow:0 5px 20px rgba(0,0,0,0.08);
+}
+
+.table thead{
+background:#2c3e50;
+color:white;
+}
+
+.category-row{
+background:#e9ecef;
+font-weight:bold;
+}
+
+.total-row{
+background:#dfe6e9;
+font-weight:bold;
+}
+
+/* .category-row > td {
+    background:var(--web_color_var);
+} */
+
+/* .total-row > td {
+    background: #eaeaea;
+} */
+
+.btn-primary{
+    border:none;
+    background: var(--web_color_var);
+}
+
+
+.btn-primary:hover{
+    border:none;
+    background: var(--web_color_var);
+}
+
+.company_logo > img {width: 185px;}
+
+p {
+    margin: 0px;
+}
+
+.main_company_details {
+    text-align: center;
+}
+
+.btn_grp {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+
+
+
 @media screen and (max-width:1600px) {
     .col-md-8 {
 

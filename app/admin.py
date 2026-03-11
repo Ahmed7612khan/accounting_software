@@ -1518,22 +1518,28 @@ class CategoryAdmin(admin.ModelAdmin):
     def changelist_view(self, request, extra_context=None):
         #Here  we'll write ORM query, now test dict
 
-        data =  data_filter_user_wise(request , Category , Control_Account=None)     
-        all_unit = data_filter_user_wise(request , CompanyUnits )
-        all_deparment = data_filter_user_wise(request , Department)
-        all_uom = data_filter_user_wise(request , Units)
-        all_currency = data_filter_user_wise(request , CurrencyList)
+        try:
+            get_emp = Employee.objects.get(user=request.user)
+        except:
+            get_emp = None
 
+        data = Category.objects.filter(Control_Account=None)
+        all_unit = CompanyUnits.objects.all()
+        all_deparment = Department.objects.all()
+        all_uom = Units.objects.all()
+        all_currency = CurrencyList.objects.all()
 
         get_query = request.GET.get('e')
                
         extra_context = {
+            'get_emp':get_emp,
             'all_unit' : all_unit,
             'all_deparment':all_deparment,
             'get_query':get_query,
             'all_uom':all_uom,
             'data':data,
-            'all_currency':all_currency
+            'all_currency':all_currency,
+         
         
         }
 
@@ -2294,7 +2300,7 @@ try:
 except:
     com = None
 
-version = "v8.2"
+version = "v9.0"
 
 if com:
     custom_admin_site.site_header = com.Company_Name

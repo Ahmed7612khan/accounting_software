@@ -43,7 +43,9 @@ $("#printbtnforreport").click(function(){
     
         var printWindow = window.open('', '', 'height=800,width=1000');
         printWindow.document.write(`<html><head><title>${report_title}</title>
-        <link rel="stylesheet" href="/static/app/css/report_style.css">
+            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+        
+            <link rel="stylesheet" href="/static/app/css/report_style.css">
         <style>
           :root {
                 --web_color_var: ${web_color};

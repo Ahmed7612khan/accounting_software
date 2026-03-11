@@ -722,12 +722,14 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
 
             adjust_type = request.POST.get('adjust_type')
             income_tax_acc = request.POST.get('income_tax_acc')
-            income_tax_val = request.POST.get('income_tax_val')
+            income_tax_val = request.POST.get('income_tax_val' , 0)
             short_payment_acc = request.POST.get('short_payment_acc')
-            short_payment_val = request.POST.get('short_payment_val')
+            short_payment_val = request.POST.get('short_payment_val' , 0)
             excess_payment_acc = request.POST.get('excess_payment_acc')
-            excess_payment_val = request.POST.get('excess_payment_val')
+            excess_payment_val = request.POST.get('excess_payment_val' , 0)
             adjust_date = request.POST.get('adjust_date')
+
+            
 
             adjust_select = request.POST.getlist('adjust_select')
             inv_id_val = request.POST.getlist('inv_id_val')
@@ -905,8 +907,14 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
                                 )
 
 
-            return JsonResponse({"success": True , 'msg':'Adjustment Saved Successfully'})
-
+            save_type = request.POST.get('save_type','')
+            
+            if save_type == "Save":
+                return JsonResponse({"success": True , 'msg':'Adjustment Saved Successfully'})
+            elif save_type == "Save & Print":
+                return JsonResponse({"success": True , 'msg':'Print' , 'inv_id':create_invoice.id})
+            else:
+                return JsonResponse({"success": True , 'msg':'Adjustment Saved Successfully'})
 
         params = {
             'get_all_open_acc':get_all_open_acc,
@@ -1145,6 +1153,7 @@ def export_invoice_aging_excel(request):
         "Date",
         "Voucher / Ref",
         "Type",
+        "Details",
         "Invoice Total",
         "Adjusted",
         "Balance",
@@ -1162,6 +1171,7 @@ def export_invoice_aging_excel(request):
             str(obj.invoicecommondetails()['date']),
             obj.invoicecommondetails()['invoice_no'] ,
             obj.invoicecommondetails()['invoice_type'],
+            obj.invoicecommondetails()['invoice_details'],
             obj.invoicecommondetails()['invoice_amount'],
             obj.Pay_Amount(),
             obj.Balance(),
@@ -1172,6 +1182,7 @@ def export_invoice_aging_excel(request):
     ws.append([])
     ws.append([
         "TOTAL",
+        "",
         "",
         "",
         totals['over_all_invoice_total'],
@@ -1636,138 +1647,6 @@ def check_awb_no(request):
 
 
 
-# def trial_balance_report(request):
-#     """Trial Balance Report Main Page"""
-#     # Get branches for filter dropdown
-#     branches = data_filter_branch_data(request)
-    
-#     context = {
-#         'branches': branches,
-#         'page_title': 'Trial Balance Report'
-#     }
-#     return render(request, 'admin/trial_balance.html', context)
-
-# def trial_balance_data(request):
-#     """API endpoint for Trial Balance data (AJAX)"""
-#     if request.method == 'GET':
-#         try:
-#             # Get filter parameters
-#             start_date_str = request.GET.get('startDate')
-#             end_date_str = request.GET.get('endDate')
-#             branch_id = request.GET.get('branch')
-#             account_type = request.GET.get('accountType')
-
-#             print('data_str' , start_date_str , end_date_str)
-
-            
-#             # Convert dates
-#             start_date = None
-#             end_date = None
-            
-#             if start_date_str:
-#                 start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
-#             if end_date_str:
-#                 end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date()
-            
-
-#             print('date' , start_date , end_date)
-#             # Filter accounts based on user permissions
-#             accounts = data_filter_user_wise(request, OpenAccount, Status='Active')
-            
-#             # Apply additional filters
-#             if branch_id:
-#                 accounts = accounts.filter(branche_id=branch_id)
-            
-#             if account_type:
-#                 accounts = accounts.filter(Account_type=account_type)
-            
-#             # Prepare trial balance data
-#             trial_balance_data = []
-#             total_debit = 0
-#             total_credit = 0
-            
-#             for account in accounts:
-#                 # Get opening balance as of start date
-#                 opening_balance = 0
-#                 if start_date:
-#                     opening_balance = float(account.Open_Balance(start_date))
-                
-#                 # Filter journal entries by date range
-#                 journal_entries = JournalEntry.objects.filter(account=account)
-                
-#                 if start_date and end_date:
-#                     journal_entries = journal_entries.filter(
-#                         created_at__date__range=[start_date, end_date]
-#                 )
-#                 elif start_date:
-#                     journal_entries = journal_entries.filter(
-#                         created_at__date__gte=start_date
-#                     )
-#                 elif end_date:
-#                     journal_entries = journal_entries.filter(
-#                         created_at__date__lte=end_date
-#                     )
-                
-#                 # Calculate debit and credit totals for the period
-#                 period_debit = journal_entries.aggregate(
-#                     total_debit=Sum('debit')
-#                 )['total_debit'] or 0
-                
-#                 period_credit = journal_entries.aggregate(
-#                     total_credit=Sum('credit')
-#                 )['total_credit'] or 0
-                
-#                 # Calculate closing balance
-#                 closing_balance = opening_balance + float(period_debit) - float(period_credit)
-                
-#                 # Determine debit/credit columns for trial balance
-#                 if closing_balance >= 0:
-#                     debit_amount = abs(closing_balance)
-#                     credit_amount = 0
-#                 else:
-#                     debit_amount = 0
-#                     credit_amount = abs(closing_balance)
-                
-#                 total_debit += debit_amount
-#                 total_credit += credit_amount
-                
-#                 trial_balance_data.append({
-#                     'code': account.Code,
-#                     'name': account.Account_Name,
-#                     'type': account.Account_type,
-#                     'branch': account.branche.Branche_Name if account.branche else 'N/A',
-#                     'debit': debit_amount,
-#                     'credit': credit_amount,
-#                     'balance': closing_balance
-#                 })
-            
-#             # Sort by account code
-#             trial_balance_data.sort(key=lambda x: x['code'])
-            
-#             response_data = {
-#                 'success': True,
-#                 'data': trial_balance_data,
-#                 'summary': {
-#                     'total_debit': total_debit,
-#                     'total_credit': total_credit,
-#                     'difference': total_debit - total_credit,
-#                     'record_count': len(trial_balance_data)
-#                 }
-#             }
-            
-#             return JsonResponse(response_data)
-            
-#         except Exception as e:
-#             return JsonResponse({
-#                 'success': False,
-#                 'error': str(e)
-#             }, status=400)
-    
-#     return JsonResponse({'success': False, 'error': 'Invalid request method'}, status=400)
-
-
-
-
 from django.http import JsonResponse
 from django.template.loader import render_to_string
 from django.db.models import Sum, Q
@@ -2042,6 +1921,286 @@ def calculate_open_account_debit_credit(open_account=None, from_date=None, as_of
 
     
 
+
+
+
+
+def stock_accounts_tree(request):
+    """Stock Tree View"""
+    branches = data_filter_branch_data(request)
+
+    get_store = data_filter_user_wise(request , CompanyUnits)
+
+    print('get_store' , get_store)
+    
+    # Get root accounts (accounts without parent)
+    root_accounts = Accounts.objects.filter(Control_Account__isnull=True)
+
+    try:
+        get_first_je_date = JournalEntry.objects.all().first().created_at
+    except:
+        get_first_je_date = ''
+    
+    
+    context = {
+        'get_store': get_store,
+        'root_accounts': root_accounts,
+        'page_title': 'Stock Summary Reports',
+        'get_first_je_date':get_first_je_date
+    }
+
+    
+
+    return render(request, 'admin/stock_summry_report.html', context)
+
+
+def stock_accounts_tree_api(request):
+    """API endpoint for accounts tree data with stock-in/stock-out breakdown"""
+
+    if request.method == 'GET':
+        # try:
+        store_id = request.GET.get('store_id')
+        fromdate = request.GET.get('from_date')
+        as_of_date = request.GET.get('as_of_date')
+        include_zero = request.GET.get('include_zero' , 'true') == 'true'
+        With_Opeing_and_Closing = request.GET.get('show_balances', 'false') == 'true'
+
+
+        # Filter accounts based on user permissions
+        accounts = Category.objects.all()
+        get_store = data_filter_user_wise(request , CompanyUnits)
+        open_accounts = ProductMaster.objects.filter(unitlistproductmaster__unit__in=get_store).distinct()
+        branch_id_is = store_id
+        
+        if store_id:
+            open_accounts = open_accounts.filter(unitlistproductmaster__unit__id=store_id)
+        
+        
+        # Build tree structure with debit/credit breakdown
+        def build_tree(parent_id=None, level=0):
+            children = []
+            
+            # Get child accounts
+            child_accounts = accounts.filter(Control_Account_id=parent_id)
+            for account in child_accounts:
+                # Calculate debit/credit for this account and its children
+                opening_bal , debit, credit, closing_balance = stock_calculate_account_debit_credit(account, open_accounts, fromdate, as_of_date, branch_id_is, With_Opeing_and_Closing , request=request)
+                if include_zero == False and debit == 0 and credit == 0 and opening_bal == 0 and closing_balance == 0:
+                    continue
+
+                child_data = {
+                    'id': f"account_{account.id}",
+                    'main_id':account.id,
+                    'account_code': account.Code,
+                    'account_title': account.Account_Title,
+                    'account_type': 'Control',
+                    'level': level,
+                    'opening_balance': numberformet(float(opening_bal or 0)),
+                    'debit': numberformet(float(debit)),
+                    'credit': numberformet(float(credit)),
+                    'closing_balance': numberformet(float(closing_balance)),
+                    'children': build_tree(account.id, level + 1),
+                    'is_open_account': False
+                }
+                
+                # Add open accounts under this control account
+                open_accs = open_accounts.filter(category=account)
+                for open_acc in open_accs:
+                    opening_bal , open_debit, open_credit, closing_balance = stock_calculate_open_account_debit_credit(open_acc, fromdate, as_of_date , branch_id_is ,  None , with_oc=With_Opeing_and_Closing , request=request)
+                    if include_zero == False and open_debit == 0 and open_credit == 0 and opening_bal == 0 and closing_balance == 0:
+                        continue
+
+                    child_data['children'].append({
+                        'id': f"openacc_{open_acc.id}",
+                        'main_id':open_acc.id,
+                        'account_code': open_acc.Code,
+                        'account_title': open_acc.item_name,
+                        'account_type': open_acc.pri_uom.unit_value,
+                        'level': level + 1,
+                        'opening_balance': numberformet(float(opening_bal or 0)),
+                        'debit': numberformet(float(open_debit)),
+                        'credit': numberformet(float(open_credit)),
+                        'closing_balance': numberformet(float(closing_balance)),
+                        'children': [],
+                        'is_open_account': True
+                    })
+                
+                children.append(child_data)
+            
+            return children
+        
+        # Get root level (accounts without parent)
+        tree_data = build_tree()
+        
+        # Add open accounts without nature
+        open_accs_no_nature = open_accounts.filter(category__isnull=True)
+        for open_acc in open_accs_no_nature:
+            opening_bal ,open_debit, open_credit, closing_balance = stock_calculate_open_account_debit_credit(open_acc, fromdate , as_of_date , branch_id_is , None , with_oc=With_Opeing_and_Closing , request=request)
+            if include_zero == False and opening_bal == 0 and open_debit == 0 and open_credit == 0 and closing_balance == 0:
+                continue
+
+            tree_data.append({
+                'id': f"openacc_{open_acc.id}",
+                'main_id':open_acc.id,
+                'account_code': open_acc.Code,
+                'account_title': open_acc.item_name,
+                'account_type': open_acc.pri_uom.unit_value,
+                'level': 0,
+                'opening_balance': numberformet(float(opening_bal or 0)),
+                'debit': numberformet(float(open_debit)),
+                'credit': numberformet(float(open_credit)),
+                'closing_balance': numberformet(float(closing_balance)),
+                'children': [],
+                'is_open_account': True
+            })
+        
+
+        all_stock_entries = data_filter_user_wise(request, StockLadger)
+
+        grand_opening_bal ,grand_debit, grand_credit, grand_closing_balance = stock_calculate_open_account_debit_credit(all_stock_entries , fromdate , as_of_date , branch_id_is , type="all_je" , with_oc=With_Opeing_and_Closing , request=request)
+
+     
+        return JsonResponse({'success': True, 'data': tree_data , 'from_date': fromdate , 'asOfdate':as_of_date, 'grand_opening_bal': numberformet(grand_opening_bal), 'grand_debit': numberformet(grand_debit), 'grand_credit': numberformet(grand_credit), 'grand_closing_balance': numberformet(grand_closing_balance)})
+            
+        # except Exception as e:
+        #     return JsonResponse({'success': False, 'error': str(e)})
+
+
+
+
+
+def stock_calculate_account_debit_credit(account, open_accounts, from_date=None ,  as_of_date=None , branch_id_is=None , with_oc=False , request=None):
+    """Calculate debit/credit breakdown for a control account"""
+    total_debit = 0
+    total_credit = 0
+    total_opening_balance = 0
+    
+    
+    # Get all open accounts under this control account
+    open_accs = open_accounts.filter(category=account)
+    for open_acc in open_accs:
+        opening_balance , debit, credit, closing_balance = stock_calculate_open_account_debit_credit(open_acc, from_date, as_of_date , branch_id_is ,  None , with_oc=with_oc , request=request)
+        total_debit += debit
+        total_credit += credit
+        total_opening_balance += opening_balance
+        # total_closing_balance += closing_balance
+    
+    # Recursively calculate for child control accounts
+    child_accounts = Category.objects.filter(Control_Account=account)
+    for child_account in child_accounts:
+        opening_balance ,debit, credit, closing_balance = stock_calculate_account_debit_credit(child_account, open_accounts, from_date, as_of_date , branch_id_is , with_oc  , request=request)
+        total_debit += debit
+        total_credit += credit
+        total_opening_balance += opening_balance
+        # total_closing_balance += closing_balance
+    
+
+    if with_oc: 
+        total_closing_balance = total_opening_balance + total_debit - total_credit
+        return  abs(total_opening_balance),  abs(total_debit),  abs(total_credit), total_closing_balance
+    else:
+        balance = total_debit - total_credit
+        if balance >= 0:
+            total_debit = balance
+            total_credit = 0
+        else:
+            total_debit = 0
+            total_credit = abs(balance)
+
+        total_closing_balance = total_opening_balance + total_debit - total_credit
+        return abs(total_opening_balance) , total_debit, total_credit, total_closing_balance
+
+
+
+def stock_calculate_open_account_debit_credit(open_account=None, from_date=None, as_of_date=None, branch_id_is=None, type=None , with_oc=False , request=None):
+
+    if open_account and type is None:
+        qs = StockLadger.objects.filter(item=open_account)
+        create_opening_for = "Account"
+    else:
+        qs = open_account
+        get_store = data_filter_user_wise(request , CompanyUnits)
+        all_prod_balance = ProductMaster.objects.filter(unitlistproductmaster__unit__in=get_store).distinct()
+        create_opening_for = "All"
+        if branch_id_is:
+            all_prod_balance = all_prod_balance.filter(unitlistproductmaster__unit__id=branch_id_is)
+
+    if branch_id_is:
+        qs = qs.filter(Store__id=branch_id_is)
+
+    data = qs.aggregate(
+
+        opening_debit=Coalesce(Sum(
+            Case(
+                When(created_at__lt=from_date, then=F("Stock_In")),
+                output_field=models.FloatField()
+            )
+        ), Value(0)),
+
+        opening_credit=Coalesce(Sum(
+            Case(
+                When(created_at__lt=from_date, then=F("Stock_Out")),
+                output_field=models.FloatField()
+            )
+        ), Value(0)),
+
+        period_debit=Coalesce(Sum(
+            Case(
+                When(created_at__range=(from_date, as_of_date), then=F("Stock_In")),
+                output_field=models.FloatField()
+            )
+        ), Value(0)),
+
+        period_credit=Coalesce(Sum(
+            Case(
+                When(created_at__range=(from_date, as_of_date), then=F("Stock_Out")),
+                output_field=models.FloatField()
+            )
+        ), Value(0)),
+    )
+
+    if create_opening_for == "All":
+        total_direct_opening_bal = all_prod_balance.aggregate(total_direct_opening_bal=Coalesce(Sum('Opening_Balance'), Value(0)))
+        opening_balance = (
+            total_direct_opening_bal['total_direct_opening_bal']
+            + data['opening_debit']
+            - data['opening_credit']
+        )
+    else:
+        opening_balance = (
+            open_account.Opening_Balance
+            + data['opening_debit']
+            - data['opening_credit']
+        )
+
+    closing_balance = (
+        opening_balance
+        + data['period_debit']
+        - data['period_credit']
+    )
+
+
+    if with_oc: 
+        return (
+            float(abs(opening_balance)),
+            float(data['period_debit']),
+            float(data['period_credit']),
+            float(closing_balance)
+        )
+    else:
+        if create_opening_for == "All":
+            return float(abs(opening_balance)), float(data['period_debit']), float(data['period_credit']), float(closing_balance)
+        else:
+            balance = data['period_debit'] - data['period_credit']
+            if balance >= 0:
+                total_debit = balance
+                total_credit = 0
+            else:
+                total_debit = 0
+                total_credit = abs(balance)
+
+            return float(abs(opening_balance)) , total_debit, total_credit, float(closing_balance)
+    
 
 
 
@@ -2845,9 +3004,15 @@ from openpyxl.utils import get_column_letter
 def export_trail_balance(request):
     # Your JSON data
 
+
+
     get_com = Company.objects.first()
     
     request_data = accounts_tree_api(request)
+
+
+    include_zero = request.GET.get('include_zero' , 'true') == 'true'
+    With_Opeing_and_Closing = request.GET.get('show_balances', 'false') == 'true'
 
     data_parse = json.loads(request_data.content)
 
@@ -2857,7 +3022,7 @@ def export_trail_balance(request):
         return HttpResponse(data_parse)
 
     # Flatten the nested JSON data
-    flattened_data = flatten_data(data , data_parse)
+    flattened_data = flatten_data(data , data_parse , 0 , None , With_Opeing_and_Closing)
     
     # Create DataFrame
 
@@ -2878,8 +3043,11 @@ def export_trail_balance(request):
         worksheet = writer.sheets['Chart of Accounts']
 
         # Add header title
-       
-        worksheet.merge_cells('A1:F1')
+        if With_Opeing_and_Closing:
+            worksheet.merge_cells('A1:F1')
+        else:
+            worksheet.merge_cells('A1:D1')
+            
         title_cell = worksheet['A1']
         title_cell.value = f"{get_com.Company_Name} | Trial Balance Report | From :{data_parse['from_date']} - To:{data_parse['asOfdate']}"
         title_cell.font = Font(size=15, bold=True)
@@ -2893,22 +3061,30 @@ def export_trail_balance(request):
         worksheet.cell(row=total_row, column=1).font = Font(bold=True)
         worksheet.cell(row=total_row, column=1).alignment = Alignment(horizontal='right')
         
-        # Add total openig balance
-        worksheet.cell(row=total_row, column=3).value = data_parse['grand_opening_bal']
-        worksheet.cell(row=total_row, column=3).font = Font(bold=True)
+        if With_Opeing_and_Closing:
+            # Add total openig balance
+            worksheet.cell(row=total_row, column=3).value = data_parse['grand_opening_bal']
+            worksheet.cell(row=total_row, column=3).font = Font(bold=True)
+
+        if With_Opeing_and_Closing:
+            grand_debit_col_space_no = 4
+            grand_credit_col_space_no = 5
+        else:
+            grand_debit_col_space_no = 3
+            grand_credit_col_space_no = 4
 
         # Add total debit
-        worksheet.cell(row=total_row, column=4).value = data_parse['grand_debit']
-        worksheet.cell(row=total_row, column=4).font = Font(bold=True)
+        worksheet.cell(row=total_row, column=grand_debit_col_space_no).value = data_parse['grand_debit']
+        worksheet.cell(row=total_row, column=grand_debit_col_space_no).font = Font(bold=True)
         
         # Add total credit
-        worksheet.cell(row=total_row, column=5).value = data_parse['grand_credit']
-        worksheet.cell(row=total_row, column=5).font = Font(bold=True)
+        worksheet.cell(row=total_row, column=grand_credit_col_space_no).value = data_parse['grand_credit']
+        worksheet.cell(row=total_row, column=grand_credit_col_space_no).font = Font(bold=True)
 
-
-        # Add total closing balance
-        worksheet.cell(row=total_row, column=6).value = data_parse['grand_closing_balance']
-        worksheet.cell(row=total_row, column=6).font = Font(bold=True)
+        if With_Opeing_and_Closing:
+            # Add total closing balance
+            worksheet.cell(row=total_row, column=6).value = data_parse['grand_closing_balance']
+            worksheet.cell(row=total_row, column=6).font = Font(bold=True)
         
         # Format total row
         thin = Side(border_style='thin', color='000000')
@@ -2925,22 +3101,33 @@ def export_trail_balance(request):
 
 
 
-def flatten_data(accounts, data=None ,  level=0, flattened=None):
+def flatten_data(accounts, data=None ,  level=0, flattened=None ,  With_Opeing_and_Closing=True):
 
 
     if flattened is None:
         flattened = []
-        flattened.append({
-            'Account Title': "Account Title",
-            # 'Account Type': "Account_Type",
-            'Level': "Level",
-            "Opening Balance": "Opening Balance",
-            'Debit':"Debit",
-            'Credit': "Credit",
-            "Closing Balance": "Closing Balance",
-            # 'Balance': account['balance'],
-            # 'Is Open Account': account['is_open_account']
-        })
+        if With_Opeing_and_Closing:
+            flattened.append({
+                'Account Title': "Account Title",
+                # 'Account Type': "Account_Type",
+                'Level': "Level",
+                "Opening Balance": "Opening Balance",
+                'Debit':"Debit",
+                'Credit': "Credit",
+                "Closing Balance": "Closing Balance",
+                # 'Balance': account['balance'],
+                # 'Is Open Account': account['is_open_account']
+            })
+        else:
+            flattened.append({
+                'Account Title': "Account Title",
+                # 'Account Type': "Account_Type",
+                'Level': "Level",
+                'Debit':"Debit",
+                'Credit': "Credit",
+                # 'Balance': account['balance'],
+                # 'Is Open Account': account['is_open_account']
+            })
        
     for account in accounts:
         # Add current account
@@ -2948,21 +3135,195 @@ def flatten_data(accounts, data=None ,  level=0, flattened=None):
         for i in range(0 , level):
             spance_str += '-'
 
-        flattened.append({
-            'Account Title': f"{spance_str} {account['account_title']} | {account['account_code']}",
-            # 'Account Type': account['account_type'],
-            'Level': account['level'],
-            "Opening Balance": account['opening_balance'],
-            'Debit': account['debit'],
-            'Credit': account['credit'],
-            "Closing Balance": account['closing_balance'],
-            # 'Balance': account['balance'],
-            # 'Is Open Account': account['is_open_account']
-        })
+        if With_Opeing_and_Closing:
+
+            flattened.append({
+                'Account Title': f"{spance_str} {account['account_title']} | {account['account_code']}",
+                # 'Account Type': account['account_type'],
+                'Level': account['level'],
+                "Opening Balance": account['opening_balance'],
+                'Debit': account['debit'],
+                'Credit': account['credit'],
+                "Closing Balance": account['closing_balance'],
+                # 'Balance': account['balance'],
+                # 'Is Open Account': account['is_open_account']
+            })
+        else:
+            flattened.append({
+                'Account Title': f"{spance_str} {account['account_title']} | {account['account_code']}",
+                # 'Account Type': account['account_type'],
+                'Level': account['level'],
+                # "Opening Balance": account['opening_balance'],
+                'Debit': account['debit'],
+                'Credit': account['credit'],
+                # "Closing Balance": account['closing_balance'],
+                # 'Balance': account['balance'],
+                # 'Is Open Account': account['is_open_account']
+            })
+
         
         # Add children recursively
         if account['children']:
-            flatten_data(account['children'], data , level + 1, flattened)
+            flatten_data(account['children'], data , level + 1, flattened , With_Opeing_and_Closing)
+    
+    return flattened
+
+
+
+
+
+
+def export_stock_balance(request):
+    # Your JSON data
+
+
+
+    get_com = Company.objects.first()
+    
+    request_data = stock_accounts_tree_api(request)
+
+
+    include_zero = request.GET.get('include_zero' , 'true') == 'true'
+    With_Opeing_and_Closing = request.GET.get('show_balances', 'false') == 'true'
+
+    data_parse = json.loads(request_data.content)
+
+    if data_parse['success'] == True:
+        data = data_parse['data']
+    else:
+        return HttpResponse(data_parse)
+
+    # Flatten the nested JSON data
+    flattened_data = stock_flatten_data(data , data_parse , 0 , None , With_Opeing_and_Closing)
+    
+    # Create DataFrame
+
+    df = pd.DataFrame(flattened_data)
+
+    # Create Excel response
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = 'attachment; filename="Stock-Ledger-Summary-Report.xlsx"'
+    
+    # Write DataFrame to Excel
+    with pd.ExcelWriter(response, engine='openpyxl') as writer:
+        df.to_excel(writer, sheet_name='Stock Ledger Summary Reports', index=False)
+        
+        # Get the workbook and worksheet
+        workbook = writer.book
+        worksheet = writer.sheets['Stock Ledger Summary Reports']
+
+        # Add header title
+        if With_Opeing_and_Closing:
+            worksheet.merge_cells('A1:G1')
+        else:
+            worksheet.merge_cells('A1:D1')
+            
+        title_cell = worksheet['A1']
+        title_cell.value = f"{get_com.Company_Name} | Stock Summary Report | From :{data_parse['from_date']} - To:{data_parse['asOfdate']}"
+        title_cell.font = Font(size=15, bold=True)
+        title_cell.alignment = Alignment(horizontal='center', vertical='center')
+        
+        # Add total row
+        total_row = len(df) + 3  # +3 because we started from row 3 (header title + column headers + data offset)
+        
+        # Add "Total" label
+        worksheet.cell(row=total_row, column=1).value = "TOTAL"
+        worksheet.cell(row=total_row, column=1).font = Font(bold=True)
+        worksheet.cell(row=total_row, column=1).alignment = Alignment(horizontal='right')
+        
+        if With_Opeing_and_Closing:
+            # Add total openig balance
+            worksheet.cell(row=total_row, column=4).value = data_parse['grand_opening_bal']
+            worksheet.cell(row=total_row, column=4).font = Font(bold=True)
+
+        
+        if With_Opeing_and_Closing:
+            # Add total debit
+            worksheet.cell(row=total_row, column=5).value = data_parse['grand_debit']
+            worksheet.cell(row=total_row, column=5).font = Font(bold=True)
+            
+            # Add total credit
+            worksheet.cell(row=total_row, column=6).value = data_parse['grand_credit']
+            worksheet.cell(row=total_row, column=6).font = Font(bold=True)
+
+        if With_Opeing_and_Closing:
+            # Add total closing balance
+            worksheet.cell(row=total_row, column=7).value = data_parse['grand_closing_balance']
+            worksheet.cell(row=total_row, column=7).font = Font(bold=True)
+        else:
+            # Add total closing balance
+            worksheet.cell(row=total_row, column=4).value = data_parse['grand_closing_balance']
+            worksheet.cell(row=total_row, column=4).font = Font(bold=True)  
+        
+        # Format total row
+        thin = Side(border_style='thin', color='000000')
+        border = Border(top=thin, bottom=thin)
+        for col in range(1, 7):  # Columns A to G
+            worksheet.cell(row=total_row, column=col).border = border
+
+        
+        format_excel_sheet(worksheet, workbook)
+
+        # Apply formatting
+    
+    return response
+
+
+
+def stock_flatten_data(accounts, data=None ,  level=0, flattened=None ,  With_Opeing_and_Closing=True):
+
+
+    if flattened is None:
+        flattened = []
+        if With_Opeing_and_Closing:
+            flattened.append({
+                'Item Name': "Item Name",
+                'Unit': "Unit",
+                'Level': "Level",
+                "Opening Balance": "Opening Balance",
+                'Stock-In':"Stock-In",
+                'Stock-Out': "Stock-Out",
+                "Closing Balance": "Closing Balance",
+            })
+        else:
+            flattened.append({
+                'Item Name': "Item Name",
+                'Unit': "Unit",
+                'Level': "Level",
+                'Qty In Hand': "Qty In Hand",
+            })
+       
+    for account in accounts:
+        # Add current account
+        spance_str = ''
+        for i in range(0 , level):
+            spance_str += '-'
+
+        if With_Opeing_and_Closing:
+
+            flattened.append({
+                'Item Name': f"{spance_str} {account['account_title']} | {account['account_code']}",
+                'Unit': account['account_type'],
+                'Level': account['level'],
+                "Opening Balance": account['opening_balance'],
+                'Stock-In': account['debit'],
+                'Stock-Out': account['credit'],
+                "Closing Balance": account['closing_balance'],
+            })
+        else:
+            flattened.append({
+                'Item Name': f"{spance_str} {account['account_title']} | {account['account_code']}",
+                'Unit': account['account_type'],
+                'Level': account['level'],
+                "Qty In Hand": account['closing_balance'],
+            })
+
+        
+        # Add children recursively
+        if account['children']:
+            stock_flatten_data(account['children'], data , level + 1, flattened , With_Opeing_and_Closing)
     
     return flattened
 
@@ -3005,7 +3366,7 @@ def format_excel_sheet(worksheet, workbook):
     # Find column index of "Account Type"
     col_idx = None
     for cell in worksheet[2]:  # header row
-        if cell.value == "Account Title":
+        if cell.value == "Account Title" or cell.value == "Item Name":
             col_idx = cell.column
             break
     if not col_idx:
@@ -4539,3 +4900,54 @@ def auto_update_payment_fun(request):
         return HttpResponse(f"Run Success  {params}")
     else:
         return redirect('/')
+
+
+
+
+
+
+
+
+
+from app.stock_report import store_stock_report
+import openpyxl
+# from weasyprint import HTML
+
+
+def stock_report_view(request):
+
+    date = request.GET.get("date")
+    branch = request.GET.get("branch")
+    category = request.GET.get("category")
+    search = request.GET.get('search' , '')
+
+    if branch:
+        branch = int(branch)
+        get_branch = Branche.objects.get(id=branch)
+    else:
+        get_branch = None
+    
+    if category:
+        category = int(category)
+        get_cate = Category.objects.get(id=category)
+    else:
+        get_cate = None
+
+    report, stores, overall_total = store_stock_report(request , date, branch, category , search)
+
+    context = {
+        "report": report,
+        "stores": stores,
+        "overall_total": overall_total,
+        "branches": data_filter_branch_data(request),
+        "categories": Category.objects.all(),
+        'as_of_date':date,
+        'branch':branch,
+        'category':category,
+        'search':search,
+        'get_branch':get_branch,
+        'get_cate':get_cate,
+    }
+
+    return render(request, "admin/stock_report.html", context)
+

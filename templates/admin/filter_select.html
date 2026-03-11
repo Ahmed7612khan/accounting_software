@@ -66,14 +66,20 @@
     <option {% if request.path == '/api/je-report/' %} selected {% endif %}  value="/api/je-report/">JE-Reports</option>
     <option {% if request.path == '/api/accounts-tree/' %} selected {% endif %}  value="/api/accounts-tree/">Trial Balance Reports</option>
 
+    <option {% if request.path == '/api/stock-accounts-tree/' %} selected {% endif %}  value="/api/stock-accounts-tree/">Stock Summary Reports</option>
+
+    <option {% if request.path == '/api/stock-report/' %} selected {% endif %}  value="/api/stock-report/">Store Wise Stock Reports</option>
+
+    
+
     <option {% if request.path == '/api/reports/profit-loss/' %} selected {% endif %}  value="/api/reports/profit-loss/">Profit and Loss Report</option>
 
 
     <option {% if request.path == '/api/reports/balance-sheet/' %} selected {% endif %}  value="/api/reports/balance-sheet/">Balance Sheet Reports</option>
 
 
-    {% if invoice_method == "FIFO" or  invoice_method == "LIFO" %}
     <option {% if request.path == '/api/shipper_invoice/' %} selected {% endif %}  value="/api/shipper_invoice/">Invoice Reports</option>
+    {% if invoice_method == "FIFO" or  invoice_method == "LIFO" %}
     
     {% endif %}
     
