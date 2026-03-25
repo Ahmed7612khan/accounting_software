@@ -35,6 +35,10 @@ from django.db.models import Sum, F, DecimalField, ExpressionWrapper, Q , Value,
 from django.db.models.functions import Coalesce
 from django.db.models import Func
 
+
+DEVELOPED_BY = "IEPS NETWORK"
+DEVELOPED_BY_URL = "https://iepsnetwork.com/"
+
 def create_request(url):
     factory = RequestFactory()
     request = factory.get(url)
@@ -2240,7 +2244,7 @@ class PurchaseInvoice(models.Model):
 
     def INVOICE_PRINT(self):
         if self.id:
-            return mark_safe(f'<div class="invoice_view_btn"><a target="_blank" href="/purchase-invoice-view/{self.id}/"> <i class="fa fa-file-pdf" aria-hidden="true"></i> View Invoice </a></div>')
+            return mark_safe(f'<div class="invoice_view_btn"><a target="_blank" href="/api/print-invoice/{self.id}/purchaseinvoice/pdf"> <i class="fa fa-file-pdf" aria-hidden="true"></i> View Invoice </a></div>')
         else:
             return mark_safe('------')
         
@@ -2578,10 +2582,11 @@ class SaleInvoice(models.Model):
 
     def INVOICE_PRINT(self):
         if self.id:
-            return mark_safe(f'<div class="invoice_view_btn"><a target="_blank" href="/purchase-invoice-view/{self.id}/"> <i class="fa fa-file-pdf" aria-hidden="true"></i> View Invoice </a></div>')
+            return mark_safe(f'<div class="invoice_view_btn"><a target="_blank" href="/api/print-invoice/{self.id}/saleinvoice/pdf/"> <i class="fa fa-file-pdf" aria-hidden="true"></i> View Invoice </a></div>')
         else:
             return mark_safe('------')
-        
+
+
     
     def INVOICE_TYPE(self):
         if self.Invoice_Type == 'SALE RETURN':

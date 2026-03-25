@@ -22,7 +22,16 @@ $(document).ready(function() {
         },1000)
      
 
+        document.querySelectorAll('input[type="number"]').forEach(function(input){
+        input.addEventListener("blur", function(){
+                if(this.value.trim() === ""){
+                    this.value = 0;
+                }
+            });
+        });
+
         
+
         
     
 

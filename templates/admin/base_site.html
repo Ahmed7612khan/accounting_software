@@ -27,11 +27,53 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 
+  <script>
+
+    document.addEventListener("DOMContentLoaded", function () {
+
+    document.querySelectorAll("form").forEach(function(form){
+
+        form.addEventListener("submit", function(e){
+
+            if(form.classList.contains("form-submitted")){
+                e.preventDefault();
+                return false;
+            }
+
+            form.classList.add("form-submitted");
+
+            var buttons = form.querySelectorAll(
+                'button[type="submit"], input[type="submit"] ,button'
+            );
+
+            buttons.forEach(function(btn){
+
+                btn.style.pointerEvents = "none"; // disable click
+                btn.style.opacity = "0.5"; // visual disabled
+                btn.dataset.originalText = btn.value || btn.innerText;
+
+               
+
+            });
+
+        });
+
+    });
+
+});
+
+  </script>
+
+
   <style>
     :root {
               --web_color_var: {{web_color}};
               --web_color_tranf : {{web_color}}{{hls}};
       }
+
+      :disabled {
+            opacity: 0.5;
+        }
 </style>
   
  

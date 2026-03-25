@@ -25,7 +25,7 @@
 {% endblock %} {% block content %}
 
 <div class="container">
-  <form action="/api/purchaseinvoice_add/?invoice_type={{get_invoice_type}}" method="post" enctype="multipart/form-data">
+  <form action="/api/purchaseinvoice_add/?invoice_type={{get_invoice_type}}" method="post" enctype="multipart/form-data" id="main_form">
     {% csrf_token %}
     <div class="row">
       <div class="col-md-12">
@@ -253,7 +253,7 @@
                       <td>
                         <div class="items">
 
-                          <select class="unit_select" style="height: 36px" name="store_name" data-rowid="1" id="items_store_id_1" required>
+                          <select class="unit_select store_select" style="height: 36px" name="store_name" data-rowid="1" id="items_store_id_1" required>
                             <option value="" selected disabled>
                               ---------
                             </option>
@@ -267,16 +267,13 @@
 
                       <td>
                         <div class="color_td">
-                          <select style="height: 36px" class="product_td_inp product_code_select_change" data-rowid="1" name="product" id="product_name_id_1">
+                          <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="1" name="product" id="product_name_id_1">
                             <option value="" selected disabled>
                               ---------
                             </option>
-                            {% for i in all_product %}
-                            <option value="{{i.id}}" >
-                              {{i.item_name}} | {{i.Code}}
-                            </option>
-                            {% endfor %}
+                    
                           </select>
+
 
                           <input type="hidden" id="sale_tax_per_val_id_1" value="0">
 
@@ -530,7 +527,7 @@ let add_more_table = `
                   <td>
                     <div class="items">
 
-                      <select class="unit_select" style="height: 36px" name="store_name" data-rowid="${length + 1}" id="items_store_id_${length + 1}" required>
+                      <select class="unit_select store_select" style="height: 36px" name="store_name" data-rowid="${length + 1}" id="items_store_id_${length + 1}" required>
                         <option value="" selected disabled>
                           ---------
                         </option>
@@ -544,15 +541,11 @@ let add_more_table = `
 
                   <td>
                     <div class="color_td">
-                      <select style="height: 36px" class="product_td_inp product_code_select_change" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}">
+                      <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}">
                         <option value="" selected disabled>
                           ---------
                         </option>
-                        {% for i in all_product %}
-                        <option value="{{i.id}}">
-                          {{i.item_name}} | {{i.Code}}
-                        </option>
-                        {% endfor %}
+                        
                       </select>
 
                       <input type="hidden" id="sale_tax_per_val_id_${length + 1}" value="0">
@@ -654,6 +647,47 @@ $(`#product_name_id_${length + 1}`).select2();
 
 
 }
+
+
+
+</script>
+
+
+<script>
+
+
+  $(document).on('change', '.store_select', function(){
+
+    var store_id = $(this).val();
+    var row = $(this).closest('tr');
+    var product_select = row.find('.product_select');
+
+    if(store_id == ""){
+        product_select.html('<option value="">---------</option>');
+        return;
+    }
+
+    $.ajax({
+        url: "/api/ajax/get-store-products/",
+        data:{
+            store_id: store_id
+        },
+        success: function(data){
+
+            var options = '<option value="">Select Product</option>';
+
+            data.products.forEach(function(p){
+                options += `<option value="${p.id}">
+                            ${p.name} | ${p.code}
+                           </option>`;
+            });
+
+            product_select.html(options);
+
+        }
+    });
+
+});
 
 
 

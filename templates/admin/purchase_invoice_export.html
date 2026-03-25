@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+{% load humanize %}
+<html>
+<head>
+<meta charset="utf-8">
+
+<title>{{main_invoice.Party.Account_Name}}-Invoice-No-{{invoice_number}}</title>
+
+<style>
+
+body{
+font-family: Arial;
+font-size:12px;
+    width: 8.27in;
+    margin: auto;
+}
+
+p{
+    margin:0px;
+}
+
+h2{
+    margin:0px;
+}
+
+.invoice_container{
+width:100%;
+}
+
+.invoice_header{
+width:100%;
+}
+
+.logo img{
+height:60px;
+}
+
+.company_name{
+font-size:18px;
+font-weight:bold;
+}
+
+table{
+width:100%;
+border-collapse: collapse;
+margin-top:10px;
+}
+
+table th{
+background:#f2f2f2;
+}
+
+table th, table td{
+border:1px solid #ccc;
+padding:5px;
+font-size:11px;
+
+}
+
+table th{
+ background: {{main_company.Color}};
+}
+.total_table{
+width:300px;
+margin-top:20px;
+margin-left:auto;
+}
+
+.total_table td{
+border:1px solid #ccc;
+padding:6px;
+}
+
+.grand_total{
+font-size:20px;
+font-weight:bold;
+margin-top:10px;
+text-align:right;
+}
+
+
+.party_details {
+    width: 200px;
+    padding: 5px 5px;
+    margin: 4px 0px;
+    font-size: 16px;
+    font-weight: bold;
+    background: {{main_company.Color}};
+}
+
+.party_details_col {
+    font-size: 13px;
+    margin: 5px 0px;
+}
+
+
+.main_invoice_number {
+    font-size: 18px;
+}
+
+.notes {
+    border: 1px solid #cccccc;
+    height: 84px;
+}
+
+p.note_title {
+    padding: 5px 4px;
+    text-align: justify;
+    background: {{main_company.Color}};
+}
+
+.note_text {
+    text-align: justify;
+    padding: 5px 6px;
+}
+
+
+.thnak {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.footer_details {
+    text-align: center;
+}
+
+.water_mark a {
+    margin: 5px 0px;
+    display: block;
+    color: #d30000;
+    font-weight: bold;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="invoice_container">
+
+<table width="100%">
+<tr>
+
+<td width="60%">
+<div class="logo">
+<img src="{{logo_url}}">
+</div>
+
+<div class="party_details">Party Details</div>
+<div class="party_details_col">Name : {% if party.Account_Name %} {{party.Account_Name}} {% else %} N/A {% endif %} </div>
+<div class="party_details_col">Phone : {% if party.Phone %} {{party.Phone}} {% else %} N/A {% endif %} </div>
+
+<div class="party_details_col">Company Name : {% if party.Business_Name %} {{party.Business_Name}} {% else %} N/A {% endif %} </div>
+
+<div class="party_details_col">Address : {% if party.Address %} {{party.Address}} {% else %} N/A {% endif %} </div>
+</td>
+
+<td width="40%" align="right">
+
+<h2 style="color:red">{{invoice_type}} INVOICE</h2>
+
+<p>
+<div class="main_invoice_number">Invoice No : #{{invoice_number}}</div> <br>
+
+{% if inv_obj_type == "purchaseinvoice" %}
+Vendor ID : #{{party.Code}}  <br>
+{% else %}
+Customer ID : #{{party.Code}}  <br>
+{% endif %}
+Date : {{invoice_date}} <br>
+Due Date : {{main_invoice.invoice_due_date}} <br>
+Generate by: {{request.user.username}} <br>
+</p>
+
+<div class="notes">
+
+    <p class="note_title">Special Notes and Instructions</p>
+    <div class="note_text">
+        {% if main_invoice.Comments  %} {{main_invoice.Comments}} {% else %} N/A {% endif %}
+    </div>
+
+</div>
+
+</td>
+
+</tr>
+</table>
+
+<hr>
+
+<p>
+<b>Items Details</b>
+</p>
+
+<table>
+
+<thead>
+
+<tr>
+<!-- <th>Store</th> -->
+<th>Product</th>
+<th>Qty Primary</th>
+{% comment %} <th>UOM Primary</th> {% endcomment %}
+{% comment %} <th>Qty Sec</th> {% endcomment %}
+{% comment %} <th>UOM Sec</th> {% endcomment %}
+<th>Rate</th>
+<th>Gross</th>
+{% comment %} <th>Disc %</th> {% endcomment %}
+<th>Disc Amt</th>
+{% comment %} <th>Val Excl</th> {% endcomment %}
+{% comment %} <th>Tax %</th> {% endcomment %}
+<th>Tax Amt</th>
+<th>Net</th>
+</tr>
+
+</thead>
+
+<tbody>
+
+{% for i in items %}
+
+<tr>
+
+<!-- <td>{{i.Store}}</td> -->
+<td>{{i.Product.Code}} | {{i.Product.item_name}}</td>
+<td>{{i.Quantity_Primary}} {{i.UOM_Primary}}</td>
+{% comment %} <td>{{i.Quantity_Sec}}</td>
+<td>{{i.UOM_Sec}}</td> {% endcomment %}
+<td>{{i.Rate|intcomma}}</td>
+<td>{{i.Total_Gross_Amount}}</td>
+{% comment %} <td>{{i.Discount_Percentage}}</td> {% endcomment %}
+<td>{{i.Total_Discount_Amount}}</td>
+{% comment %} <td>{{i.Total_Val_Excl_Sale_Tax}}</td> {% endcomment %}
+{% comment %} <td>{{i.Sale_Tax_Percentage}}</td> {% endcomment %}
+<td>{{i.Total_Sale_tax_Amount}}</td>
+<td>{{i.Total_Net_total}}</td>
+
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+<table class="total_table">
+
+<tr>
+    <td>Gross Total</td>
+    <td>{{gross_total}}</td>
+</tr>
+
+<tr>
+    <td>Discount Total</td>
+    <td>{{disc_total}}</td>
+</tr>
+
+<tr>
+    <td>Sale Tax Total</td>
+    <td>{{tax_total}}</td>
+</tr>
+
+</table>
+
+<div class="grand_total">
+
+Net Total : {{net_total}}
+
+</div>
+
+
+<div class="footer_details">
+    <div class="thnak">Thank You</div>
+    {% if main_invoice.Attachment %}
+    <div class="attechment">
+        <a href="/media/{{main_invoice.Attachment}}">Click to View Attachment</a>
+    </div>
+    {% endif %}
+    <hr>
+    <div class="company_details_footer">
+        <p>Address : {{main_company.address}}</p>
+        <p>Phone : {{main_company.contact_phone}} | Email : {{main_company.email}} | Website : {{main_company.doamin}}</p>
+    </div>
+    <div class="water_mark">
+        <a href="{{DEVELOPED_BY_URL}}" target="_blank">Developed By : {{DEVELOPED_BY}}</a>
+    </div>
+</div>
+
+</div>
+
+</body>
+
+
+<script>
+
+window.print()
+
+</script>
+
+</html>

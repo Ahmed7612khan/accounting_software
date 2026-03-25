@@ -1623,7 +1623,7 @@ custom_admin_site.register(ProductMaster , ProductMasterAdmin)
 
 class PurchaseInvoiceAdmin(admin.ModelAdmin):
 
-    list_display = ('Voucher_Number' , 'Party' , 'branche' , 'user' , 'Invoice_Amount' , 'invoice_date' , 'invoice_due_date' , 'INVOICE_TYPE' )
+    list_display = ('Voucher_Number' , 'INVOICE_PRINT' , 'Party' , 'branche' , 'user' , 'Invoice_Amount' , 'invoice_date' , 'invoice_due_date' , 'INVOICE_TYPE' )
     list_filter = ('Voucher_Number' , 'Party' ,  'Invoice_Type' , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
     search_fields = ('Voucher_Number' , 'Party__Account_Name' , 'Invoice_Type' )
 
@@ -1642,7 +1642,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
 
 
         all_stores =  data_filter_user_wise(request , CompanyUnits )
-        all_product = data_filter_user_wise(request , ProductMaster)
+        # all_product = data_filter_user_wise(request , ProductMaster)
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Vendor" , Status="Active")
         all_purchase_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Purchase" , Status="Active")
             
@@ -1658,7 +1658,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
 
         extra_context = {
             "all_stores":all_stores,
-            "all_product":all_product,
+            # "all_product":all_product,
             "all_vendors":all_vendors,
             "all_purchase_Ac":all_purchase_Ac,
             "invoice_number":invoice_number,
@@ -1677,7 +1677,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
 
 
         all_stores =  data_filter_user_wise(request , CompanyUnits )
-        all_product = data_filter_user_wise(request , ProductMaster)
+        # all_product = data_filter_user_wise(request , ProductMaster)
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Vendor" , Status="Active")
         all_purchase_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Purchase" , Status="Active")
         
@@ -1687,7 +1687,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         
         extra_context = {
             "all_stores":all_stores,
-            "all_product":all_product,
+            # "all_product":all_product,
             "all_vendors":all_vendors,
             "all_purchase_Ac":all_purchase_Ac,
             "invoice_number":invoice_number,
@@ -1821,7 +1821,7 @@ custom_action_with_modal_label.short_description = 'Print Address Label'
 
 class SaleInvoiceAdmin(admin.ModelAdmin):
 
-    list_display = ('Voucher_Number', 'Info' , 'Party'  , 'Status' , 'DELIVERY_RIDER' , 'Api_Sp_Type' ,  'TPL_Parcel_Status' , 'API_TRACKING_NO'  , 'branche' , 'user' , 'Invoice_Amount' , 'invoice_date' , 'invoice_due_date' , 'INVOICE_TYPE')
+    list_display = ('Voucher_Number', 'INVOICE_PRINT' , 'Info' , 'Party'  , 'Status' , 'DELIVERY_RIDER' , 'Api_Sp_Type' ,  'TPL_Parcel_Status' , 'API_TRACKING_NO'  , 'branche' , 'user' , 'Invoice_Amount' , 'invoice_date' , 'invoice_due_date' , 'INVOICE_TYPE')
     list_filter = ('Party' , 'DELIVERY_RIDER' , 'destination' ,  'Status', 'Invoice_Type' , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
     search_fields = ('Voucher_Number' , 'Party__Account_Name' , 'Invoice_Type' , 'Api_Tracking_No' )
     list_editable = ("DELIVERY_RIDER", "Api_Sp_Type")

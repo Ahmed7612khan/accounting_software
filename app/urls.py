@@ -102,4 +102,10 @@ urlpatterns = [
     path('reports/download/<str:report_type>/', views.download_report, name='download_report'),
 
 
+    path('ajax/get-store-products/', views.get_store_products, name='get_store_products'),
+
+    path("print-invoice/<int:pk>/<str:inv_type>/pdf/", views.print_invoice_pdf, name="print_invoice_pdf"),
+
+
+
 ]

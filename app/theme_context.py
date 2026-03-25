@@ -29,6 +29,7 @@ def ThemeContext(request):
             "Shipment_module_is":com.Shipment_module_is,
             "Payment_module_is":com.Payment_module_is,
             "POS_module_is":com.POS_module_is,
+            
         }
     else:
         params = {

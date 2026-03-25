@@ -4951,3 +4951,100 @@ def stock_report_view(request):
 
     return render(request, "admin/stock_report.html", context)
 
+
+
+from django.http import JsonResponse
+from .models import UnitListProductMaster
+
+def get_store_products(request):
+    store_id = request.GET.get('store_id')
+
+    products = UnitListProductMaster.objects.filter(
+        unit_id=store_id
+    ).select_related('product_master')
+
+    data = []
+
+    for p in products:
+        data.append({
+            "id": p.product_master.id,
+            "name": p.product_master.item_name,
+            "code": p.product_master.Code,
+            'stock': p.product_master.current_stock()
+        })
+
+    return JsonResponse({"products": data})
+
+
+
+
+
+
+def print_invoice_pdf(request, pk , inv_type):
+
+    try:
+        if inv_type == "purchaseinvoice":
+            invoice = PurchaseInvoice.objects.get(id=pk)
+            items = PurchaseInvoiceItem.objects.filter(inovice=invoice)
+        elif inv_type == "saleinvoice":
+            invoice = SaleInvoice.objects.get(id=pk)
+            items = SaleInvoiceItem.objects.filter(inovice=invoice)
+        else:
+            invoice = None
+            items = None
+
+    except Exception as e:
+        messages.error(request , f'Error: {e}')
+        return redirect('/')
+
+
+    if invoice:
+        pass
+    else:
+        messages.error(request , 'Invoice Not Found Please try again')
+        return redirect('/')
+
+
+    print(items , 'items')
+
+    template = get_template("admin/purchase_invoice_export.html")
+
+    context = {
+        "logo_url": request.build_absolute_uri(invoice.branche.Branch_Company.logo.url),
+        "com_name": invoice.branche.Branch_Company.Company_Name,
+        "com_address": invoice.branche.Branch_Company.address,
+
+        "invoice_type": invoice.Invoice_Type,
+        "invoice_number": invoice.Voucher_Number,
+        "invoice_date": invoice.invoice_date,
+        "main_invoice": invoice,
+        "main_company": invoice.branche.Branch_Company,
+        "DEVELOPED_BY":DEVELOPED_BY,
+        "DEVELOPED_BY_URL":DEVELOPED_BY_URL,
+
+        "party": invoice.Party,
+
+        "items": items,
+
+        "gross_total": invoice.Total_Get()['invoice_Gross_total'],
+        "disc_total": invoice.Total_Get()['invoice_Discount_Amount_Total'],
+        "tax_total": invoice.Total_Get()['invoice_Sale_Tax_Amount_Total'],
+        "net_total": invoice.Total_Get()['invoice_Net_Total'],
+
+        'inv_obj_type':inv_type
+    }
+
+    return render(request , "admin/purchase_invoice_export.html" , context)
+    # html = template.render(context)
+    
+
+    # response = HttpResponse(content_type='application/pdf')
+    # response['Content-Disposition'] = f'filename=invoice_{pk}.pdf'
+
+    # pisa.CreatePDF(html, dest=response)
+
+    # return response
+
+
+
+
