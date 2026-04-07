@@ -62,15 +62,19 @@
 <input type="hidden" id="webcolor" value="{{web_color}}">
 <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.2/css/all.css">
 <select  class="form-select" name="filter_models" id="filter_models" onchange="if (this.value) window.location.href=this.value">
- 
+    
+    <option {% if request.path == '/' %} selected {% endif %}  value="/">Main Dashboard</option>
     <option {% if request.path == '/api/je-report/' %} selected {% endif %}  value="/api/je-report/">JE-Reports</option>
+
     <option {% if request.path == '/api/accounts-tree/' %} selected {% endif %}  value="/api/accounts-tree/">Trial Balance Reports</option>
 
     <option {% if request.path == '/api/stock-accounts-tree/' %} selected {% endif %}  value="/api/stock-accounts-tree/">Stock Summary Reports</option>
 
-    <option {% if request.path == '/api/stock-report/' %} selected {% endif %}  value="/api/stock-report/">Store Wise Stock Reports</option>
+    <option {% if request.path == '/api/reports/stock-ledger/' %} selected {% endif %}  value="/api/reports/stock-ledger/">Stock Ledger Reports</option>
 
+    <option {% if request.path == '/api/stock-report/' %} selected {% endif %}  value="/api/stock-report/">Store Wise Stock Reports</option>
     
+    <option {% if request.path == '/api/demand-order-report/' %} selected {% endif %}  value="/api/demand-order-report/">Demand Order Reports</option>
 
     <option {% if request.path == '/api/reports/profit-loss/' %} selected {% endif %}  value="/api/reports/profit-loss/">Profit and Loss Report</option>
 
@@ -78,8 +82,8 @@
     <option {% if request.path == '/api/reports/balance-sheet/' %} selected {% endif %}  value="/api/reports/balance-sheet/">Balance Sheet Reports</option>
 
 
-    <option {% if request.path == '/api/shipper_invoice/' %} selected {% endif %}  value="/api/shipper_invoice/">Invoice Reports</option>
     {% if invoice_method == "FIFO" or  invoice_method == "LIFO" %}
+    <option {% if request.path == '/api/shipper_invoice/' %} selected {% endif %}  value="/api/shipper_invoice/">Invoice Reports</option>
     
     {% endif %}
     

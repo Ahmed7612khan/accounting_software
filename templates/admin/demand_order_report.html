@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+    {% load humanize %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Demand Order Report</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f0f2f5;
+            padding: 20px;
+        }
+        
+        /* Main Container - Two Column Layout */
+        .report-main {
+            max-width: 1600px;
+            margin: 0 auto;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        /* Left Sidebar - Filters */
+        .filters-sidebar {
+            flex: 0 0 280px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+        
+        /* Right Content - Report */
+        .report-content {
+            flex: 1;
+            min-width: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            overflow-x: auto;
+        }
+        
+        /* Filter Header */
+        .filter-header {
+            padding: 20px;
+            border-bottom: 1px solid #e9ecef;
+            background: var(--web_color_var);
+            border-radius: 12px 12px 0 0;
+            color: black;
+        }
+        
+        .filter-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #000000;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .filter-header h2 i {
+            font-style: normal;
+            font-size: 20px;
+        }
+        
+        /* Filter Form */
+        .filter-form {
+            padding: 20px;
+        }
+        
+        .filter-group {
+            margin-bottom: 18px;
+        }
+        
+        .filter-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 12px;
+            color: #495057;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .filter-group input,
+        .filter-group select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            background: #fff;
+        }
+        
+        .filter-group input:focus,
+        .filter-group select:focus {
+            outline: none;
+            border-color: var(--web_color_var);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        /* Filter Actions */
+        .filter-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 25px;
+        }
+        
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: var(--web_color_var);
+            color: rgb(0, 0, 0);
+            flex: 1;
+            text-align: center;
+        }
+        
+        .btn-primary:hover {
+            background: var(--web_color_var);;
+            transform: translateY(-1px);
+        }
+        
+        .btn-clear {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-clear:hover {
+            background: #5a6268;
+        }
+        
+        /* Report Header */
+        .report-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            background: #fff;
+            border-radius: 12px 12px 0 0;
+        }
+        
+        .report-header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            color: #2d3748;
+            margin: 0;
+        }
+        
+        /* Export Buttons */
+        .export-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-export-pdf {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-export-pdf:hover {
+            background: #c82333;
+        }
+        
+        .btn-export-excel {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-export-excel:hover {
+            background: #218838;
+        }
+        
+        /* Table Styles */
+        .table-wrapper {
+            overflow-x: auto;
+            padding: 0 24px 24px 24px;
+        }
+        
+        .product-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        
+        .product-table th,
+        .product-table td {
+            padding: 12px 10px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .product-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        .product-table tr:hover {
+            background: #f8f9fa;
+        }
+        
+        /* Demand Order Controls */
+        .demand-order-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .demand-order-value {
+            min-width: 50px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 14px;
+            color: #2d3748;
+        }
+        
+        .demand-order-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 18px;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-inc {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-inc:hover {
+            background: #218838;
+            transform: scale(1.05);
+        }
+        
+        .btn-dec {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-dec:hover {
+            background: #c82333;
+            transform: scale(1.05);
+        }
+        
+        .save-indicator {
+            font-size: 12px;
+            color: #28a745;
+            display: none;
+            font-weight: bold;
+        }
+        
+        .save-indicator.show {
+            display: inline-block;
+            animation: fadeInOut 1.5s ease;
+        }
+        
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: scale(0.8); }
+            20% { opacity: 1; transform: scale(1.2); }
+            80% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0.8); }
+        }
+        
+        /* Stock Badge */
+        .stock-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .stock-low {
+            background: #fee2e2;
+            color: #dc3545;
+        }
+        
+        .stock-normal {
+            background: #d4edda;
+            color: #28a745;
+        }
+        
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-top: 20px;
+            padding: 20px 24px;
+            border-top: 1px solid #e9ecef;
+            flex-wrap: wrap;
+        }
+        
+        .pagination a,
+        .pagination span {
+            padding: 8px 14px;
+            border: 1px solid #dee2e6;
+            text-decoration: none;
+            color: #667eea;
+            border-radius: 6px;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+        
+        .pagination a:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        
+        .pagination .current {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+        }
+        
+        .empty-state i {
+            font-size: 48px;
+            margin-bottom: 15px;
+            display: block;
+        }
+        
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            background: white;
+            padding: 10px;
+            border-radius: 50%;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Mobile Responsive */
+        @media (max-width: 992px) {
+            body {
+                padding: 10px;
+            }
+            
+            .report-main {
+                flex-direction: column;
+            }
+            
+            .filters-sidebar {
+                flex: auto;
+                position: static;
+                margin-bottom: 20px;
+            }
+            
+            .report-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .export-buttons {
+                width: 100%;
+            }
+            
+            .export-buttons .btn {
+                flex: 1;
+                text-align: center;
+                justify-content: center;
+            }
+            
+            .product-table th,
+            .product-table td {
+                padding: 10px 8px;
+                font-size: 12px;
+            }
+            
+            .demand-order-cell {
+                gap: 5px;
+            }
+            
+            .demand-order-btn {
+                width: 28px;
+                height: 28px;
+                font-size: 16px;
+            }
+            
+            .demand-order-value {
+                min-width: 40px;
+                font-size: 13px;
+            }
+        }
+        
+        @media (max-width: 640px) {
+            .filter-form {
+                padding: 15px;
+            }
+            
+            .table-wrapper {
+                padding: 0 15px 15px 15px;
+            }
+            
+            .product-table th,
+            .product-table td {
+                padding: 8px 6px;
+                font-size: 11px;
+            }
+            
+            .stock-badge {
+                padding: 2px 6px;
+                font-size: 10px;
+            }
+            
+            .demand-order-value {
+                min-width: 35px;
+            }
+        }
+        
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        
+        /* Small Stats */
+        .stats-info {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .stat-badge {
+            background: #e9ecef;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #495057;
+        }
+        
+        .stat-badge strong {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+    </div>
+    
+    <div class="report-main">
+        <!-- Left Sidebar - Filters -->
+        <div class="filters-sidebar">
+            <div class="filter-header">
+                <h2>
+                   Report Panel
+                </h2>
+            </div>
+            <form method="get" class="filter-form" id="filterForm">
+
+                
+                <div class="filter-group">
+                    <label for="report list" class="form-label">Reports List</label>
+                    {% include 'admin/filter_select.html' %}
+                </div>
+
+                 <div class="filter-group">
+                    <label>Purchase Party</label>
+                    <select name="purchase_party_filter">
+                        <option value="">All Parties</option>
+                        {% for party_id, party_name in purchase_parties %}
+                        <option value="{{ party_id }}" {% if purchase_party_filter == party_id|stringformat:"s" %}selected{% endif %}>
+                            {{ party_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label>Stock Status</label>
+                    <select name="low_stock_filter">
+                        <option value="">All Stock</option>
+                        <option value="true" {% if low_stock_filter == 'true' %}selected{% endif %}>Low Stock (≤ Reorder Level)</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label>Product Code</label>
+                    <input type="text" name="code_filter" value="{{ code_filter }}" placeholder="Enter product code...">
+                </div>
+                
+                <div class="filter-group">
+                    <label>Item Name</label>
+                    <input type="text" name="item_name_filter" value="{{ item_name_filter }}" placeholder="Enter item name...">
+                </div>
+                
+                <div class="filter-group">
+                    <label>Branch</label>
+                    <select name="branch_filter" id="branchFilter">
+                        <option value="">All Branches</option>
+                        {% for branch in branches %}
+                        <option value="{{ branch.id }}" {% if selected_branch_id == branch.id|stringformat:"s" %}selected{% endif %}>
+                            {{ branch.Branche_Name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label>Store</label>
+                    <select name="store_filter" id="storeFilter">
+                        <option value="">All Stores</option>
+                        {% for store in stores %}
+                        <option value="{{ store.id }}" {% if store_filter == store.id|stringformat:"s" %}selected{% endif %}>
+                            {{ store.unit_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+               
+                
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">Apply Filters</button>
+                    <a href="?clear=1" class="btn btn-clear">Clear</a>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Right Content - Report -->
+        <div class="report-content">
+            <div class="report-header">
+                <h1>📊 Demand Order Report</h1>
+                <div class="export-buttons">
+                    <a href="{% url 'export_demand_order_pdf' %}?{{ request.GET.urlencode }}" class="btn btn-export-pdf" id="exportPdfBtn">
+                        📄 Export PDF
+                    </a>
+                    <a href="{% url 'export_demand_order_excel' %}?{{ request.GET.urlencode }}" class="btn btn-export-excel" id="exportExcelBtn">
+                        📊 Export Excel
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Stats Row -->
+            <div class="table-wrapper">
+                <div class="stats-info">
+                    <span class="stat-badge">📦 Total Products: <strong>{{ products.paginator.count|intcomma }}</strong></span>
+                    {% if low_stock_filter == 'true' %}
+                    <span class="stat-badge" style="background: #fee2e2;">⚠️ Low Stock Filter Applied</span>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Products Table -->
+            <div class="table-wrapper">
+                <table class="product-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Code</th>
+                            <th>Item Name</th>
+                            <th>Primary UOM</th>
+                            <th>Current Stock</th>
+                            <th>Reorder Level</th>
+                            <th>Demand Order</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                        <tr data-product-id="{{ product.id }}">
+                            <td>{{ forloop.counter0|add:products.start_index }}</td>
+                            <td>{{ product.Code|default:"-" }}</td>
+                            <td style="max-width: 250px; word-break: break-word;">{{ product.item_name }}</td>
+                            <td>{{ product.pri_uom }}</td>
+                            <td>
+                                <span class="stock-badge {% if product.current_stock <= product.re_order_level %}stock-low{% else %}stock-normal{% endif %}">
+                                    {{ product.current_stock|intcomma }}
+                                </span>
+                            </td>
+                            <td>{{ product.re_order_level }}</td>
+                            <td>
+                                <div class="demand-order-cell">
+                                    <button class="demand-order-btn btn-dec" data-action="dec">−</button>
+                                    <span class="demand-order-value" data-field="demand_order">{{ product.demand_order }}</span>
+                                    <button class="demand-order-btn btn-inc" data-action="inc">+</button>
+                                    <span class="save-indicator">✓</span>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty-state">
+                                    <i>📭</i>
+                                    <p>No products found matching your criteria.</p>
+                                    <p style="font-size: 12px; margin-top: 10px;">Try adjusting your filters or <a href="?clear=1" style="color: #667eea;">clear all filters</a>.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination -->
+            {% if products.has_other_pages %}
+            <div class="pagination">
+                {% if products.has_previous %}
+                    <a href="?page=1{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">« First</a>
+                    <a href="?page={{ products.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Previous</a>
+                {% endif %}
+                
+                <span class="current">
+                    Page {{ products.number }} of {{ products.paginator.num_pages }}
+                </span>
+                
+                {% if products.has_next %}
+                    <a href="?page={{ products.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Next</a>
+                    <a href="?page={{ products.paginator.num_pages }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Last »</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        // Show/hide loading overlay
+        function showLoading() {
+            document.getElementById('loadingOverlay').style.display = 'flex';
+        }
+        
+        function hideLoading() {
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+        
+        // Handle export buttons with loading
+        document.getElementById('exportPdfBtn')?.addEventListener('click', function(e) {
+            showLoading();
+            setTimeout(hideLoading, 2000);
+        });
+        
+        document.getElementById('exportExcelBtn')?.addEventListener('click', function(e) {
+            showLoading();
+            setTimeout(hideLoading, 2000);
+        });
+        
+        // Handle increment/decrement buttons
+        document.addEventListener('DOMContentLoaded', function() {
+            const buttons = document.querySelectorAll('.demand-order-btn');
+            
+            async function updateDemandOrder(productId, newValue) {
+                const row = document.querySelector(`tr[data-product-id="${productId}"]`);
+                const saveIndicator = row.querySelector('.save-indicator');
+                
+                try {
+                    const response = await fetch('/api/demand-order-report/update-demand-order/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': getCookie('csrftoken')
+                        },
+                        body: JSON.stringify({
+                            product_id: productId,
+                            demand_order: newValue
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        saveIndicator.classList.add('show');
+                        setTimeout(() => {
+                            saveIndicator.classList.remove('show');
+                        }, 1500);
+                    } else {
+                        alert('Error: ' + data.message);
+                        const currentValue = row.querySelector('.demand-order-value');
+                        currentValue.textContent = currentValue.getAttribute('data-original-value');
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('Failed to update demand order');
+                }
+            }
+            
+            buttons.forEach(button => {
+                button.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const row = this.closest('tr');
+                    const productId = row.dataset.productId;
+                    const valueSpan = row.querySelector('.demand-order-value');
+                    let currentValue = parseInt(valueSpan.textContent) || 0;
+                    const action = this.dataset.action;
+                    
+                    let newValue;
+                    if (action === 'inc') {
+                        newValue = currentValue + 1;
+                    } else {
+                        newValue = Math.max(0, currentValue - 1);
+                    }
+                    
+                    if (newValue !== currentValue) {
+                        valueSpan.textContent = newValue;
+                        updateDemandOrder(productId, newValue);
+                    }
+                });
+            });
+            
+            // Handle branch filter change to load stores
+            const branchFilter = document.getElementById('branchFilter');
+            const storeFilter = document.getElementById('storeFilter');
+            
+            if (branchFilter) {
+                branchFilter.addEventListener('change', function() {
+                    const branchId = this.value;
+                    if (branchId) {
+                        fetch(`/api/demand-order-report/get-stores/?branch_id=${branchId}`)
+                            .then(response => response.json())
+                            .then(data => {
+                                storeFilter.innerHTML = '<option value="">All Stores</option>';
+                                data.stores.forEach(store => {
+                                    storeFilter.innerHTML += `<option value="${store.id}">${store.unit_name}</option>`;
+                                });
+                            })
+                            .catch(error => console.error('Error loading stores:', error));
+                    } else {
+                        storeFilter.innerHTML = '<option value="">All Stores</option>';
+                    }
+                });
+            }
+            
+            // Store original values
+            document.querySelectorAll('.demand-order-value').forEach(span => {
+                span.setAttribute('data-original-value', span.textContent);
+            });
+        });
+        
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        
+        // Clear filter handler
+        document.querySelector('.btn-clear')?.addEventListener('click', function(e) {
+            e.preventDefault();
+            window.location.href = window.location.pathname + '?clear=1';
+        });
+    </script>
+</body>
+</html>

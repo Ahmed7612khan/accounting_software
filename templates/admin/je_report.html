@@ -51,6 +51,15 @@
 
 
 
+.width_box {
+    width: 8.1in;
+    background: #f1f1f1;
+    height: 142px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 
         
     </style>
@@ -217,7 +226,10 @@
                                 </tr> 
                                
                             </tbody>
-    
+                            
+                            {% if account_list %}
+                              
+                    
                             {% for a in account_list %}
 
                           
@@ -296,6 +308,18 @@
                           
 
                             {% endfor %}
+
+                            {% else %}
+                            <div class="width_box">
+                                <p style="text-align: center;
+                                font-size: 16px;
+                                color: #252525;
+                                font-family: sans-serif;
+                                margin-top: 20px;"> No Records Found <br> <small>Select Date Filter to View Records</small> </p>
+                                
+                            </div>
+
+                             {% endif %}
                                 <tr><td colspan="7"></td></tr>
                                <tbody>
                                 <tr>

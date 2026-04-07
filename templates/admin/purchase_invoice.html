@@ -678,7 +678,7 @@ $(`#product_name_id_${length + 1}`).select2();
 
             data.products.forEach(function(p){
                 options += `<option value="${p.id}">
-                            ${p.name} | ${p.code}
+                            ${p.name} | ${p.code} | Stock: ${p.stock} ${p.uom}
                            </option>`;
             });
 

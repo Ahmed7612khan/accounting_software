@@ -103,8 +103,25 @@ urlpatterns = [
 
 
     path('ajax/get-store-products/', views.get_store_products, name='get_store_products'),
+    path('ajax/get-product-stock/', views.ProductStockAPIView.as_view(), name='get_product_stock'),
 
     path("print-invoice/<int:pk>/<str:inv_type>/pdf/", views.print_invoice_pdf, name="print_invoice_pdf"),
+
+
+    path("print-invoice/<int:pk>/<str:inv_type>/pdf/", views.print_invoice_pdf, name="print_invoice_pdf"),
+
+
+    path('demand-order-report/', views.demand_order_report, name='demand_order_report'),
+    path('demand-order-report/export/pdf/', views.export_demand_order_pdf, name='export_demand_order_pdf'),
+    path('demand-order-report/export/excel/', views.export_demand_order_excel, name='export_demand_order_excel'),
+    path('demand-order-report/update-demand-order/', views.update_demand_order, name='update_demand_order'),
+    path('demand-order-report/get-stores/', views.get_stores_by_branch, name='get_stores_by_branch'),
+
+    path('reports/stock-ledger/',views.stock_ledger_report, name='stock_ledger_report'),
+
+    path('reports/stock-ledger/export/excel/', views.stock_ledger_export_excel,name='stock_ledger_excel',),
+
+    path('reports/stock-ledger/export/pdf/',views.stock_ledger_export_pdf,name='stock_ledger_pdf',),
 
 
 

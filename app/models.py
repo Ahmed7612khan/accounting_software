@@ -84,7 +84,7 @@ class Round(Func):
 
 
 
-def filter_unpaid_invoice(Obj , inv_type , status="unpaid", **kwargs):
+def filter_unpaid_invoice(Obj , inv_type , request ,  status="unpaid", **kwargs):
     if inv_type == "Purchase":
         inv_item_child_model = "purchaseinvoiceitem"
     elif inv_type == "Sale":
@@ -92,9 +92,10 @@ def filter_unpaid_invoice(Obj , inv_type , status="unpaid", **kwargs):
     else:
         return None
     
+    qs_obj = data_filter_user_wise(request , Obj)
 
     invoices = (
-        Obj.objects.filter(**kwargs)
+        qs_obj.filter(**kwargs)
         .annotate(
 
             # 1) Item Level Calculations
@@ -151,10 +152,11 @@ def filter_unpaid_invoice(Obj , inv_type , status="unpaid", **kwargs):
     return invoices
 
 
-def filter_unpaid_shipment_invoice(Obj, status="unpaid", **kwargs):
+def filter_unpaid_shipment_invoice(Obj, request , status="unpaid", **kwargs):
 
+    qs_obj = data_filter_user_wise(request , Obj)
     invoices = (
-        Obj.objects.filter(**kwargs)
+        qs_obj.filter(**kwargs)
         .annotate(
             invoice_total=ExpressionWrapper(
                 Round(Sum('Total_Delivery_charges'), 2), 
@@ -246,9 +248,10 @@ from django.db.models import OuterRef, Subquery
 
 
 
-def filter_unpaid_adjustment_invoice(status="unpaid", **kwargs):
+def filter_unpaid_adjustment_invoice(request ,  status="unpaid", **kwargs):
 
     # 🔹 Subquery: total adjusted amount per invoice
+    
     adjusted_subquery = (
         AdjustmentInvoice.objects
         .filter(id=OuterRef('id'))
@@ -262,8 +265,9 @@ def filter_unpaid_adjustment_invoice(status="unpaid", **kwargs):
         .values('total')[:1]
     )
 
+    qs_obj = data_filter_user_wise(request , AdjustmentInvoice)
     invoices = (
-        AdjustmentInvoice.objects.filter(**kwargs)
+        qs_obj.filter(**kwargs)
 
         # 🔹 Bank / Cash Amount
         .annotate(
@@ -366,8 +370,15 @@ def get_change_message(old_obj, new_obj):
 
 def data_filter_user_wise(request , obj , **kwargs):
     if request.user.is_authenticated and request.user.is_staff and request.user.is_superuser == False:
+
+        
         try:
             get_emp = Employee.objects.get(user=request.user)
+
+            # ✅ Always full access for these models
+            if obj in [OpenAccount, ProductMaster , Accounts , Category , CompanyUnits , Department , Units , CurrencyList]:
+                return obj.objects.filter(**kwargs)
+            
             if get_emp.Data_Access == "Full Data":
                 filtered_qs = obj.objects.filter(**kwargs)
             elif get_emp.Data_Access == "City Data":
@@ -382,7 +393,6 @@ def data_filter_user_wise(request , obj , **kwargs):
 
     elif request.user.is_authenticated and request.user.is_staff and request.user.is_superuser == True:
         return obj.objects.filter(**kwargs)
-
 
 
 def data_filter_branch_data(request):
@@ -600,6 +610,7 @@ class Company(models.Model):
     invoice_method = models.CharField(choices=adjust_method ,  max_length=100 , default="FIFO")
     address = models.TextField(default='')
     Color = models.CharField(max_length=255 , default="#000")
+    Text_Color = models.CharField(max_length=255 , default="#fff" , blank=True, null=True)
     Fav_Icon = models.ImageField(upload_to="app/image", default=None , blank=True, null=True , max_length=1000)
     Invoice_Note = models.TextField(max_length=10000 ,  default="")
     AWB_design =  models.CharField(max_length=255 , choices=AWB_DESIGN , default="1")
@@ -886,95 +897,6 @@ class Units(models.Model):
 
 
 
-class ProductMaster(models.Model):
-    Code = models.CharField(max_length=255 , default="" , blank=True , null=True)
-    user = models.ForeignKey(User , on_delete=models.SET_NULL , default=None , blank=True , null=True)
-    branche = models.ForeignKey(Branche , on_delete=models.SET_DEFAULT , default=None , blank=True , null=True , verbose_name="Branch")
-    category = models.ForeignKey(Category, on_delete=models.CASCADE)
-    status = models.CharField( max_length=255 , choices=STATUS)
-    item_name = models.CharField(max_length=255)
-    pri_uom = models.ForeignKey(Units, on_delete=models.CASCADE , related_name='PriceUOM')
-    sec_uom = models.ForeignKey(Units, on_delete=models.CASCADE , related_name='SecUOM' , default=None , blank=True , null=True)
-    territory_uom = models.ForeignKey(Units, on_delete=models.CASCADE , related_name='TerritoryUOM' , default=None , blank=True , null=True )
-    price_list = models.CharField( max_length=255 , choices=PRICE_LIST)
-    Purchase_Price = models.FloatField(default=0 , verbose_name="Purchase Price")
-    sales_Price = models.FloatField(default=0 , verbose_name="Sale Price")
-    sales_tax = models.FloatField(default=0 , verbose_name="Sale Tax %")
-    discount = models.FloatField(default=0 , verbose_name="Discount %")
-    currency =  models.ForeignKey(CurrencyList , on_delete=models.SET_NULL , default=1 , blank=True , null=True )
-    Expiry = models.DateField(auto_now_add=False , default=None , null=True , blank=True)
-    min_stock = models.PositiveIntegerField(default=0)
-    max_stock = models.PositiveIntegerField(default=0)
-    Opening_Balance = models.IntegerField(default=0)
-    Closing_Balance = models.IntegerField(default=0)
-    re_order_level = models.FloatField(default=0)
-    slow_moving = models.BooleanField(default=False)
-    dead = models.BooleanField(default=False)
-    Item_Image = models.ImageField(upload_to="app/image" , max_length=10000 , default='app/image/default_img.jpg' , blank=True , null=True)
-    item_weight = models.FloatField(default=0.5)
-    date = models.DateTimeField(auto_now_add=True , null=True , blank=True)
-
-
-    def __str__(self):
-        return self.item_name
-    
-    class Meta:
-        verbose_name_plural = 'Product Master'
-
-
-    def current_stock(self):
-        # Calculate current stock from StockLadger
-        stock_entries = StockLadger.objects.filter(item=self)
-        stock_in = stock_entries.aggregate(total_in=Sum('Stock_In'))['total_in'] or 0
-        stock_out = stock_entries.aggregate(total_out=Sum('Stock_Out'))['total_out'] or 0
-        
-        # Calculate current stock: Opening_Balance + Stock_In - Stock_Out
-        _current_stock = self.Opening_Balance + stock_in - stock_out
-
-        return _current_stock
-
-
-    def save(self , *args , **kwargs):
-        if self.Code:
-            pass
-        else:
-            count_cate_obj = Category.objects.filter(Control_Account=self.category).count()
-            count_prodMaster_obj = ProductMaster.objects.filter(category=self.category).count()
-            self.Code = settings.self_code_gen(self.category.Code , count_cate_obj+count_prodMaster_obj)
-
-        super(ProductMaster , self).save(*args , **kwargs)
-
-
-# Create your models here.
-
-
-
-class UnitListProductMaster(models.Model):
-    unit = models.ForeignKey(CompanyUnits , on_delete=models.CASCADE  , default=None , blank=True , null=True)
-    product_master = models.ForeignKey(ProductMaster , on_delete=models.CASCADE)
-    date = models.DateField(auto_now_add=True)
-
-    def __str__(self):
-        return self.unit.unit_name
-    
-    class Meta:
-        verbose_name_plural = 'Unit List'
-
-
-
-class DepartmentListProductMaster(models.Model):
-    department = models.ForeignKey(Department , on_delete=models.CASCADE  , default=None , blank=True , null=True)
-    product_master = models.ForeignKey(ProductMaster , on_delete=models.CASCADE)
-    date = models.DateField(auto_now_add=True)
-
-    def __str__(self):
-        return self.department.department_name
-    
-    class Meta:
-        verbose_name_plural = 'Department List'
-
-
-
 ACCOUNT_TYPE = (
     ('Assets' , 'Assets'),
     ('Liabilities' , 'Liabilities'),
@@ -1163,6 +1085,102 @@ class OpenAccount(models.Model):
     
     class Meta:
         verbose_name_plural = 'Open Accounts'
+
+
+
+
+
+
+class ProductMaster(models.Model):
+    Code = models.CharField(max_length=255 , default="" , blank=True , null=True)
+    user = models.ForeignKey(User , on_delete=models.SET_NULL , default=None , blank=True , null=True)
+    branche = models.ForeignKey(Branche , on_delete=models.SET_DEFAULT , default=None , blank=True , null=True , verbose_name="Branch")
+    category = models.ForeignKey(Category, on_delete=models.CASCADE)
+    status = models.CharField( max_length=255 , choices=STATUS)
+    item_name = models.CharField(max_length=255)
+    pri_uom = models.ForeignKey(Units, on_delete=models.CASCADE , related_name='PriceUOM')
+    sec_uom = models.ForeignKey(Units, on_delete=models.CASCADE , related_name='SecUOM' , default=None , blank=True , null=True)
+    territory_uom = models.ForeignKey(Units, on_delete=models.CASCADE , related_name='TerritoryUOM' , default=None , blank=True , null=True )
+    price_list = models.CharField( max_length=255 , choices=PRICE_LIST)
+    Purchase_Price = models.FloatField(default=0 , verbose_name="Purchase Price")
+    sales_Price = models.FloatField(default=0 , verbose_name="Sale Price")
+    sales_tax = models.FloatField(default=0 , verbose_name="Sale Tax %")
+    discount = models.FloatField(default=0 , verbose_name="Discount %")
+    currency =  models.ForeignKey(CurrencyList , on_delete=models.SET_NULL , default=1 , blank=True , null=True )
+    Expiry = models.DateField(auto_now_add=False , default=None , null=True , blank=True)
+    purchase_party = models.ForeignKey(OpenAccount, on_delete=models.SET_NULL , default=None , blank=True , null=True)
+    min_stock = models.PositiveIntegerField(default=0)
+    max_stock = models.PositiveIntegerField(default=0)
+    Opening_Balance = models.IntegerField(default=0)
+    Closing_Balance = models.IntegerField(default=0)
+    re_order_level = models.FloatField(default=0)
+    demand_order = models.IntegerField(default=0)
+    slow_moving = models.BooleanField(default=False)
+    dead = models.BooleanField(default=False)
+    Item_Image = models.ImageField(upload_to="app/image" , max_length=10000 , default='app/image/default_img.jpg' , blank=True , null=True)
+    item_weight = models.FloatField(default=0.5)
+    date = models.DateTimeField(auto_now_add=True , null=True , blank=True)
+
+
+    def __str__(self):
+        return self.item_name
+    
+    class Meta:
+        verbose_name_plural = 'Product Master'
+
+
+    def current_stock(self):
+        # Calculate current stock from StockLadger
+        stock_entries = StockLadger.objects.filter(item=self)
+        stock_in = stock_entries.aggregate(total_in=Sum('Stock_In'))['total_in'] or 0
+        stock_out = stock_entries.aggregate(total_out=Sum('Stock_Out'))['total_out'] or 0
+        
+        # Calculate current stock: Opening_Balance + Stock_In - Stock_Out
+        _current_stock = self.Opening_Balance + stock_in - stock_out
+
+        return _current_stock
+
+
+    def save(self , *args , **kwargs):
+        if self.Code:
+            pass
+        else:
+            count_cate_obj = Category.objects.filter(Control_Account=self.category).count()
+            count_prodMaster_obj = ProductMaster.objects.filter(category=self.category).count()
+            self.Code = settings.self_code_gen(self.category.Code , count_cate_obj+count_prodMaster_obj)
+
+        super(ProductMaster , self).save(*args , **kwargs)
+
+
+# Create your models here.
+
+
+
+class UnitListProductMaster(models.Model):
+    unit = models.ForeignKey(CompanyUnits , on_delete=models.CASCADE  , default=None , blank=True , null=True)
+    product_master = models.ForeignKey(ProductMaster , on_delete=models.CASCADE)
+    date = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        return self.unit.unit_name
+    
+    class Meta:
+        verbose_name_plural = 'Unit List'
+
+
+
+class DepartmentListProductMaster(models.Model):
+    department = models.ForeignKey(Department , on_delete=models.CASCADE  , default=None , blank=True , null=True)
+    product_master = models.ForeignKey(ProductMaster , on_delete=models.CASCADE)
+    date = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        return self.department.department_name
+    
+    class Meta:
+        verbose_name_plural = 'Department List'
+
+
 
 
 

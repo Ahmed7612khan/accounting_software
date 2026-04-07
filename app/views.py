@@ -676,11 +676,11 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
         get_all_open_acc = data_filter_user_wise(request , OpenAccount , Status="Active") 
 
         if get_trans.account.Account_type  == "Vendor":
-            all_unpaid_invoice = filter_unpaid_invoice(PurchaseInvoice , "Purchase" ,  Party=get_trans.account)
+            all_unpaid_invoice = filter_unpaid_invoice(PurchaseInvoice , "Purchase" ,  request ,  Party=get_trans.account)
             invo_type = "PurchaseInvoice"
 
         elif get_trans.account.Account_type  == "Customer":
-            all_unpaid_invoice = filter_unpaid_invoice(SaleInvoice , "Sale", Party=get_trans.account)
+            all_unpaid_invoice = filter_unpaid_invoice(SaleInvoice , "Sale",  request , Party=get_trans.account)
             invo_type = "SaleInvoice"
 
         else:
@@ -688,9 +688,9 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
             invo_type = ""
 
 
-        get_all_unpaid_adjustment = filter_unpaid_adjustment_invoice(party_of_adjustment=get_trans.account , adjust_type="Advance")
+        get_all_unpaid_adjustment = filter_unpaid_adjustment_invoice(request ,  status="unpaid",party_of_adjustment=get_trans.account , adjust_type="Advance")
 
-        get_all_unpaid_shipemt = filter_unpaid_shipment_invoice(Shipment , customer=get_trans.account)
+        get_all_unpaid_shipemt = filter_unpaid_shipment_invoice(Shipment ,  request ,  status="unpaid", customer=get_trans.account)
 
         all_unpaid_invoice = all_unpaid_invoice.annotate(sort_date=F('invoice_date'))
         get_all_unpaid_adjustment = get_all_unpaid_adjustment.annotate(sort_date=F('date'))
@@ -1005,13 +1005,14 @@ def invoice_aging_reports(request):
     get_all_open_acc_branch = data_filter_branch_data(request) 
 
     if get_party:
-        all_purchase_unpaid_invoice = filter_unpaid_invoice(PurchaseInvoice ,  "Purchase" , status=invoice_status, **invoice_filters).filter(Q(Voucher_Number__icontains=search_query) | Q(Comments__icontains=search_query))
-        all_sale_unpaid_invoice = filter_unpaid_invoice(SaleInvoice , "Sale" ,  status=invoice_status, **invoice_filters).filter(Q(Voucher_Number__icontains=search_query) | Q(Comments__icontains=search_query))
+        all_purchase_unpaid_invoice = filter_unpaid_invoice(PurchaseInvoice ,  "Purchase" , request , status=invoice_status,  **invoice_filters).filter(Q(Voucher_Number__icontains=search_query) | Q(Comments__icontains=search_query))
+
+        all_sale_unpaid_invoice = filter_unpaid_invoice(SaleInvoice , "Sale" , request ,  status=invoice_status, **invoice_filters).filter(Q(Voucher_Number__icontains=search_query) | Q(Comments__icontains=search_query))
     
 
-        get_all_unpaid_adjustment = filter_unpaid_adjustment_invoice(status=invoice_status, adjust_type="Advance" , **adjustment_filters).filter(Q(voucher_number__icontains=search_query))
+        get_all_unpaid_adjustment = filter_unpaid_adjustment_invoice(request , status=invoice_status, adjust_type="Advance" , **adjustment_filters).filter(Q(voucher_number__icontains=search_query))
 
-        get_all_unpaid_shipemt = filter_unpaid_shipment_invoice(Shipment , status=invoice_status, **shipment_filters).filter(Q(AWB_Number__icontains=search_query) | Q(CN_NUMBER__icontains=search_query) )
+        get_all_unpaid_shipemt = filter_unpaid_shipment_invoice(Shipment , request ,  status=invoice_status, **shipment_filters).filter(Q(AWB_Number__icontains=search_query) | Q(CN_NUMBER__icontains=search_query) )
 
         all_purchase_unpaid_invoice = all_purchase_unpaid_invoice.annotate(sort_date=F('invoice_date'))
         all_sale_unpaid_invoice = all_sale_unpaid_invoice.annotate(sort_date=F('invoice_date'))
@@ -1392,7 +1393,7 @@ def je_report(request):
                 for i in all_acc_form_qs:
                     opening_bal = i.Open_Balance(form_date_obj.date())
                     filter_all_je_account_wise = data_filter_user_wise(request , JournalEntry , account=i)
-                    filter_je_data = JeReportFilter(request.GET , queryset=filter_all_je_account_wise.order_by('created_at'))
+                    filter_je_data = JeReportFilter(request.GET , queryset=filter_all_je_account_wise.order_by('created_at') ,  request=request)
                     acc = OpenAccount.objects.filter(id=i.id).last()
                     acc.opening = opening_bal
                     acc.je_data = filter_je_data.qs
@@ -1403,7 +1404,7 @@ def je_report(request):
                 all_acc_form  = AccountFilter(request.GET , queryset=all_acc)
 
 
-            filterclass =  JeReportFilter(request.GET)
+            filterclass =  JeReportFilter(request.GET ,  request=request)
 
             all_account = data_filter_user_wise(request , OpenAccount)
             
@@ -1689,14 +1690,13 @@ def accounts_tree_api(request):
         include_zero = request.GET.get('include_zero' , 'true') == 'true'
         With_Opeing_and_Closing = request.GET.get('show_balances', 'false') == 'true'
 
-
         # Filter accounts based on user permissions
-        accounts = Accounts.objects.all()
+        accounts = data_filter_user_wise(request, Accounts)
         open_accounts = data_filter_user_wise(request, OpenAccount, Status='Active')
-        branch_id_is = None
+        branch_id_is = branch_id
         
-        if branch_id:
-            open_accounts = open_accounts.filter(branche__id=branch_id)
+        # if branch_id:
+        #     open_accounts = open_accounts.filter(branche__id=branch_id)
         
         
         # Build tree structure with debit/credit breakdown
@@ -1707,7 +1707,7 @@ def accounts_tree_api(request):
             child_accounts = accounts.filter(Control_Account_id=parent_id)
             for account in child_accounts:
                 # Calculate debit/credit for this account and its children
-                opening_bal , debit, credit, closing_balance = calculate_account_debit_credit(account, open_accounts, fromdate, as_of_date, branch_id_is, With_Opeing_and_Closing)
+                opening_bal , debit, credit, closing_balance = calculate_account_debit_credit(account, open_accounts, fromdate, as_of_date, branch_id_is, With_Opeing_and_Closing , request=request)
                 if include_zero == False and debit == 0 and credit == 0 and opening_bal == 0 and closing_balance == 0:
                     continue
 
@@ -1729,7 +1729,7 @@ def accounts_tree_api(request):
                 # Add open accounts under this control account
                 open_accs = open_accounts.filter(Nature=account)
                 for open_acc in open_accs:
-                    opening_bal , open_debit, open_credit, closing_balance = calculate_open_account_debit_credit(open_acc, fromdate, as_of_date , branch_id_is ,  None , with_oc=With_Opeing_and_Closing)
+                    opening_bal , open_debit, open_credit, closing_balance = calculate_open_account_debit_credit(open_acc, fromdate, as_of_date , branch_id_is ,  None , with_oc=With_Opeing_and_Closing , request=request)
                     if include_zero == False and open_debit == 0 and open_credit == 0 and opening_bal == 0 and closing_balance == 0:
                         continue
 
@@ -1758,7 +1758,7 @@ def accounts_tree_api(request):
         # Add open accounts without nature
         open_accs_no_nature = open_accounts.filter(Nature__isnull=True)
         for open_acc in open_accs_no_nature:
-            opening_bal ,open_debit, open_credit, closing_balance = calculate_open_account_debit_credit(open_acc, fromdate , as_of_date , branch_id_is , None , with_oc=With_Opeing_and_Closing)
+            opening_bal ,open_debit, open_credit, closing_balance = calculate_open_account_debit_credit(open_acc, fromdate , as_of_date , branch_id_is , None , with_oc=With_Opeing_and_Closing , request=request)
             if include_zero == False and opening_bal == 0 and open_debit == 0 and open_credit == 0 and closing_balance == 0:
                 continue
 
@@ -1781,7 +1781,7 @@ def accounts_tree_api(request):
         all_je_entries = data_filter_user_wise(request, JournalEntry)
     
 
-        grand_opening_bal ,grand_debit, grand_credit, grand_closing_balance = calculate_open_account_debit_credit(all_je_entries , fromdate , as_of_date , branch_id_is , type="all_je" , with_oc=With_Opeing_and_Closing)
+        grand_opening_bal ,grand_debit, grand_credit, grand_closing_balance = calculate_open_account_debit_credit(all_je_entries , fromdate , as_of_date , branch_id_is , type="all_je" , with_oc=With_Opeing_and_Closing , request=request)
 
      
         return JsonResponse({'success': True, 'data': tree_data , 'from_date': fromdate , 'asOfdate':as_of_date, 'grand_opening_bal': numberformet(grand_opening_bal), 'grand_debit': numberformet(grand_debit), 'grand_credit': numberformet(grand_credit), 'grand_closing_balance': numberformet(grand_closing_balance)})
@@ -1793,7 +1793,7 @@ def accounts_tree_api(request):
 
 
 
-def calculate_account_debit_credit(account, open_accounts, from_date=None ,  as_of_date=None , branch_id_is=None , with_oc=False):
+def calculate_account_debit_credit(account, open_accounts, from_date=None ,  as_of_date=None , branch_id_is=None , with_oc=False , request=None):
     """Calculate debit/credit breakdown for a control account"""
     total_debit = 0
     total_credit = 0
@@ -1803,16 +1803,16 @@ def calculate_account_debit_credit(account, open_accounts, from_date=None ,  as_
     # Get all open accounts under this control account
     open_accs = open_accounts.filter(Nature=account)
     for open_acc in open_accs:
-        opening_balance , debit, credit, closing_balance = calculate_open_account_debit_credit(open_acc, from_date, as_of_date , branch_id_is ,  None , with_oc=with_oc)
+        opening_balance , debit, credit, closing_balance = calculate_open_account_debit_credit(open_acc, from_date, as_of_date , branch_id_is ,  None , with_oc=with_oc , request=request)
         total_debit += debit
         total_credit += credit
         total_opening_balance += opening_balance
         # total_closing_balance += closing_balance
     
     # Recursively calculate for child control accounts
-    child_accounts = Accounts.objects.filter(Control_Account=account)
+    child_accounts = data_filter_user_wise(request , Accounts , Control_Account=account)
     for child_account in child_accounts:
-        opening_balance ,debit, credit, closing_balance = calculate_account_debit_credit(child_account, open_accounts, from_date, as_of_date , branch_id_is , with_oc)
+        opening_balance ,debit, credit, closing_balance = calculate_account_debit_credit(child_account, open_accounts, from_date, as_of_date , branch_id_is , with_oc , request=request)
         total_debit += debit
         total_credit += credit
         total_opening_balance += opening_balance
@@ -1835,17 +1835,19 @@ def calculate_account_debit_credit(account, open_accounts, from_date=None ,  as_
 
 
 
-def calculate_open_account_debit_credit(open_account=None, from_date=None, as_of_date=None, branch_id_is=None, type=None , with_oc=False):
+def calculate_open_account_debit_credit(open_account=None, from_date=None, as_of_date=None, branch_id_is=None, type=None , with_oc=False , request=None):
 
     if open_account and type is None:
-        qs = JournalEntry.objects.filter(account=open_account)
+        qs =  data_filter_user_wise(request, JournalEntry)
+        qs = qs.filter(account=open_account)
         create_opening_for = "Account"
+
+        if branch_id_is:
+            qs = qs.filter(branche__id=branch_id_is)
     else:
         qs = open_account
         create_opening_for = "All"
 
-    if branch_id_is:
-        qs = qs.filter(branche__id=branch_id_is)
 
     data = qs.aggregate(
 
@@ -1931,10 +1933,10 @@ def stock_accounts_tree(request):
 
     get_store = data_filter_user_wise(request , CompanyUnits)
 
-    print('get_store' , get_store)
+   
     
     # Get root accounts (accounts without parent)
-    root_accounts = Accounts.objects.filter(Control_Account__isnull=True)
+    root_accounts = data_filter_user_wise(request , Accounts , Control_Account__isnull=True)
 
     try:
         get_first_je_date = JournalEntry.objects.all().first().created_at
@@ -1967,13 +1969,13 @@ def stock_accounts_tree_api(request):
 
 
         # Filter accounts based on user permissions
-        accounts = Category.objects.all()
+        accounts = data_filter_user_wise(request , Category)
         get_store = data_filter_user_wise(request , CompanyUnits)
-        open_accounts = ProductMaster.objects.filter(unitlistproductmaster__unit__in=get_store).distinct()
+        open_accounts =  data_filter_user_wise(request , ProductMaster)
         branch_id_is = store_id
         
-        if store_id:
-            open_accounts = open_accounts.filter(unitlistproductmaster__unit__id=store_id)
+        # if store_id:
+        #     open_accounts = open_accounts.filter(unitlistproductmaster__unit__id=store_id)
         
         
         # Build tree structure with debit/credit breakdown
@@ -2086,7 +2088,7 @@ def stock_calculate_account_debit_credit(account, open_accounts, from_date=None 
         # total_closing_balance += closing_balance
     
     # Recursively calculate for child control accounts
-    child_accounts = Category.objects.filter(Control_Account=account)
+    child_accounts = data_filter_user_wise(request , Category, Control_Account=account) 
     for child_account in child_accounts:
         opening_balance ,debit, credit, closing_balance = stock_calculate_account_debit_credit(child_account, open_accounts, from_date, as_of_date , branch_id_is , with_oc  , request=request)
         total_debit += debit
@@ -2115,18 +2117,17 @@ def stock_calculate_account_debit_credit(account, open_accounts, from_date=None 
 def stock_calculate_open_account_debit_credit(open_account=None, from_date=None, as_of_date=None, branch_id_is=None, type=None , with_oc=False , request=None):
 
     if open_account and type is None:
-        qs = StockLadger.objects.filter(item=open_account)
+        qs = data_filter_user_wise(request, StockLadger).filter(item=open_account)
         create_opening_for = "Account"
+        if branch_id_is:
+            qs = qs.filter(Store__id=branch_id_is)
     else:
         qs = open_account
-        get_store = data_filter_user_wise(request , CompanyUnits)
-        all_prod_balance = ProductMaster.objects.filter(unitlistproductmaster__unit__in=get_store).distinct()
+        all_prod_balance = data_filter_user_wise(request, ProductMaster) 
         create_opening_for = "All"
-        if branch_id_is:
-            all_prod_balance = all_prod_balance.filter(unitlistproductmaster__unit__id=branch_id_is)
 
-    if branch_id_is:
-        qs = qs.filter(Store__id=branch_id_is)
+
+    
 
     data = qs.aggregate(
 
@@ -2247,8 +2248,8 @@ def profit_loss_report(request):
             # Get all active accounts
             accounts = data_filter_user_wise(request, OpenAccount, Status='Active')
             
-            if branch_id:
-                accounts = accounts.filter(branche_id=branch_id)
+            # if branch_id:
+            #     accounts = accounts.filter(branche_id=branch_id)
             
             # Income Accounts (Sale/Revenue)
             income_accounts = accounts.filter(
@@ -2271,12 +2272,17 @@ def profit_loss_report(request):
             
             for account in income_accounts:
                 # Current period
-                current_credit = JournalEntry.objects.filter(
+                je_qs =  data_filter_user_wise(request, JournalEntry)
+
+                if branch_id:
+                    je_qs = je_qs.filter(branche__id=branch_id)
+
+                current_credit = je_qs.filter(
                     account=account,
                     created_at__date__range=[from_date_obj, to_date_obj]
                 ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
                 
-                current_debit = JournalEntry.objects.filter(
+                current_debit = je_qs.filter(
                     account=account,
                     created_at__date__range=[from_date_obj, to_date_obj]
                 ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
@@ -2284,12 +2290,12 @@ def profit_loss_report(request):
                 current_balance =  float(current_credit) - float(current_debit)
                 
                 # Previous period
-                prev_credit = JournalEntry.objects.filter(
+                prev_credit = je_qs.filter(
                     account=account,
                     created_at__date__range=[prev_from_date, prev_to_date]
                 ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
                 
-                prev_debit = JournalEntry.objects.filter(
+                prev_debit = je_qs.filter(
                     account=account,
                     created_at__date__range=[prev_from_date, prev_to_date]
                 ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
@@ -2319,12 +2325,17 @@ def profit_loss_report(request):
             
             for account in expense_accounts:
                 # Current period
-                current_debit = JournalEntry.objects.filter(
+                je_qs =  data_filter_user_wise(request, JournalEntry)
+
+                if branch_id:
+                    je_qs = je_qs.filter(branche__id=branch_id)
+
+                current_debit = je_qs.filter(
                     account=account,
                     created_at__date__range=[from_date_obj, to_date_obj]
                 ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
                 
-                current_credit = JournalEntry.objects.filter(
+                current_credit = je_qs.filter(
                     account=account,
                     created_at__date__range=[from_date_obj, to_date_obj]
                 ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
@@ -2332,12 +2343,12 @@ def profit_loss_report(request):
                 current_balance = float(current_debit) - float(current_credit)
                 
                 # Previous period
-                prev_debit = JournalEntry.objects.filter(
+                prev_debit = je_qs.filter(
                     account=account,
                     created_at__date__range=[prev_from_date, prev_to_date]
                 ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
                 
-                prev_credit = JournalEntry.objects.filter(
+                prev_credit = je_qs.filter(
                     account=account,
                     created_at__date__range=[prev_from_date, prev_to_date]
                 ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
@@ -2605,7 +2616,7 @@ def balance_sheet_report(request):
             # if branch_id:
             #     accounts = accounts.filter(branche_id=branch_id)
 
-            accounts = Accounts.objects.all()
+            accounts = data_filter_user_wise(request , Accounts)
             
             # Categorize accounts
             assets = []
@@ -2623,7 +2634,7 @@ def balance_sheet_report(request):
           
                 # Categorize based on account type
                 if  account.Code.startswith('CA-01'):
-                    balance = calculate_account_balance(account, 'CA-01' ,  as_of_date_obj , branch_id )
+                    balance = calculate_account_balance(request , account, 'CA-01' ,  as_of_date_obj , branch_id )
                     if balance != 0:
                         assets.append({
                             'code': account.Code,
@@ -2634,7 +2645,7 @@ def balance_sheet_report(request):
                         total_assets += abs(balance) if balance < 0 else balance
                     
                 elif account.Code.startswith('CA-02'):
-                    balance = calculate_account_balance(account, 'CA-02' , as_of_date_obj  , branch_id)
+                    balance = calculate_account_balance(request , account, 'CA-02' , as_of_date_obj  , branch_id)
                     if balance != 0:
                         liabilities.append({
                             'code': account.Code,
@@ -2645,17 +2656,17 @@ def balance_sheet_report(request):
                         total_liabilities += abs(balance) if balance < 0 else balance
                 
                 elif account.Code.startswith('CA-03'):
-                    balance = calculate_account_balance(account, 'CA-03' , as_of_date_obj  , branch_id)
+                    balance = calculate_account_balance(request , account, 'CA-03' , as_of_date_obj  , branch_id)
                     total_income += abs(balance) if balance < 0 else balance
 
                 
                 elif account.Code.startswith('CA-04'):
-                    balance = calculate_account_balance(account, 'CA-04' , as_of_date_obj  , branch_id)
+                    balance = calculate_account_balance(request , account, 'CA-04' , as_of_date_obj  , branch_id)
                     total_expense += abs(balance) if balance < 0 else balance
                     
                 elif account.Code.startswith('CA-05'):
 
-                    balance = calculate_account_balance(account, 'CA-05' , as_of_date_obj  , branch_id)
+                    balance = calculate_account_balance(request , account, 'CA-05' , as_of_date_obj  , branch_id)
                     if balance != 0:
                         equity.append({
                             'code': account.Code,
@@ -2739,18 +2750,18 @@ def balance_sheet_report(request):
     return render(request, 'admin/balance_sheet_report.html', context)
 
 
-def calculate_account_balance(account, start_code , as_of_date ,  branch_id=None):
+def calculate_account_balance(request ,  account, start_code , as_of_date ,  branch_id=None):
     """Helper function to calculate account balance up to a date"""
-    journal_entries = JournalEntry.objects.filter(
+    journal_entries = data_filter_user_wise(request , JournalEntry).filter(
         account__Nature=account,
         created_at__date__lte=as_of_date
     )
 
-    filter_Open_accounts = OpenAccount.objects.filter(Nature=account , Status="Active")
+    filter_Open_accounts = data_filter_user_wise(request , OpenAccount).filter(Nature=account , Status="Active")
 
     if branch_id:
         journal_entries = journal_entries.filter(branche__id=branch_id)
-        filter_Open_accounts = filter_Open_accounts.filter(branche__id=branch_id)
+        # filter_Open_accounts = filter_Open_accounts.filter(branche__id=branch_id)
 
     
     total_opening = filter_Open_accounts.aggregate(total_opening=Coalesce(Sum('Opening_Balance'), 0))['total_opening']
@@ -3902,8 +3913,7 @@ def saleinvoice_add(request):
             try:
                 get_destination = Destination.objects.get(id=destination_id)
             except:
-                messages.error(request , 'Destination Not Found!')
-                return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                get_destination = None
 
             try:
                 get_courier = CourierServiceProvider.objects.get(id=delivery_courier)
@@ -3959,29 +3969,32 @@ def saleinvoice_add(request):
                     else:
                         items_sec_uom = None
 
-                    create_item = SaleInvoiceItem.objects.create(
-                        user=request.user,
-                        branche=get_user.branche,
-                        inovice=invoice_created,
-                        Store=get_store,
-                        Product=get_item,
-                        Quantity_Primary=iqty,
-                        UOM_Primary=get_item.pri_uom,
-                        Quantity_Sec=iqty2,
-                        UOM_Sec=items_sec_uom,
-                        Rate=irate,
-                        Discount_Percentage=dis_per,
-                        Sale_Tax_Percentage=sale_tax_per,
+                    if iqty <= get_item.current_stock():
 
-                    )
+                        create_item = SaleInvoiceItem.objects.create(
+                            user=request.user,
+                            branche=get_user.branche,
+                            inovice=invoice_created,
+                            Store=get_store,
+                            Product=get_item,
+                            Quantity_Primary=iqty,
+                            UOM_Primary=get_item.pri_uom,
+                            Quantity_Sec=iqty2,
+                            UOM_Sec=items_sec_uom,
+                            Rate=irate,
+                            Discount_Percentage=dis_per,
+                            Sale_Tax_Percentage=sale_tax_per,
 
-                    log_action(
-                        user=create_item.user,
-                        obj=create_item,
-                        action_flag=ADDITION,
-                        message=f"Added By {create_item.user}"
-                    )
+                        )
 
+                        log_action(
+                            user=create_item.user,
+                            obj=create_item,
+                            action_flag=ADDITION,
+                            message=f"Added By {create_item.user}"
+                        )
+                    else:
+                        messages.error(request , f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}')
 
                 except Exception as e:
                     messages.error(request , e)
@@ -4096,8 +4109,7 @@ def saleinvoice_update(request , id):
             try:
                 get_destination = Destination.objects.get(id=destination_id)
             except:
-                messages.error(request , 'Destination Not Found!')
-                return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                get_destination = None
 
             try:
                 get_courier = CourierServiceProvider.objects.get(id=delivery_courier)
@@ -4105,7 +4117,7 @@ def saleinvoice_update(request , id):
                 get_courier = None
 
 
-        
+            
             invoice_created =  SaleInvoice.objects.filter(id=id).update(
                 Sale_Ac=sale_ac_id, 
                 Party=get_party,
@@ -4165,47 +4177,64 @@ def saleinvoice_update(request , id):
                                 get_old_item = None
 
 
-                            update_item , create_item = SaleInvoiceItem.objects.update_or_create(
-                                id=pid,
-                                inovice=get_invoice,
-                                defaults={
-                                'user':request.user,
-                                'branche':get_user.branche,
-                                'inovice':get_invoice, 
-                                'Store':get_store,
-                                'Product':get_item,
-                                'Quantity_Primary':iqty,
-                                'UOM_Primary':get_item.pri_uom,
-                                'Quantity_Sec':iqty2,
-                                'UOM_Sec':items_sec_uom,
-                                'Rate':irate,
-                                'Discount_Percentage':dis_per,
-                                'Sale_Tax_Percentage':sale_tax_per,
+                            # OLD QTY
+                            old_qty = 0
+                            if get_old_item:
+                                old_qty = float(get_old_item.Quantity_Primary)
 
-                                }
+                            current_stock = float(get_item.current_stock())
 
-                            )
+                            # FINAL AVAILABLE
+                            available_stock = current_stock + old_qty
 
 
-                            update_item.save()
+                            if iqty <= available_stock:
+                                update_item , create_item = SaleInvoiceItem.objects.update_or_create(
+                                    id=pid,
+                                    inovice=get_invoice,
+                                    defaults={
+                                    'user':request.user,
+                                    'branche':get_user.branche,
+                                    'inovice':get_invoice, 
+                                    'Store':get_store,
+                                    'Product':get_item,
+                                    'Quantity_Primary':iqty,
+                                    'UOM_Primary':get_item.pri_uom,
+                                    'Quantity_Sec':iqty2,
+                                    'UOM_Sec':items_sec_uom,
+                                    'Rate':irate,
+                                    'Discount_Percentage':dis_per,
+                                    'Sale_Tax_Percentage':sale_tax_per,
 
-                            if create_item == True:
-                                log_action(
-                                    user=request.user,
-                                    obj=update_item,
-                                    action_flag=ADDITION,
-                                    message=f"Added By {request.user}"
+                                    }
+
                                 )
+
+                                update_item.save()
+
+                                if create_item == True:
+                                    log_action(
+                                        user=request.user,
+                                        obj=update_item,
+                                        action_flag=ADDITION,
+                                        message=f"Added By {request.user}"
+                                    )
+                                else:
+                                    if get_old_item:
+                                        change_msg = get_change_message(get_old_item, update_item)
+                                        if change_msg != "No changes detected":
+                                            log_action(
+                                                user=request.user,
+                                                obj=update_item,
+                                                action_flag=CHANGE,
+                                                message=change_msg,
+                                            )
                             else:
-                                if get_old_item:
-                                    change_msg = get_change_message(get_old_item, update_item)
-                                    if change_msg != "No changes detected":
-                                        log_action(
-                                            user=request.user,
-                                            obj=update_item,
-                                            action_flag=CHANGE,
-                                            message=change_msg,
-                                        )
+                                messages.error(request , f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}')
+                                continue
+
+
+                            
 
                         else:
                             try:
@@ -4329,15 +4358,21 @@ def pos_dashboard(request):
     total_item =   data_filter_user_wise(request , ProductMaster).count()
 
     try:
-        low_stock_products = data_filter_user_wise(request , ProductMaster).annotate(
-            total_in=Coalesce(Sum('stockladger__Stock_In'), 0, output_field=DecimalField()),
-            total_out=Coalesce(Sum('stockladger__Stock_Out'), 0, output_field=DecimalField()),
+        low_stock_products = data_filter_user_wise(request, ProductMaster).annotate(
+            total_in=Coalesce(Sum('stockladger__Stock_In'), Value(0), output_field=DecimalField()),
+            total_out=Coalesce(Sum('stockladger__Stock_Out'), Value(0), output_field=DecimalField()),
             opening_balance_decimal=Cast('Opening_Balance', DecimalField()),
-            current_stock=F('opening_balance_decimal') + F('total_in') - F('total_out')
-        ).filter(current_stock=0).count()
+            current_stock=Cast(
+                F('opening_balance_decimal') + F('total_in') - F('total_out'),
+                DecimalField()
+            )
+        ).filter(
+            current_stock__lte=F('re_order_level')  # current_stock <= re_order_level
+        ).count()
 
-    except:
+    except Exception as e:
         low_stock_products = 0
+
     
     context = {
         'open_session': open_session,
@@ -4940,7 +4975,7 @@ def stock_report_view(request):
         "stores": stores,
         "overall_total": overall_total,
         "branches": data_filter_branch_data(request),
-        "categories": Category.objects.all(),
+        "categories":  data_filter_user_wise(request , Category),
         'as_of_date':date,
         'branch':branch,
         'category':category,
@@ -4953,29 +4988,66 @@ def stock_report_view(request):
 
 
 
-from django.http import JsonResponse
-from .models import UnitListProductMaster
 
 def get_store_products(request):
-    store_id = request.GET.get('store_id')
+    if request.user.is_authenticated and request.user.is_staff:
 
-    products = UnitListProductMaster.objects.filter(
-        unit_id=store_id
-    ).select_related('product_master')
+        try:
+            get_emp = Employee.objects.get(user=request.user)
+        except Employee.DoesNotExist:
+            return JsonResponse({"status": False, "message": "Unauthorized Employee" , "products": []})
 
-    data = []
+        # try:
 
-    for p in products:
-        data.append({
-            "id": p.product_master.id,
-            "name": p.product_master.item_name,
-            "code": p.product_master.Code,
-            'stock': p.product_master.current_stock()
-        })
+        #     store_id = request.GET.get('store_id')
+        #     get_store = CompanyUnits.objects.get(id=store_id , branche=get_emp.branche)
 
-    return JsonResponse({"products": data})
+        # except CompanyUnits.DoesNotExist:
+        #     return JsonResponse({"status": False, "message": "Store Not Found" , "products": []})
 
 
+        products = data_filter_user_wise(request , ProductMaster)
+
+        data = []
+
+        for p in products:
+            data.append({
+                "id": p.id,
+                "name": p.item_name,
+                "code": p.Code,
+                'stock': numberformet(p.current_stock()),
+                'uom': p.pri_uom.unit_value if p.pri_uom else ''
+            })
+
+        return JsonResponse({"status":True , "products": data})
+    else:
+        return JsonResponse({"status":False , "message":"Unauthorized", "products": []})
+
+
+
+class ProductStockAPIView(View):
+    def get(self, request):
+        if request.user.is_authenticated and request.user.is_staff:
+            product_id = request.GET.get('product_id')
+
+            if not product_id:
+                return JsonResponse({'error': 'Product ID required'}, status=400)
+
+            try:
+                product = ProductMaster.objects.get(id=product_id)
+                current_stock = product.current_stock()
+
+                return JsonResponse({
+                    'product_id': product.id,
+                    'product_name': product.item_name,
+                    'current_stock': current_stock
+                })
+
+            except ProductMaster.DoesNotExist:
+                return JsonResponse({'error': 'Product not found'}, status=404)
+            
+        else:
+            return JsonResponse({"error":"Unauthorized", } , status=404)
 
 
 
@@ -5005,7 +5077,7 @@ def print_invoice_pdf(request, pk , inv_type):
         return redirect('/')
 
 
-    print(items , 'items')
+
 
     template = get_template("admin/purchase_invoice_export.html")
 
@@ -5044,6 +5116,1174 @@ def print_invoice_pdf(request, pk , inv_type):
     # pisa.CreatePDF(html, dest=response)
 
     # return response
+
+
+
+# demand order report 
+from django.shortcuts import render, get_object_or_404
+from django.contrib.admin.views.decorators import staff_member_required
+from django.db.models import Q, Sum, F
+from django.template.loader import get_template
+from django.utils.html import format_html
+from io import BytesIO
+import xlsxwriter
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape , portrait
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch, mm
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+import tempfile
+import os
+
+
+@staff_member_required
+def demand_order_report(request):
+    """Main Demand Order Report View"""
+    
+    # Get base queryset with user permissions
+    products = ProductMaster.objects.all()
+    
+    # Apply user-based filtering
+    if not request.user.is_superuser:
+        try:
+            employee = Employee.objects.get(user=request.user)
+            if employee.Data_Access == "Branch Data":
+                products = products.filter(branche=employee.branche)
+            elif employee.Data_Access == "City Data":
+                products = products.filter(branche__Loaction=employee.branche.Loaction)
+        except Employee.DoesNotExist:
+            pass
+    
+    # Get branch list for store filter (branche wise)
+    branches = data_filter_branch_data(request)
+    
+    # Get stores based on selected branch
+    stores = CompanyUnits.objects.none()
+    selected_branch_id = request.GET.get('branch_filter', '')
+    if selected_branch_id:
+        stores = CompanyUnits.objects.filter(branche_id=selected_branch_id)
+    
+    # Apply filters
+    code_filter = request.GET.get('code_filter', '')
+    item_name_filter = request.GET.get('item_name_filter', '')
+    store_filter = request.GET.get('store_filter', '')
+    purchase_party_filter = request.GET.get('purchase_party_filter', '')
+    low_stock_filter = request.GET.get('low_stock_filter', '')
+    
+    if code_filter:
+        products = products.filter(Code__icontains=code_filter)
+    
+    if item_name_filter:
+        products = products.filter(item_name__icontains=item_name_filter)
+    
+    if purchase_party_filter:
+        products = products.filter(purchase_party_id=purchase_party_filter)
+    
+    if store_filter:
+        # Filter products that are available in specific store via UnitListProductMaster
+        products = products.filter(
+            unitlistproductmaster__unit_id=store_filter
+        ).distinct()
+    
+    if low_stock_filter == 'true':
+        # Filter products where current_stock <= re_order_level
+        products_with_stock = []
+        for product in products:
+            if product.current_stock() <= product.re_order_level:
+                products_with_stock.append(product.id)
+        products = products.filter(id__in=products_with_stock)
+    
+    # Annotate with current stock
+    product_list = []
+    for product in products:
+        product_list.append({
+            'id': product.id,
+            'Code': product.Code,
+            'item_name': product.item_name,
+            'pri_uom': product.pri_uom.unit_value if product.pri_uom else '-',
+            'current_stock': product.current_stock(),
+            'demand_order': product.demand_order,
+            're_order_level': product.re_order_level,
+        })
+    
+    # Pagination
+    paginator = Paginator(product_list, 50)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+    
+    # Get purchase parties for filter
+    purchase_parties = ProductMaster.objects.exclude(purchase_party__isnull=True).values_list('purchase_party__id', 'purchase_party__Account_Name').distinct()
+    
+    context = {
+        'products': page_obj,
+        'code_filter': code_filter,
+        'item_name_filter': item_name_filter,
+        'store_filter': store_filter,
+        'purchase_party_filter': purchase_party_filter,
+        'low_stock_filter': low_stock_filter,
+        'branches': branches,
+        'stores': stores,
+        'selected_branch_id': selected_branch_id,
+        'purchase_parties': purchase_parties,
+    }
+    
+    return render(request, 'admin/demand_order_report.html', context)
+
+
+@staff_member_required
+def update_demand_order(request):
+    """AJAX endpoint to update demand_order value"""
+    if request.method == 'POST':
+        import json
+        data = json.loads(request.body)
+        product_id = data.get('product_id')
+        new_value = data.get('demand_order')
+        
+        try:
+            product = ProductMaster.objects.get(id=product_id)
+            product.demand_order = new_value
+            product.save()
+            return JsonResponse({'success': True, 'message': 'Updated successfully'})
+        except ProductMaster.DoesNotExist:
+            return JsonResponse({'success': False, 'message': 'Product not found'})
+        except Exception as e:
+            return JsonResponse({'success': False, 'message': str(e)})
+    
+    return JsonResponse({'success': False, 'message': 'Invalid request'})
+
+
+@staff_member_required
+def export_demand_order_pdf(request):
+    """Export Demand Order Report to PDF"""
+    
+    # Get company details
+    company = Company.objects.first()
+    
+    # Get filtered products (same logic as main view)
+    products = get_filtered_products(request)
+    
+    # Create PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, 
+        pagesize=portrait(A4),
+        rightMargin=30,
+        leftMargin=30,
+        topMargin=50,
+        bottomMargin=30
+    )
+    
+    # Styles
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=16,
+        alignment=TA_CENTER,
+        spaceAfter=20
+    )
+    header_style = ParagraphStyle(
+        'Header',
+        parent=styles['Normal'],
+        fontSize=10,
+        alignment=TA_CENTER,
+        textColor=colors.whitesmoke,
+        backColor=colors.HexColor('#2c3e50')
+    )
+    cell_style = ParagraphStyle(
+        'Cell',
+        parent=styles['Normal'],
+        fontSize=8,
+    )
+    
+    # Build content
+    story = []
+    
+    # Company Logo and Header
+    if company and company.logo:
+        try:
+            logo_path = os.path.join(settings.MEDIA_ROOT, company.logo.name)
+            if os.path.exists(logo_path):
+                img = Image(logo_path, width=2*inch, height=0.75*inch)
+                story.append(img)
+        except:
+            pass
+    
+    # Title
+    title = f"Demand Order Report"
+    if company:
+        title = f"{company.Company_Name} - {title}"
+    story.append(Paragraph(title, title_style))
+    story.append(Spacer(1, 10))
+    
+    # Filter details
+    filter_text = get_filter_text(request)
+    if filter_text:
+        filter_style = ParagraphStyle('Filter', parent=styles['Normal'], fontSize=12, textColor=colors.black)
+        story.append(Paragraph(f"<b> {filter_text} </b>", filter_style))
+        story.append(Spacer(1, 10))
+    
+    # Table data
+    table_data = [['S.No', 'Code', 'Item Name', 'Primary UOM', 'Demand Order']]  # current_stock removed
+    
+    for idx, product in enumerate(products, 1):
+        table_data.append([
+            str(idx),
+            product['Code'] or '-',
+            product['item_name'],
+            product['pri_uom'],
+            str(product['demand_order']),
+        ])
+    
+    # Create table
+    col_widths = [0.5*inch, 1.5*inch, 3*inch, 1*inch, 1*inch]
+    table = Table(table_data, colWidths=col_widths, repeatRows=1)
+    
+    # Table style
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black),
+        ('FONTSIZE', (0, 1), (-1, -1), 8),
+        ('ALIGN', (4, 1), (4, -1), 'CENTER'),
+    ]))
+    
+    # Alternate row colors
+    for i in range(1, len(table_data)):
+        if i % 2 == 0:
+            table.setStyle(TableStyle([('BACKGROUND', (0, i), (-1, i), colors.lightgrey)]))
+    
+    story.append(table)
+    
+    # Footer
+    story.append(Spacer(1, 20))
+    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=7, alignment=TA_CENTER)
+    story.append(Paragraph(f"Generated on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", footer_style))
+    story.append(Paragraph(f"Contact Us: +92 300 8254057", footer_style))
+    story.append(Paragraph(f"Developed by: IEPS Network", footer_style))
+    
+    # Build PDF
+    doc.build(story)
+    buffer.seek(0)
+    
+    response = HttpResponse(buffer, content_type='application/pdf')
+    response['Content-Disposition'] = 'attachment; filename="demand_order_report.pdf"'
+    return response
+
+
+@staff_member_required
+def export_demand_order_excel(request):
+    """Export Demand Order Report to Excel"""
+    
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
+    
+    # Get company details
+    company = Company.objects.first()
+    
+    # Get filtered products
+    products = get_filtered_products(request)
+    
+    # Create workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Demand Order Report"
+    
+    # Add Company Header
+    row = 1
+    if company:
+        ws.merge_cells(f'A{row}:E{row}')
+        cell = ws.cell(row=row, column=1, value=company.Company_Name)
+        cell.font = Font(size=16, bold=True)
+        cell.alignment = Alignment(horizontal='center')
+        row += 1
+        
+        if company.address:
+            ws.merge_cells(f'A{row}:E{row}')
+            cell = ws.cell(row=row, column=1, value=company.address)
+            cell.font = Font(size=10)
+            cell.alignment = Alignment(horizontal='center')
+            row += 1
+        
+        row += 1
+    
+    # Filter details
+    filter_text = get_filter_text(request)
+    if filter_text:
+        ws.merge_cells(f'A{row}:E{row}')
+        cell = ws.cell(row=row, column=1, value=f"Filters Applied: {filter_text}")
+        cell.font = Font(size=9, italic=True)
+        cell.alignment = Alignment(horizontal='left')
+        row += 1
+        row += 1
+    
+    # Headers (without current_stock)
+    headers = ['S.No', 'Code', 'Item Name', 'Primary UOM', 'Demand Order']
+    for col, header in enumerate(headers, 1):
+        cell = ws.cell(row=row, column=col, value=header)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill(start_color="2c3e50", end_color="2c3e50", fill_type="solid")
+        cell.alignment = Alignment(horizontal='center')
+    
+    row += 1
+    
+    # Add data
+    thin_border = Border(
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin')
+    )
+    
+    for idx, product in enumerate(products, 1):
+        ws.cell(row=row, column=1, value=idx)
+        ws.cell(row=row, column=2, value=product['Code'] or '-')
+        ws.cell(row=row, column=3, value=product['item_name'])
+        ws.cell(row=row, column=4, value=product['pri_uom'])
+        ws.cell(row=row, column=5, value=product['demand_order'])
+        
+        # Apply borders
+        for col in range(1, 6):
+            ws.cell(row=row, column=col).border = thin_border
+        
+        # Center align specific columns
+        ws.cell(row=row, column=1).alignment = Alignment(horizontal='center')
+        ws.cell(row=row, column=5).alignment = Alignment(horizontal='center')
+        
+        row += 1
+    
+    # Auto-adjust column widths
+    for col in range(1, 6):
+        max_length = 0
+        column_letter = get_column_letter(col)
+        for cell_row in range(1, row + 1):
+            cell_value = ws.cell(row=cell_row, column=col).value
+            if cell_value:
+                max_length = max(max_length, len(str(cell_value)))
+        adjusted_width = min(max_length + 2, 50)
+        ws.column_dimensions[column_letter].width = adjusted_width
+    
+    # Prepare response
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="demand_order_report.xlsx"'
+    wb.save(response)
+    return response
+
+
+def get_filtered_products(request):
+    """Helper function to get filtered products for export"""
+    products = ProductMaster.objects.all()
+    
+    # Apply user-based filtering
+    if not request.user.is_superuser:
+        try:
+            employee = Employee.objects.get(user=request.user)
+            if employee.Data_Access == "Branch Data":
+                products = products.filter(branche=employee.branche)
+            elif employee.Data_Access == "City Data":
+                products = products.filter(branche__Loaction=employee.branche.Loaction)
+        except Employee.DoesNotExist:
+            pass
+    
+    # Apply filters
+    code_filter = request.GET.get('code_filter', '')
+    item_name_filter = request.GET.get('item_name_filter', '')
+    store_filter = request.GET.get('store_filter', '')
+    purchase_party_filter = request.GET.get('purchase_party_filter', '')
+    low_stock_filter = request.GET.get('low_stock_filter', '')
+    
+    if code_filter:
+        products = products.filter(Code__icontains=code_filter)
+    
+    if item_name_filter:
+        products = products.filter(item_name__icontains=item_name_filter)
+    
+    if purchase_party_filter:
+        products = products.filter(purchase_party_id=purchase_party_filter)
+    
+    if store_filter:
+        products = products.filter(
+            unitlistproductmaster__unit_id=store_filter
+        ).distinct()
+    
+    if low_stock_filter == 'true':
+        products_with_stock = []
+        for product in products:
+            if product.current_stock() <= product.re_order_level:
+                products_with_stock.append(product.id)
+        products = products.filter(id__in=products_with_stock)
+    
+    # Prepare product list
+    product_list = []
+    for product in products:
+        product_list.append({
+            'id': product.id,
+            'Code': product.Code,
+            'item_name': product.item_name,
+            'pri_uom': product.pri_uom.unit_value if product.pri_uom else '-',
+            'current_stock': product.current_stock(),
+            'demand_order': product.demand_order,
+        })
+    
+    return product_list
+
+
+def get_filter_text(request):
+    """Helper function to get filter text for export"""
+    filters = []
+    
+    code_filter = request.GET.get('code_filter', '')
+    if code_filter:
+        filters.append(f"Code: {code_filter}")
+    
+    item_name_filter = request.GET.get('item_name_filter', '')
+    if item_name_filter:
+        filters.append(f"Item Name: {item_name_filter}")
+    
+    # store_filter = request.GET.get('store_filter', '')
+    # if store_filter:
+    #     try:
+    #         store = CompanyUnits.objects.get(id=store_filter)
+    #         filters.append(f"Store: {store.unit_name}")
+    #     except:
+    #         pass
+    
+    purchase_party_filter = request.GET.get('purchase_party_filter', '')
+    if purchase_party_filter:
+        try:
+            party = OpenAccount.objects.get(id=purchase_party_filter)
+            filters.append(f"Purchase Party: {party.Account_Name}")
+        except:
+            pass
+    
+    # low_stock_filter = request.GET.get('low_stock_filter', '')
+    # if low_stock_filter == 'true':
+    #     filters.append("Low Stock (<= Reorder Level)")
+    
+    return ", ".join(filters) if filters else "None"
+
+
+
+@staff_member_required
+def get_stores_by_branch(request):
+    """AJAX endpoint to get stores by branch"""
+    branch_id = request.GET.get('branch_id')
+    if branch_id:
+        stores = CompanyUnits.objects.filter(branche_id=branch_id).values('id', 'unit_name')
+        return JsonResponse({'stores': list(stores)})
+    return JsonResponse({'stores': []})
+
+
+
+
+# end of demand order report code
+
+
+
+# Stock Ledger Report View
+# ========================
+
+from django.shortcuts import render
+from django.http import HttpResponse, JsonResponse
+from django.contrib.auth.decorators import login_required
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import Sum, Q
+from django.utils import timezone
+from datetime import datetime, date
+from decimal import Decimal
+import json
+
+
+# ─── helpers ──────────────────────────────────────────────────────────────────
+
+def _parse_date(value, fallback=None):
+    if value:
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").date()
+        except ValueError:
+            pass
+    return fallback
+
+
+def _get_voucher_url(entry):
+    """
+    Resolve the admin / detail URL for the source invoice.
+    Returns (voucher_number, url) or ('—', None).
+    """
+    try:
+        obj = entry.voucher
+        if obj is None:
+            return "—", None
+
+        model_name = type(obj).__name__
+
+        # ── map model → (display_field, url_pattern) ───────────────────────
+        model_map = {
+            "PurchaseInvoiceItem": (
+                lambda o: getattr(o.inovice, "Voucher_Number", "—"),
+                lambda o: f"/app/purchaseinvoice/{o.inovice.id}/change/",
+            ),
+            "SaleInvoiceItem": (
+                lambda o: getattr(o.inovice, "Voucher_Number", "—"),
+                lambda o: f"/app/saleinvoice/{o.inovice.id}/change/",
+            ),
+            "POSInvoiceItem": (
+                lambda o: getattr(o.invoice, "invoice_number", "—"),
+                lambda o: f"/app/posinvoice/{o.invoice.id}/change/",
+            ),
+            "StockAdjustmentItem": (
+                lambda o: getattr(o.adjustment, "Code", "—"),
+                lambda o: f"/app/stockadjustment/{o.adjustment_id}/change/",
+            ),
+        }
+
+        if model_name in model_map:
+            label_fn, url_fn = model_map[model_name]
+            return label_fn(obj), url_fn(obj)
+
+        # Generic fallback — try common attributes
+        for attr in ("Voucher_Number", "Code", "invoice_number", "pk"):
+            val = getattr(obj, attr, None)
+            if val:
+                return str(val), None
+
+        return f"{model_name} #{entry.voucher_id}", None
+
+    except Exception:
+        return "—", None
+
+
+def _determine_type(entry):
+    """Return a human-readable transaction type label."""
+    try:
+        model_name = type(entry.voucher).__name__
+        type_map = {
+            "PurchaseInvoiceItem": "Purchase",
+            "SaleInvoiceItem":     "Sale",
+            "POSInvoiceItem":      "POS Sale",
+            "StockAdjustmentItem": "Adjustment",
+        }
+        # Further refine by invoice type if available
+        voucher = entry.voucher
+        if model_name == "SaleInvoiceItem" and voucher:
+            inv_type = getattr(voucher.inovice,  "Invoice_Type", "")
+            if "RETURN" in inv_type.upper():
+                return "Sale Return"
+        if model_name == "PurchaseInvoiceItem" and voucher:
+            inv_type = getattr(voucher.inovice, "Invoice_Type", "")
+            if "RETURN" in inv_type.upper():
+                return "Purchase Return"
+        return type_map.get(model_name, model_name)
+    except Exception:
+        return "—"
+
+
+def _build_product_ledger(request , product, date_from, date_to, store_filter=None):
+    """
+    Returns:
+        opening_balance  – qty before date_from
+        rows             – list of dicts for ledger entries within [date_from, date_to]
+        totals           – {'stock_in': ..., 'stock_out': ...}
+    """
+    qs = data_filter_user_wise(request , StockLadger , item=product ).select_related(
+        "Store", "voucher_type"
+    )
+    if store_filter:
+        qs = qs.filter(Store=store_filter)
+
+    # ── opening balance (product master + all movements BEFORE date_from) ──
+    opening = Decimal(str(product.Opening_Balance))
+    if date_from:
+        pre = qs.filter(date__lt=date_from).aggregate(
+            pre_in=Sum("Stock_In"), pre_out=Sum("Stock_Out")
+        )
+        opening += Decimal(str(pre["pre_in"] or 0)) - Decimal(str(pre["pre_out"] or 0))
+
+    # ── entries within range ────────────────────────────────────────────────
+    period_qs = qs
+    if date_from:
+        period_qs = period_qs.filter(date__gte=date_from)
+    if date_to:
+        period_qs = period_qs.filter(date__lte=date_to)
+    period_qs = period_qs.order_by("date", "created_at")
+
+    rows = []
+    running = opening
+    total_in = Decimal("0")
+    total_out = Decimal("0")
+
+    for entry in period_qs:
+        stock_in  = Decimal(str(entry.Stock_In  or 0))
+        stock_out = Decimal(str(entry.Stock_Out or 0))
+        running  += stock_in - stock_out
+        total_in  += stock_in
+        total_out += stock_out
+
+        ref_no, ref_url = _get_voucher_url(entry)
+
+        rows.append({
+            "type":        _determine_type(entry),
+            "date":        entry.date,
+            "ref_no":      ref_no,
+            "ref_url":     ref_url,
+            "store":       entry.Store.unit_name if entry.Store else "—",
+            "description": entry.description or "",
+            "stock_in":    stock_in,
+            "stock_out":   stock_out,
+            "balance":     running,
+        })
+
+    return opening, rows, {"stock_in": total_in, "stock_out": total_out}
+
+
+# ─── main report view ─────────────────────────────────────────────────────────
+
+@login_required
+def stock_ledger_report(request):
+    # ── filter params ───────────────────────────────────────────────────────
+    today = date.today()
+    date_from_str  = request.GET.get("date_from",  "")
+    date_to_str    = request.GET.get("date_to",    "")
+    product_ids    = request.GET.getlist("product_ids")   # multi-select
+    store_id       = request.GET.get("store_id",   "")
+
+
+    date_from = _parse_date(date_from_str)
+    date_to   = _parse_date(date_to_str)
+
+    if date_from and date_to:
+        pass
+
+    else:
+        # Default to current month
+        date_from = today.replace(day=1)
+        date_to   = today
+        date_from_str = date_from.strftime("%Y-%m-%d")
+        date_to_str   = date_to.strftime("%Y-%m-%d")
+
+
+    stores_qs   = data_filter_user_wise(request , CompanyUnits ).order_by("unit_name")
+
+    # products_qs = ProductMaster.objects.filter(unitlistproductmaster__unit__in=stores_qs , status="Active").distinct().order_by("item_name")
+
+    products_qs = data_filter_user_wise(request , ProductMaster , status="Active").order_by("item_name")
+
+    products_select = products_qs
+
+
+    store_obj = None
+    if store_id:
+        try:
+            store_obj = data_filter_user_wise(request, CompanyUnits , id=store_id).first()
+        except CompanyUnits.DoesNotExist:
+            pass
+
+    if product_ids:
+        products_qs = products_qs.filter(pk__in=product_ids)
+    
+    # if store_obj:
+    #     products_qs = products_qs.filter(unitlistproductmaster__unit__id=store_obj.id).distinct()
+
+    # ── build report data ───────────────────────────────────────────────────
+    report_data   = []
+    grand_in      = Decimal("0")
+    grand_out     = Decimal("0")
+    grand_opening = Decimal("0")
+
+    for product in products_qs:
+        opening, rows, totals = _build_product_ledger(
+             request , product, date_from, date_to, store_obj
+        )
+        # skip products with zero activity (optional — remove if you want all)
+        if not rows and opening == 0:
+            continue
+
+        closing = opening + totals["stock_in"] - totals["stock_out"]
+        report_data.append({
+            "product":       product,
+            "opening":       opening,
+            "rows":          rows,
+            "total_in":      totals["stock_in"],
+            "total_out":     totals["stock_out"],
+            "closing":       closing,
+        })
+        grand_in      += totals["stock_in"]
+        grand_out     += totals["stock_out"]
+        grand_opening += opening
+
+    grand_closing = grand_opening + grand_in - grand_out
+
+    # ── company info for header ─────────────────────────────────────────────
+    try:
+        company = Company.objects.first()
+    except Exception:
+        company = None
+
+    context = {
+        "report_data":    report_data,
+        "grand_in":       grand_in,
+        "grand_out":      grand_out,
+        "grand_opening":  grand_opening,
+        "grand_closing":  grand_closing,
+        "all_products":   products_select,
+        "all_stores":     stores_qs,
+        "selected_products": product_ids,
+        "selected_store":    store_id,
+        "date_from":         date_from_str,
+        "date_to":           date_to_str,
+        "company":           company,
+        "generated_at":      timezone.now(),
+    }
+    return render(request, "admin/stock_ledger_report.html", context)
+
+
+# ─── Excel export ──────────────────────────────────────────────────────────────
+
+@login_required
+def stock_ledger_export_excel(request):
+    """Export stock ledger to .xlsx with filters & company header."""
+    try:
+        import openpyxl
+        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side, numbers
+        from openpyxl.utils import get_column_letter
+    except ImportError:
+        return HttpResponse("openpyxl not installed. Run: pip install openpyxl", status=500)
+
+    # ── same filters as main view ───────────────────────────────────────────
+    date_from_str = request.GET.get("date_from", "")
+    date_to_str   = request.GET.get("date_to",   "")
+    product_ids   = request.GET.getlist("product_ids")
+    store_id      = request.GET.get("store_id",  "")
+
+    date_from = _parse_date(date_from_str)
+    date_to   = _parse_date(date_to_str)
+
+    today = date.today()
+    if date_from and date_to:
+        pass
+    else:
+        # Default to current month
+        date_from = today.replace(day=1)
+        date_to   = today
+        date_from_str = date_from.strftime("%Y-%m-%d")
+        date_to_str   = date_to.strftime("%Y-%m-%d")
+
+   
+    # stores_qs   = data_filter_user_wise(request , CompanyUnits ).order_by("unit_name")
+
+    # products_qs = ProductMaster.objects.filter(unitlistproductmaster__unit__in=stores_qs , status="Active").distinct().order_by("item_name")
+
+    products_qs = data_filter_user_wise(request , ProductMaster , status="Active").order_by("item_name")
+
+    store_obj = None
+    if store_id:
+        try:
+            store_obj = data_filter_user_wise(request, CompanyUnits , id=store_id).first()
+        except CompanyUnits.DoesNotExist:
+            pass
+
+    if product_ids:
+        products_qs = products_qs.filter(pk__in=product_ids)
+
+
+    try:
+        company = Company.objects.first()
+    except Exception:
+        company = None
+
+    # ── workbook ────────────────────────────────────────────────────────────
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Stock Ledger"
+
+    # ── styles ───────────────────────────────────────────────────────────────
+    HDR_FILL    = PatternFill("solid", fgColor="1E3A5F")
+    SUB_FILL    = PatternFill("solid", fgColor="2D6A9F")
+    OPB_FILL    = PatternFill("solid", fgColor="E8F4FD")
+    TOT_FILL    = PatternFill("solid", fgColor="D4EDDA")
+    GRAND_FILL  = PatternFill("solid", fgColor="1E3A5F")
+    WHITE_FONT  = Font(color="FFFFFF", bold=True, name="Calibri", size=11)
+    BOLD_FONT   = Font(bold=True, name="Calibri", size=10)
+    BODY_FONT   = Font(name="Calibri", size=10)
+    CENTER      = Alignment(horizontal="center", vertical="center")
+    LEFT        = Alignment(horizontal="left",   vertical="center")
+    RIGHT       = Alignment(horizontal="right",  vertical="center")
+    thin        = Side(style="thin", color="AAAAAA")
+    BORDER      = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    COLS = ["Type", "Date", "Invoice / Ref No", "Store",
+            "Product Name", "Description", "Stock In", "Stock Out", "Balance"]
+    COL_WIDTHS = [15, 14, 22, 20, 30, 35, 13, 13, 14]
+
+    row = 1
+
+    # ── company header ───────────────────────────────────────────────────────
+    if company:
+        ws.merge_cells(f"A{row}:I{row}")
+        ws[f"A{row}"] = company.Company_Name
+        ws[f"A{row}"].font = Font(color="1E3A5F", bold=True, size=16, name="Calibri")
+        ws[f"A{row}"].alignment = CENTER
+        row += 1
+
+    ws.merge_cells(f"A{row}:I{row}")
+    ws[f"A{row}"] = "STOCK LEDGER REPORT"
+    ws[f"A{row}"].font = Font(color="1E3A5F", bold=True, size=13, name="Calibri")
+    ws[f"A{row}"].alignment = CENTER
+    row += 1
+
+    # ── filter info ──────────────────────────────────────────────────────────
+    filter_parts = []
+    if date_from_str: filter_parts.append(f"From: {date_from_str}")
+    if date_to_str:   filter_parts.append(f"To: {date_to_str}")
+    if store_obj:     filter_parts.append(f"Store: {store_obj.unit_name}")
+    if product_ids:   filter_parts.append(f"Products: {len(product_ids)} selected")
+    filter_parts.append(f"Generated: {date.today().strftime('%d-%b-%Y')}")
+
+    ws.merge_cells(f"A{row}:I{row}")
+    ws[f"A{row}"] = "  |  ".join(filter_parts)
+    ws[f"A{row}"].font = Font(color="666666", italic=True, size=9, name="Calibri")
+    ws[f"A{row}"].alignment = CENTER
+    row += 2
+
+    # ── column headers ───────────────────────────────────────────────────────
+    for c, (col_name, width) in enumerate(zip(COLS, COL_WIDTHS), start=1):
+        cell = ws.cell(row=row, column=c, value=col_name)
+        cell.fill      = HDR_FILL
+        cell.font      = WHITE_FONT
+        cell.alignment = CENTER
+        cell.border    = BORDER
+        ws.column_dimensions[get_column_letter(c)].width = width
+    row += 1
+
+    grand_in      = Decimal("0")
+    grand_out     = Decimal("0")
+    grand_opening = Decimal("0")
+
+    for product in products_qs:
+        opening, rows, totals = _build_product_ledger(
+            request , product, date_from, date_to, store_obj
+        )
+        if not rows and opening == 0:
+            continue
+
+        closing = opening + totals["stock_in"] - totals["stock_out"]
+
+        # ── product header row ───────────────────────────────────────────────
+        ws.merge_cells(f"A{row}:F{row}")
+        hdr_cell = ws.cell(row=row, column=1,
+                           value=f"  {product.Code}  |  {product.item_name}  |  {product.category}")
+        hdr_cell.fill      = SUB_FILL
+        hdr_cell.font      = WHITE_FONT
+        hdr_cell.alignment = LEFT
+        for c in range(1, 10):
+            ws.cell(row=row, column=c).fill   = SUB_FILL
+            ws.cell(row=row, column=c).border = BORDER
+        row += 1
+
+        # ── opening balance row ──────────────────────────────────────────────
+        ws.merge_cells(f"A{row}:F{row}")
+        opb = ws.cell(row=row, column=1, value="  Opening Balance (b/f)")
+        opb.fill = OPB_FILL; opb.font = BOLD_FONT; opb.alignment = LEFT
+        for c in range(1, 10):
+            ws.cell(row=row, column=c).fill   = OPB_FILL
+            ws.cell(row=row, column=c).border = BORDER
+        ws.cell(row=row, column=9, value=float(opening)).alignment = RIGHT
+        ws.cell(row=row, column=9).font = BOLD_FONT
+        row += 1
+
+        # ── detail rows ──────────────────────────────────────────────────────
+        for i, r in enumerate(rows):
+            fill = PatternFill("solid", fgColor="FFFFFF" if i % 2 == 0 else "F5F8FC")
+            data = [
+                r["type"],
+                r["date"].strftime("%d-%b-%Y") if r["date"] else "",
+                r["ref_no"],
+                r["store"],
+                product.item_name,
+                r["description"],
+                float(r["stock_in"])  if r["stock_in"]  else "",
+                float(r["stock_out"]) if r["stock_out"] else "",
+                float(r["balance"]),
+            ]
+            for c, val in enumerate(data, start=1):
+                cell = ws.cell(row=row, column=c, value=val)
+                cell.fill      = fill
+                cell.font      = BODY_FONT
+                cell.border    = BORDER
+                cell.alignment = RIGHT if c >= 7 else LEFT
+            row += 1
+
+        # ── product total row ────────────────────────────────────────────────
+        for c in range(1, 10):
+            ws.cell(row=row, column=c).fill   = TOT_FILL
+            ws.cell(row=row, column=c).border = BORDER
+
+        ws.merge_cells(f"A{row}:F{row}")
+        ws.cell(row=row, column=1, value=f"  Total — {product.item_name}").font = BOLD_FONT
+        ws.cell(row=row, column=1).alignment = LEFT
+        ws.cell(row=row, column=1).fill = TOT_FILL
+        ws.cell(row=row, column=7, value=float(totals["stock_in"])).font  = BOLD_FONT
+        ws.cell(row=row, column=8, value=float(totals["stock_out"])).font = BOLD_FONT
+        ws.cell(row=row, column=9, value=float(closing)).font             = BOLD_FONT
+        for c in (7, 8, 9):
+            ws.cell(row=row, column=c).alignment = RIGHT
+        row += 2
+
+        grand_in      += totals["stock_in"]
+        grand_out     += totals["stock_out"]
+        grand_opening += opening
+
+    grand_closing = grand_opening + grand_in - grand_out
+
+    # ── grand total ──────────────────────────────────────────────────────────
+    for c in range(1, 10):
+        ws.cell(row=row, column=c).fill   = GRAND_FILL
+        ws.cell(row=row, column=c).font   = WHITE_FONT
+        ws.cell(row=row, column=c).border = BORDER
+
+    ws.merge_cells(f"A{row}:F{row}")
+    ws.cell(row=row, column=1, value="  GRAND TOTAL").alignment = LEFT
+    ws.cell(row=row, column=1).fill = GRAND_FILL
+    ws.cell(row=row, column=7, value=float(grand_in)).alignment = RIGHT
+    ws.cell(row=row, column=8, value=float(grand_out)).alignment = RIGHT
+    ws.cell(row=row, column=9, value=float(grand_closing)).alignment = RIGHT
+
+    # ── freeze panes & response ──────────────────────────────────────────────
+    ws.freeze_panes = ws["A7"]
+
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = 'attachment; filename="Stock_Ledger_Report.xlsx"'
+    wb.save(response)
+    return response
+
+
+# ─── PDF export ───────────────────────────────────────────────────────────────
+
+@login_required
+def stock_ledger_export_pdf(request):
+    """Export stock ledger to PDF with filters & company header."""
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import cm
+        from reportlab.platypus import (
+            SimpleDocTemplate, Table, TableStyle, Paragraph,
+            Spacer, HRFlowable
+        )
+        from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+        import io
+    except ImportError:
+        return HttpResponse("reportlab not installed. Run: pip install reportlab", status=500)
+
+    # ── filters ─────────────────────────────────────────────────────────────
+    date_from_str = request.GET.get("date_from", "")
+    date_to_str   = request.GET.get("date_to",   "")
+    product_ids   = request.GET.getlist("product_ids")
+    store_id      = request.GET.get("store_id",  "")
+
+    date_from = _parse_date(date_from_str)
+    date_to   = _parse_date(date_to_str)
+
+    today = date.today()
+    if date_from and date_to:
+        pass
+    else:
+        # Default to current month
+        date_from = today.replace(day=1)
+        date_to   = today
+        date_from_str = date_from.strftime("%Y-%m-%d")
+        date_to_str   = date_to.strftime("%Y-%m-%d")
+
+   
+    products_qs = data_filter_user_wise(request , ProductMaster , status="Active").order_by("item_name")
+
+    store_obj = None
+    if store_id:
+        try:
+            store_obj = data_filter_user_wise(request, CompanyUnits , id=store_id).first()
+        except CompanyUnits.DoesNotExist:
+            pass
+
+    if product_ids:
+        products_qs = products_qs.filter(pk__in=product_ids)
+
+    try:
+        company = Company.objects.first()
+    except Exception:
+        company = None
+
+    # ── document ─────────────────────────────────────────────────────────────
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        rightMargin=1.2*cm, leftMargin=1.2*cm,
+        topMargin=1.5*cm, bottomMargin=1.5*cm,
+    )
+
+    styles = getSampleStyleSheet()
+    NAVY   = colors.HexColor(company.Color)
+    BLUE   = colors.HexColor("#000000")
+    LTBLUE = colors.HexColor("#E8F4FD")
+    GREEN  = colors.HexColor("#D4EDDA")
+    GRAY   = colors.HexColor("#666666")
+    Text_color = colors.HexColor(company.Text_Color)
+
+    style_company = ParagraphStyle("company", fontName="Helvetica-Bold",
+                                   fontSize=16, textColor=NAVY, alignment=TA_CENTER)
+    style_title   = ParagraphStyle("title",   fontName="Helvetica-Bold",
+                                   fontSize=12, textColor=NAVY, alignment=TA_CENTER)
+    style_filter  = ParagraphStyle("filter",  fontName="Helvetica",
+                                   fontSize=8, textColor=GRAY, alignment=TA_CENTER)
+
+    story = []
+
+    if company:
+        story.append(Paragraph(company.Company_Name, style_company))
+        story.append(Spacer(1, 0.2*cm))
+
+    story.append(Paragraph("STOCK LEDGER REPORT", style_title))
+    story.append(Spacer(1, 0.15*cm))
+
+    filter_parts = []
+    if date_from_str: filter_parts.append(f"From: {date_from_str}")
+    if date_to_str:   filter_parts.append(f"To: {date_to_str}")
+    if store_obj:     filter_parts.append(f"Store: {store_obj.unit_name}")
+    filter_parts.append(f"Generated: {date.today().strftime('%d-%b-%Y')}")
+    story.append(Paragraph("   |   ".join(filter_parts), style_filter))
+    story.append(Spacer(1, 0.4*cm))
+
+    COL_HEADERS  = ["Type", "Date", "Invoice/Ref", "Store",
+                    "Product", "Description", "In", "Out", "Balance"]
+    COL_WIDTHS_P = [2.4*cm, 2.4*cm, 3.5*cm, 3.2*cm,
+                    4.5*cm, 5.5*cm, 2*cm, 2*cm, 2.5*cm]
+
+    grand_in = grand_out = grand_opening = Decimal("0")
+    elements = []
+
+    for product in products_qs:
+        opening, rows, totals = _build_product_ledger(
+            request,  product, date_from, date_to, store_obj
+        )
+        if not rows and opening == 0:
+            continue
+
+        closing = opening + totals["stock_in"] - totals["stock_out"]
+
+        table_data = [COL_HEADERS]
+
+        # opening balance
+        table_data.append([
+            Paragraph("<b>Opening Balance (b/f)</b>",
+                      ParagraphStyle("", fontName="Helvetica-Bold", fontSize=7.5)),
+            "", "", "", "", "", "",  "", str(opening)
+        ])
+
+        for r in rows:
+            table_data.append([
+                r["type"],
+                r["date"].strftime("%d-%b-%Y") if r["date"] else "",
+                r["ref_no"],
+                r["store"],
+                product.item_name,
+                r["description"][:45],
+                str(r["stock_in"])  if r["stock_in"]  else "",
+                str(r["stock_out"]) if r["stock_out"] else "",
+                str(r["balance"]),
+            ])
+
+        # product total
+        table_data.append([
+            Paragraph(f"<b>Total — {product.item_name}</b>",
+                      ParagraphStyle("", fontName="Helvetica-Bold", fontSize=7.5)),
+            "", "", "", "", "",
+            str(totals["stock_in"]),
+            str(totals["stock_out"]),
+            str(closing),
+        ])
+
+        t = Table(table_data, colWidths=COL_WIDTHS_P, repeatRows=1)
+
+        n = len(table_data)
+        ts = TableStyle([
+            # header
+            ("BACKGROUND",  (0, 0), (-1,  0), NAVY),
+            ("TEXTCOLOR",   (0, 0), (-1,  0), Text_color),
+            ("FONTNAME",    (0, 0), (-1,  0), "Helvetica-Bold"),
+            ("FONTSIZE",    (0, 0), (-1, -1), 7.5),
+            ("ALIGN",       (6, 0), (-1, -1), "RIGHT"),
+            ("ALIGN",       (0, 0), (5,  -1), "LEFT"),
+            ("ROWBACKGROUNDS", (0, 1), (-1, n-2), [colors.white, colors.HexColor("#F5F8FC")]),
+            # opening balance row
+            ("BACKGROUND",  (0, 1), (-1,  1), LTBLUE),
+            ("SPAN",        (0, 1), (5,   1)),
+            # product total row
+            ("BACKGROUND",  (0, n-1), (-1, n-1), GREEN),
+            ("FONTNAME",    (0, n-1), (-1, n-1), "Helvetica-Bold"),
+            ("SPAN",        (0, n-1), (5,  n-1)),
+            ("GRID",        (0, 0), (-1, -1), 0.4, colors.HexColor("#CCCCCC")),
+            ("VALIGN",      (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING",  (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING",(0, 0), (-1, -1), 3),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ])
+        t.setStyle(ts)
+
+        prod_title = Paragraph(
+            f"<b>{product.Code} | {product.item_name}</b>",
+            ParagraphStyle("pt", fontName="Helvetica-Bold", fontSize=9,
+                           textColor=colors.white, backColor=BLUE,
+                           leftIndent=4, spaceAfter=0)
+        )
+        story.append(prod_title)
+        story.append(t)
+        story.append(Spacer(1, 0.4*cm))
+
+        grand_in      += totals["stock_in"]
+        grand_out     += totals["stock_out"]
+        grand_opening += opening
+
+    grand_closing = grand_opening + grand_in - grand_out
+
+    # ── grand total table ─────────────────────────────────────────────────────
+    gt_data = [
+        ["GRAND TOTAL", "", "", "", "", "", str(grand_in), str(grand_out), str(grand_closing)]
+    ]
+    gt = Table(gt_data, colWidths=COL_WIDTHS_P)
+    gt.setStyle(TableStyle([
+        ("BACKGROUND",  (0, 0), (-1, 0), NAVY),
+        ("TEXTCOLOR",   (0, 0), (-1, 0), Text_color),
+        ("FONTNAME",    (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE",    (0, 0), (-1, 0), 9),
+        ("SPAN",        (0, 0), (5,  0)),
+        ("ALIGN",       (6, 0), (-1, 0), "RIGHT"),
+        ("ALIGN",       (0, 0), (5,  0), "LEFT"),
+        ("GRID",        (0, 0), (-1, 0), 0.4, colors.white),
+        ("TOPPADDING",  (0, 0), (-1, 0), 5),
+        ("BOTTOMPADDING",(0,0), (-1, 0), 5),
+        ("LEFTPADDING", (0, 0), (-1, 0), 6),
+    ]))
+    story.append(gt)
+
+    doc.build(story)
+    buffer.seek(0)
+
+    response = HttpResponse(buffer, content_type="application/pdf")
+    response["Content-Disposition"] = 'attachment; filename="Stock_Ledger_Report.pdf"'
+    return response
+
+
+
 
 
 

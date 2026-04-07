@@ -218,7 +218,7 @@
 
                 <div class="sale_tax_type">
                   <label for="">Destination:</label>
-                  <select class="" name="destination_id" id="destination_id" required>
+                  <select class="" name="destination_id" id="destination_id">
                     <option value=""  {% if get_invoice.destination == None %}selected{% endif %}>----------</option>
                     {% for i in all_desti %}
                       <option {% if get_invoice.destination.id == i.id %}selected{% endif %} value="{{i.id}}">{{i.name}}</option>
@@ -298,17 +298,17 @@
                   </thead>
                   <tbody id="apend_container">
                     {% for i in get_invoice.saleinvoiceitem_set.all  %}
-                    <tr class="order_tr_row" id="order_row_{{forloop.counter}}" data-formindex="{{forloop.counter}}">
+                    <tr class="order_tr_row invoice-row" id="order_row_{{forloop.counter}}" data-formindex="{{forloop.counter}}">
                       <td>
                         <div class="del_order_item_row">
                           <input class="delete_checked" name="del_row_id" data-delid="{{i.id}}" onclick="deletecheck(this)" value="None" type="checkbox" id="del_check_box_{{forloop.counter}}">
                         </div>
                       </td>
 
-                      <td>
+                     <td>
                         <div class="items">
 
-                          <select class="unit_select" style="height: 36px" name="store_name" data-rowid="{{forloop.counter}}" id="items_store_id_{{forloop.counter}}" required>
+                          <select class="unit_select store_select" style="height: 36px" name="store_name" data-rowid="{{forloop.counter}}" id="items_store_id_{{forloop.counter}}" required>
                         
                             {% for s in all_stores %}
                             <option {% if i.Store.id == s.id %}selected{% endif %} value="{{s.id}}">{{s.unit_name}}</option>
@@ -320,15 +320,11 @@
 
                       <td>
                         <div class="color_td">
-                          <select style="height: 36px" class="product_td_inp product_code_select_change" data-rowid="{{forloop.counter}}" name="product" id="product_name_id_{{forloop.counter}}">
-                            <option value="" selected disabled>
+                          <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="{{forloop.counter}}" name="product" id="product_name_id_{{forloop.counter}}" data-selected="{{i.Product.id}}">
+                            <option value="" selected disabled >
                               ---------
                             </option>
-                            {% for p in all_product %}
-                            <option  {% if i.Product.id == p.id %}selected{% endif %} value="{{p.id}}">
-                              {{p.item_name}} | {{p.Code}}
-                            </option>
-                            {% endfor %}
+                           
                           </select>
 
                           <input type="hidden" name="productitem_id" value="{{i.id}}">
@@ -338,10 +334,9 @@
                         </div>
                       </td>
 
-
                       <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="{{i.Quantity_Primary}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}"  pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}">
+                          <input type="number" class="qty_pri_change common_inp_change" value="{{i.Quantity_Primary}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}" data-oldstock="{{i.Quantity_Primary}}"  pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}">
                         </div>
                       </td>
 
@@ -587,10 +582,11 @@ let add_more_table = `
                       </div>
                     </div>
                   </td>
-                  <td>
+                  
+                   <td>
                     <div class="items">
 
-                      <select class="unit_select" style="height: 36px" name="store_name" data-rowid="${length + 1}" id="items_store_id_${length + 1}" required>
+                      <select class="unit_select store_select" style="height: 36px" name="store_name" data-rowid="${length + 1}" id="items_store_id_${length + 1}" required>
                         <option value="" selected disabled>
                           ---------
                         </option>
@@ -604,15 +600,11 @@ let add_more_table = `
 
                   <td>
                     <div class="color_td">
-                      <select style="height: 36px" class="product_td_inp product_code_select_change" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}">
+                      <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}" data-selected="">
                         <option value="" selected disabled>
                           ---------
                         </option>
-                        {% for i in all_product %}
-                        <option value="{{i.id}}" >
-                          {{i.item_name}} | {{i.Code}}
-                        </option>
-                        {% endfor %}
+                       
                       </select>
 
                       <input type="hidden" id="sale_tax_per_val_id_${length + 1}" value="0">
@@ -621,11 +613,12 @@ let add_more_table = `
                   </td>
 
 
+
                  
 
                    <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}">
+                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}" data-oldstock="0">
                         </div>
                       </td>
 
@@ -719,6 +712,111 @@ $(`#product_name_id_${length + 1}`).select2();
 
 </script>
 
+
+
+
+
+<script>
+
+
+  function loadStoreProducts(row){
+
+    var store_id = row.find('.store_select').val();
+    var product_select = row.find('.product_select');
+    var selected_product = product_select.data('selected');
+
+    if(!store_id){
+        product_select.html('<option value="">------</option>');
+        return;
+    }
+
+    $.ajax({
+        url: "/api/ajax/get-store-products/",
+        data:{
+            store_id: store_id
+        },
+        success:function(data){
+
+            var options = '<option value="">Select Product</option>';
+
+            data.products.forEach(function(p){
+
+                var selected = "";
+
+                if(selected_product == p.id){
+                    selected = "selected";
+                }
+
+                options += `<option value="${p.id}" ${selected}>
+                            ${p.name} | ${p.code} | Stock: ${p.stock} ${p.uom}
+                           </option>`;
+            });
+
+            product_select.html(options);
+
+        }
+    });
+}
+
+
+$(document).on('change','.store_select',function(){
+
+    var row = $(this).closest('tr');
+    loadStoreProducts(row);
+
+});
+
+$(document).ready(function(){
+
+    $('.invoice-row').each(function(){
+
+        loadStoreProducts($(this));
+
+    });
+
+});
+
+</script>
+
+
+
+
+<!-- <script>
+
+
+
+$(document).on('input', '.qty_pri_change', function(){
+
+    var qty = parseFloat($(this).val()) || 0;
+    var row_id = $(this).data('rowid');
+    var product_id = $("#product_name_id_" + row_id).val();
+    var oldstock = parseFloat($(this).data('oldstock')) || 0;
+    
+    
+
+    if(!product_id) return;
+
+    $.ajax({
+        url: "/api/ajax/get-product-stock/",
+        data: {
+            product_id: product_id
+        },
+        success: function(res){
+            var available = parseFloat(res.current_stock) + oldstock;
+
+             if(qty >= available){
+               alert("Stock not available! Available stock: " + res.current_stock);
+               $("#qty_pri_id_" + row_id).val(available); // auto correct
+         
+             }
+
+        }
+    });
+
+
+});
+
+</script> -->
 
 
 

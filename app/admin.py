@@ -211,26 +211,26 @@ def transition_anilytics(year , request , voucher_filters , Voucher_type , color
     return chart_data
 
 
-def invoice_total_filter_paid_or_unpaid(status , invoice_filters , voucher_filters , shipment_filter ):
+def invoice_total_filter_paid_or_unpaid(request , status , invoice_filters , voucher_filters , shipment_filter ):
     ##### SALE Invoice ###########
 
-    filter_all_sale = filter_unpaid_invoice(SaleInvoice , "Sale" , status=status, **invoice_filters)
+    filter_all_sale = filter_unpaid_invoice(SaleInvoice , "Sale" , request , status=status, **invoice_filters)
     Sale_with_sum_invoice  = filter_all_sale.filter(Invoice_Type="SALE").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
    
-    shipment_all_invoice = filter_unpaid_shipment_invoice(Shipment  , status=status, **shipment_filter)
+    shipment_all_invoice = filter_unpaid_shipment_invoice(Shipment  ,  request ,  status=status,  **shipment_filter)
     shipment_with_sum_invoice  = shipment_all_invoice.aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
 
     ######## END SALE Invoice #########
 
     ##### SALE RETURN Invoice ###########
-    filter_all_sale_return = filter_unpaid_invoice(SaleInvoice , "Sale" , status=status, **invoice_filters)
+    filter_all_sale_return = filter_unpaid_invoice(SaleInvoice , "Sale" ,  request , status=status, **invoice_filters)
     Sale_return_with_sum_invoice  = filter_all_sale_return.filter(Invoice_Type="SALE RETURN").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
 
     ##### END SALE RETURN Invoice ###########
 
     #### PURCHASE INVOICE ##########
 
-    filter_all_purchase = filter_unpaid_invoice(PurchaseInvoice , "Purchase" , status=status, **invoice_filters)
+    filter_all_purchase = filter_unpaid_invoice(PurchaseInvoice , "Purchase" ,  request , status=status, **invoice_filters)
     Purchase_with_sum_invoice  = filter_all_purchase.filter(Invoice_Type="PURCHASE").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
 
     shipment_purchase_with_sum_invoice  = shipment_all_invoice.aggregate(sum_invoice_total=Coalesce(Sum('Third_Party_Delivery_charges') , Decimal(0)))
@@ -238,7 +238,7 @@ def invoice_total_filter_paid_or_unpaid(status , invoice_filters , voucher_filte
     #### END PURCHASE INVOICE ##########
 
     #### PURCHASE RETRUN INVOICE ##########
-    filter_all_purchase_return = filter_unpaid_invoice(PurchaseInvoice , "Purchase" , status=status, **invoice_filters)
+    filter_all_purchase_return = filter_unpaid_invoice(PurchaseInvoice , "Purchase" ,  request , status=status, **invoice_filters)
     Purchase_return_with_sum_invoice  = filter_all_purchase_return.filter(Invoice_Type="PURCHASE RETURN").aggregate(sum_invoice_total=Coalesce(Sum('invoice_total') , Decimal(0)))
     #### END PURCHASE RETRUN INVOICE ##########
     
@@ -254,7 +254,7 @@ def calc_sum_of_receivable_and_payable(request , invoice_filters , voucher_filte
     
     com = Company.objects.all().last()
 
-    all_invoice_amounts = invoice_total_filter_paid_or_unpaid('all' , invoice_filters , voucher_filters , shipment_filter)
+    all_invoice_amounts = invoice_total_filter_paid_or_unpaid(request , 'all' , invoice_filters , voucher_filters , shipment_filter)
     
     total_sale_amt = all_invoice_amounts['total_sale_amt']
     total_sale_return_amt = all_invoice_amounts['total_sale_return_amt']
@@ -262,7 +262,7 @@ def calc_sum_of_receivable_and_payable(request , invoice_filters , voucher_filte
     total_purchase_return_amt = all_invoice_amounts['total_purchase_return_amt']
 
 
-    unpaid_invoice_amounts = invoice_total_filter_paid_or_unpaid('unpaid' , invoice_filters , voucher_filters , shipment_filter)
+    unpaid_invoice_amounts = invoice_total_filter_paid_or_unpaid(request , 'unpaid' , invoice_filters , voucher_filters , shipment_filter)
     
     unpaid_total_sale_amt = unpaid_invoice_amounts['total_sale_amt']
     unpaid_total_sale_return_amt = unpaid_invoice_amounts['total_sale_return_amt']
@@ -703,7 +703,7 @@ class AccountsAdmin(admin.ModelAdmin):
         if get_emp:
             add_form = OpenAccountForm()
         
-            data = Accounts.objects.filter(Control_Account=None)
+            data =  data_filter_user_wise(request , Accounts , Control_Account=None)
             
             get_query = request.GET.get('e')
 
@@ -1523,11 +1523,12 @@ class CategoryAdmin(admin.ModelAdmin):
         except:
             get_emp = None
 
-        data = Category.objects.filter(Control_Account=None)
-        all_unit = CompanyUnits.objects.all()
-        all_deparment = Department.objects.all()
-        all_uom = Units.objects.all()
-        all_currency = CurrencyList.objects.all()
+        data = data_filter_user_wise(request , Category , Control_Account=None)
+        all_unit = data_filter_user_wise(request , CompanyUnits)
+        all_deparment = data_filter_user_wise(request , Department)
+        all_uom = data_filter_user_wise(request, Units)
+        all_currency = data_filter_user_wise(request , CurrencyList)
+        get_all_accounts = data_filter_user_wise(request , OpenAccount , Status="Active")
 
         get_query = request.GET.get('e')
                
@@ -1539,6 +1540,7 @@ class CategoryAdmin(admin.ModelAdmin):
             'all_uom':all_uom,
             'data':data,
             'all_currency':all_currency,
+            'get_all_accounts':get_all_accounts,
          
         
         }
@@ -1557,9 +1559,9 @@ class ProductMasterAdmin(admin.ModelAdmin):
         ("Item Details", {
             "fields": (
                 ('Code'  , 'category'  , 'item_name'),
-                ('status' , 'price_list'),
-                ('Purchase_Price' , 'sales_Price' , 'sales_tax' , 'discount'),
                 ('pri_uom' , 'sec_uom' , 'territory_uom'),
+                ('status' , 'price_list' , 'purchase_party'),
+                ('Purchase_Price' , 'sales_Price' , 'sales_tax' , 'discount'),
                 ('currency' , 'Expiry' , 'item_weight'),
                 ('Item_Image',)
               
@@ -1570,8 +1572,7 @@ class ProductMasterAdmin(admin.ModelAdmin):
                 ('min_stock' , 'max_stock'),
                 ('Opening_Balance' , 'Closing_Balance'),
                 ('slow_moving' , 'dead'),
-
-                ('re_order_level' ),
+                ('re_order_level' , 'demand_order' ),
             ),
         }),
        

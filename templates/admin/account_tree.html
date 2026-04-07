@@ -28,72 +28,6 @@
             {% if perms.app.view_openaccount %}
             {% for i in account.openaccount_set.all %}
             
-            {% if request.user.is_staff and request.user.is_superuser == False %}
-            
-                {% if get_emp.Data_Access == "Full Data" %}
-
-                 <li class="child_account" data-childid="{{i.id}}">
-                    <a  {% if perms.app.change_openaccount %} class="related-widget-wrapper-link change-related" id="change_id_openaccount"
-                    data-href-template="/app/openaccount/__fk__/change/?_to_field=id&_popup=1" href="/app/openaccount/{{i.id}}/change/?_to_field=id&_popup=1"
-                    title="Change selected openaccount" {% endif %}>
-                    <i class='fas fa-user-circle user_icon_account'></i> {{i.Account_Name}} {{i.Code}} | ({{i.branche.Branche_Code}})
-                    </a>
-
-                    {% if perms.app.delete_openaccount %}
-                    <div class="del_open_acc">
-                        <a  class="related-widget-wrapper-link change-related" id="delete_id_openaccount"
-                        data-href-template="/app/openaccount/{{i.id}}/delete/?_to_field=id&_popup=1" href="/app/openaccount/{{i.id}}/delete/?_to_field=id&_popup=1"
-                        title="delete selected openaccount" ><i class="fa fa-times-circle open_acc_del_btn"></i></a>
-                    </div>
-                    {% endif %}
-                </li>
-
-                {% elif get_emp.Data_Access == "City Data"  %}
-
-                    {% if i.branche.Loaction == get_emp.branche.Loaction %}
-                        <li class="child_account" data-childid="{{i.id}}">
-                        <a  {% if perms.app.change_openaccount %} class="related-widget-wrapper-link change-related" id="change_id_openaccount"
-                        data-href-template="/app/openaccount/__fk__/change/?_to_field=id&_popup=1" href="/app/openaccount/{{i.id}}/change/?_to_field=id&_popup=1"
-                        title="Change selected openaccount" {% endif %}>
-                        <i class='fas fa-user-circle user_icon_account'></i> {{i.Account_Name}} {{i.Code}} | ({{i.branche.Branche_Code}})
-                        </a>
-
-                        {% if perms.app.delete_openaccount %}
-                        <div class="del_open_acc">
-                            <a  class="related-widget-wrapper-link change-related" id="delete_id_openaccount"
-                            data-href-template="/app/openaccount/{{i.id}}/delete/?_to_field=id&_popup=1" href="/app/openaccount/{{i.id}}/delete/?_to_field=id&_popup=1"
-                            title="delete selected openaccount" ><i class="fa fa-times-circle open_acc_del_btn"></i></a>
-                        </div>
-                        {% endif %}
-                        </li>
-                    {% endif %}
-
-                {% else %}
-
-                    {% if i.branche == get_emp.branche %}
-                        <li class="child_account" data-childid="{{i.id}}">
-                        <a  {% if perms.app.change_openaccount %} class="related-widget-wrapper-link change-related" id="change_id_openaccount"
-                        data-href-template="/app/openaccount/__fk__/change/?_to_field=id&_popup=1" href="/app/openaccount/{{i.id}}/change/?_to_field=id&_popup=1"
-                        title="Change selected openaccount" {% endif %}>
-                        <i class='fas fa-user-circle user_icon_account'></i> {{i.Account_Name}} {{i.Code}} | ({{i.branche.Branche_Code}})
-                        </a>
-
-                        {% if perms.app.delete_openaccount %}
-                        <div class="del_open_acc">
-                            <a  class="related-widget-wrapper-link change-related" id="delete_id_openaccount"
-                            data-href-template="/app/openaccount/{{i.id}}/delete/?_to_field=id&_popup=1" href="/app/openaccount/{{i.id}}/delete/?_to_field=id&_popup=1"
-                            title="delete selected openaccount" ><i class="fa fa-times-circle open_acc_del_btn"></i></a>
-                        </div>
-                        {% endif %}
-                        </li>
-                    {% endif %}
-
-
-                  
-                {% endif %}
-
-            {% elif  request.user.is_staff and request.user.is_superuser == True %}
-
             <li class="child_account" data-childid="{{i.id}}">
                 <a  {% if perms.app.change_openaccount %} class="related-widget-wrapper-link change-related" id="change_id_openaccount"
                 data-href-template="/app/openaccount/__fk__/change/?_to_field=id&_popup=1" href="/app/openaccount/{{i.id}}/change/?_to_field=id&_popup=1"
@@ -110,9 +44,7 @@
                 {% endif %}
             </li>
               
-            {% endif %}
-           
-
+      
             {% endfor %} 
             {% endif %}
         </ul>

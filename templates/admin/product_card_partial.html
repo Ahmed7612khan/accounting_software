@@ -12,9 +12,9 @@
                 {% endif %}
             </div>
             <h6 class="card-title text-dark mb-1">{{ product.item_name }}</h6>
-            <p class="card-text text-muted small mb-1">{{ product.Code }}</p>
+            <p class="card-text text-muted small mb-1">{{ product.Code }} | {{ product.category }}</p>
             <p class="card-text text-success font-weight-bold mb-1">{{comp_currency}}{{ product.sales_Price }}</p>
-            <span class="badge {% if product.current_stock > 0 %}badge-success{% else %}badge-danger{% endif %}">
+            <span class="badge {% if product.current_stock > product.re_order_level %}badge-success{% else %}badge-danger{% endif %}">
                 Stock: {{ product.current_stock }}
             </span>
         </div>

@@ -187,7 +187,7 @@
     <td>{{ s|intcomma }}</td>
     {% endfor %}
 
-    <td {% if p.total > 0 %} style="background: #b6ff79;"  {% else %} style="background: #ff7979;"  {% endif %} >{{ p.total|intcomma }}</td>
+    <td {% if p.total > p.item_restock %} style="background: #b6ff79;"  {% else %} style="background: #ff7979;"  {% endif %} >{{ p.total|intcomma }}</td>
 
     </tr>
 

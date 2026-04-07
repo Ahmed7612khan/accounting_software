@@ -909,10 +909,13 @@ a.a_click {
                             <div class="stats-icon warning">
                                 <i class="material-icons">inventory</i>
                             </div>
-                            <div class="stats-content">
-                                <div class="stats-value" id="lowStockItems">{{low_stock_products}}</div>
-                                <div class="stats-label">Low Stock Items</div>
-                            </div>
+                            <a class="a_click" target="_blank" href="/api/demand-order-report/?filter_models=%2Fapi%2Fdemand-order-report%2F&purchase_party_filter=&low_stock_filter=true&code_filter=&item_name_filter=&branch_filter=&store_filter=">
+                                <div class="stats-content">
+                                    <div class="stats-value" id="lowStockItems">{{low_stock_products}}</div>
+                                    <div class="stats-label">Low Stock Items</div>
+                                </div>
+
+                            </a>
                         </div>
                     </div>
                     <div class="col-md-3 flex_box_card">

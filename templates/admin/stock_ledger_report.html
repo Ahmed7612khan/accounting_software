@@ -1,0 +1,787 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Ledger Report</title>
+
+{% load humanize %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet"  href="{% static 'admin/css/vendor/select2/select2.css' %}">
+
+<style>
+  /* ── Reset & Tokens ─────────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy:       {{ web_color }};
+    --text_color: {{ text_color }};
+    --navy-light: {{ web_color }};
+    --navy-pale:  #E8F4FD;
+    --green:      #198754;
+    --green-pale: #D4EDDA;
+    --red:        #DC3545;
+    --red-pale:   #F8D7DA;
+    --amber:      #FFC107;
+    --surface:    #F7F9FC;
+    --border:     #DEE2E6;
+    --text:       #212529;
+    --muted:      #6C757D;
+    --white:      #FFFFFF;
+    --radius:     8px;
+    --shadow:     0 2px 8px rgba(30,58,95,.10);
+    --shadow-lg:  0 4px 24px rgba(30,58,95,.14);
+    --ff-body:    'IBM Plex Sans', sans-serif;
+    --ff-mono:    'IBM Plex Mono', monospace;
+  }
+
+  html { font-size: 14px; }
+  body {
+    font-family: var(--ff-body);
+    background: var(--surface);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── Layout ─────────────────────────────────────────────────────────────── */
+  .page-wrap { max-width: 1600px; margin: 0 auto; padding: 0 20px 40px; }
+
+  /* ── Top bar ────────────────────────────────────────────────────────────── */
+  .top-bar {
+    background: var(--navy);
+    color: var(--text_color);
+    padding: 14px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow-lg);
+  }
+  .top-bar-left h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -.3px;
+  }
+  .top-bar-left span {
+    font-size: .78rem;
+    opacity: .7;
+    margin-top: 2px;
+    display: block;
+  }
+  .top-bar-actions { display: flex; gap: 10px; align-items: center; }
+
+  /* ── Buttons ────────────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 18px;
+    font-family: var(--ff-body);
+    font-size: .82rem;
+    font-weight: 600;
+    border-radius: var(--radius);
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    transition: .15s;
+  }
+  .btn-primary   { background: var(--navy-light); color: white; }
+  .btn-primary:hover { background: #1d5a8f; }
+  .btn-success   { background: var(--green);       color: white; }
+  .btn-success:hover { background: #157347; }
+  .btn-danger    { background: var(--red);          color: white; }
+  .btn-danger:hover  { background: #bb2d3b; }
+  .btn-outline {
+    background: transparent;
+    color: var(--navy);
+    border: 1.5px solid var(--navy);
+  }
+  .btn-outline:hover { background: var(--navy-pale); }
+  .btn-sm { padding: 5px 12px; font-size: .76rem; }
+  .btn-white { background: #fff; color: var(--navy); }
+  .btn-white:hover { background: #e8f0f8; }
+
+  /* ── Filter Panel ───────────────────────────────────────────────────────── */
+  .filter-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin: 20px 0 16px;
+    overflow: hidden;
+  }
+  .filter-header {
+    background: var(--navy);
+    color: var(--text_color);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+  }
+  .filter-header h3 { font-size: .9rem; font-weight: 600; }
+  .filter-body {
+    padding: 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    align-items: end;
+  }
+  .filter-body.collapsed { display: none; }
+
+  .form-group label {
+    display: block;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 5px;
+  }
+  .form-control {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    font-family: var(--ff-body);
+    font-size: .88rem;
+    color: var(--text);
+    background: var(--white);
+    transition: border-color .15s;
+  }
+  .form-control:focus {
+    outline: none;
+    border-color: var(--navy-light);
+    box-shadow: 0 0 0 3px rgba(45,106,159,.12);
+  }
+  select[multiple].form-control { height: 100px; }
+  .filter-actions { display: flex; gap: 10px; padding-top: 4px; }
+
+  /* ── Active filter tags ─────────────────────────────────────────────────── */
+  .filter-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    background: var(--navy-pale);
+    color: var(--navy);
+    border-radius: 20px;
+    font-size: .76rem;
+    font-weight: 600;
+  }
+
+  /* ── Summary cards ──────────────────────────────────────────────────────── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .summary-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .summary-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px;
+    height: 100%;
+  }
+  .summary-card.navy::before  { background: var(--navy); }
+  .summary-card.green::before { background: var(--green); }
+  .summary-card.red::before   { background: var(--red); }
+  .summary-card.amber::before { background: var(--amber); }
+  .summary-card .label { font-size: .72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .summary-card .value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; font-family: var(--ff-mono); }
+  .summary-card.navy  .value { color: var(--navy); }
+  .summary-card.green .value { color: var(--green); }
+  .summary-card.red   .value { color: var(--red); }
+  .summary-card.amber .value { color: #856404; }
+  .summary-card .icon {
+    position: absolute;
+    right: 16px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 2rem;
+    opacity: .08;
+  }
+
+  /* ── Product section ────────────────────────────────────────────────────── */
+  .product-section {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .product-header {
+    background: var(--navy);
+    color: var(--text_color);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+  }
+  .product-header-left { display: flex; align-items: center; gap: 12px; }
+  .product-code {
+    background: rgba(255,255,255,.15);
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-family: var(--ff-mono);
+    font-size: .78rem;
+    letter-spacing: .5px;
+  }
+  .product-name { font-size: .95rem; font-weight: 700; }
+  .product-category { font-size: .78rem; opacity: .75; }
+  .product-header-right { display: flex; gap: 20px; align-items: center; }
+  .product-stat { text-align: right; }
+  .product-stat .stat-label { font-size: .68rem; opacity: .7; text-transform: uppercase; letter-spacing: .5px; }
+  .product-stat .stat-value { font-family: var(--ff-mono); font-size: .95rem; font-weight: 700; }
+  .product-stat .stat-value.green { color: #7DEFA8; }
+  .product-stat .stat-value.red   { color: #FF8FA3; }
+  .product-body { overflow-x: auto; }
+
+  /* ── Ledger Table ───────────────────────────────────────────────────────── */
+  .ledger-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .84rem;
+  }
+  .ledger-table thead tr {
+    background: #F0F4F8;
+   
+    top: 52px;
+  }
+  .ledger-table th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--muted);
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+  .ledger-table th.right, .ledger-table td.right { text-align: right; }
+  .ledger-table th.center, .ledger-table td.center { text-align: center; }
+
+  .ledger-table tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+  .ledger-table tbody tr:hover { background: var(--navy-pale); }
+  .ledger-table tbody tr:nth-child(even) { background: #FAFBFD; }
+  .ledger-table tbody tr:hover { background: var(--navy-pale) !important; }
+
+  .ledger-table td { padding: 9px 14px; vertical-align: middle; }
+
+  /* opening balance row */
+  .row-opening td {
+    background: var(--navy-pale) !important;
+    font-weight: 700;
+    color: var(--text_color);
+    font-style: italic;
+  }
+  /* product total row */
+  .row-total td {
+    background: var(--green-pale) !important;
+    font-weight: 700;
+    color: var(--green);
+    border-top: 2px solid #A8D5BA !important;
+  }
+
+  /* ── Type badges ────────────────────────────────────────────────────────── */
+  .type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: .72rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .type-purchase      { background: #D1ECF1; color: #0C5460; }
+  .type-sale          { background: #D4EDDA; color: #155724; }
+  .type-sale-return   { background: var(--red-pale); color: #721C24; }
+  .type-purchase-return { background: #FFF3CD; color: #856404; }
+  .type-pos           { background: #E2D9F3; color: #4A235A; }
+  .type-adjustment    { background: #F8F9FA; color: #495057; border: 1px solid var(--border); }
+
+  /* ── Invoice link ───────────────────────────────────────────────────────── */
+  .inv-link {
+    color: var(--navy-light);
+    text-decoration: none;
+    font-family: var(--ff-mono);
+    font-size: .82rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 0;
+    border-bottom: 1px dashed currentColor;
+    transition: color .15s;
+  }
+  .inv-link:hover { color: var(--navy); border-bottom-style: solid; }
+  .inv-link i { font-size: .65rem; opacity: .7; }
+
+  span.inv-ref {
+    font-family: var(--ff-mono);
+    font-size: .82rem;
+    color: var(--muted);
+  }
+
+  /* ── Number cells ───────────────────────────────────────────────────────── */
+  .num { font-family: var(--ff-mono); font-size: .86rem; }
+  .num-in    { color: var(--green); font-weight: 600; }
+  .num-out   { color: var(--red);   font-weight: 600; }
+  .num-bal   { color: var(--navy);  font-weight: 700; }
+  .num-zero  { color: var(--border); }
+
+  /* ── Grand Total section ────────────────────────────────────────────────── */
+  .grand-total {
+    background: var(--navy);
+    color: var(--text_color);
+    border-radius: var(--radius);
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    box-shadow: var(--shadow-lg);
+  }
+  .grand-total h3 { font-size: 1rem; font-weight: 700; opacity: .85; text-transform: uppercase; letter-spacing: 1px; }
+  .grand-total-numbers { display: flex; gap: 36px; }
+  .grand-num .label { font-size: .68rem; opacity: .65; text-transform: uppercase; letter-spacing: .5px; }
+  .grand-num .value { font-family: var(--ff-mono); font-size: 1.3rem; font-weight: 700; margin-top: 2px; }
+  .grand-num.in    .value { color: #7DEFA8; }
+  .grand-num.out   .value { color: #FF8FA3; }
+  .grand-num.close .value { color: var(--text_color);}
+
+  /* ── Empty state ────────────────────────────────────────────────────────── */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+  .empty-state i { font-size: 3rem; margin-bottom: 14px; opacity: .35; display: block; }
+  .empty-state h3 { font-size: 1rem; margin-bottom: 6px; }
+
+  /* ── Print ──────────────────────────────────────────────────────────────── */
+  @media print {
+    .top-bar, .filter-card, .filter-tags, .btn, .no-print { display: none !important; }
+    .product-header { cursor: default; }
+    body { background: #fff; font-size: 11px; }
+    .product-body.collapsed { display: block !important; }
+  }
+
+  /* ── Responsive ─────────────────────────────────────────────────────────── */
+  @media (max-width: 768px) {
+    .product-header-right { display: none; }
+    .grand-total { flex-direction: column; gap: 14px; }
+    .top-bar-actions .btn span { display: none; }
+  }
+
+
+  .select2-container .select2-search--inline {
+    float: none;
+}
+
+</style>
+</head>
+<body>
+
+<!-- ── Top Bar ──────────────────────────────────────────────────────────────── -->
+<div class="top-bar">
+  <div class="top-bar-left">
+    <h1><i class="fa fa-layer-group" style="margin-right:8px;opacity:.8;"></i>Stock Ledger Report</h1>
+    {% if company %}<span>{{ company.Company_Name }}</span>{% endif %}
+  </div>
+  <div class="top-bar-actions">
+    <a href="?{{ request.GET.urlencode }}&export=excel"
+       id="btnExcel"
+       class="btn btn-success btn-sm">
+      <i class="fa fa-file-excel"></i><span>Excel</span>
+    </a>
+    <a href="?{{ request.GET.urlencode }}&export=pdf"
+       id="btnPdf"
+       class="btn btn-danger btn-sm">
+      <i class="fa fa-file-pdf"></i><span>PDF</span>
+    </a>
+    <button onclick="window.print()" class="btn btn-white btn-sm no-print">
+      <i class="fa fa-print"></i><span>Print</span>
+    </button>
+    <button onclick="toggleAllSections()" class="btn btn-white btn-sm no-print" id="btnToggleAll">
+      <i class="fa fa-compress-alt"></i><span>Collapse All</span>
+    </button>
+  </div>
+</div>
+
+<div class="page-wrap">
+
+<!-- ── Filter Panel ──────────────────────────────────────────────────────────── -->
+<div class="filter-card no-print">
+  <div class="filter-header" onclick="toggleFilters()">
+    <h3><i class="fa fa-filter" style="margin-right:8px;"></i>Filters</h3>
+    <i class="fa fa-chevron-up" id="filterChevron"></i>
+  </div>
+  <div class="filter-body" id="filterBody">
+    <form method="GET" id="filterForm">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;align-items:end;">
+
+
+         <div class="form-group">
+          <label>Reports Panel</label>
+        
+            {% include 'admin/filter_select.html' %}
+        </div>
+
+
+        <div class="form-group">
+          <label><i class="fa fa-calendar-alt" style="margin-right:4px;"></i>Date From</label>
+          <input type="date" name="date_from" value="{{ date_from }}" class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label><i class="fa fa-calendar-check" style="margin-right:4px;"></i>Date To</label>
+          <input type="date" name="date_to" value="{{ date_to }}" class="form-control">
+        </div>
+
+        <div class="form-group">
+          <label><i class="fa fa-warehouse" style="margin-right:4px;"></i>Store</label>
+          <select name="store_id" class="form-control">
+            <option value="">— All Stores —</option>
+            {% for store in all_stores %}
+              <option value="{{ store.id }}" {% if selected_store == store.id|stringformat:"s" %}selected{% endif %}>
+                {{ store.unit_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label><i class="fa fa-box" style="margin-right:4px;"></i>Products <small style="font-weight:400;font-size:.72rem;">(Ctrl+Click for multi)</small></label>
+          <select name="product_ids" multiple class="form-control">
+            {% for product in all_products %}
+              <option value="{{ product.id }}"
+                {% if product.id|stringformat:"s" in selected_products %}selected{% endif %}>
+                {{ product.Code }} — {{ product.item_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group" style="display:flex;gap:10px;align-items:flex-end;padding-top:18px;">
+          <button type="submit" class="btn btn-primary">
+            <i class="fa fa-search"></i> Apply
+          </button>
+          <a href="{% url 'stock_ledger_report' %}" class="btn btn-outline">
+            <i class="fa fa-times"></i> Clear
+          </a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── Active Filter Tags ─────────────────────────────────────────────────────── -->
+{% if date_from or date_to or selected_store or selected_products %}
+<div class="filter-tags no-print">
+  <span style="font-size:.75rem;font-weight:700;color:var(--muted);align-self:center;">Active Filters:</span>
+  {% if date_from %}<span class="tag"><i class="fa fa-calendar-alt"></i> From: {{ date_from }}</span>{% endif %}
+  {% if date_to   %}<span class="tag"><i class="fa fa-calendar-check"></i> To: {{ date_to }}</span>{% endif %}
+  {% if selected_store %}
+    {% for store in all_stores %}
+      {% if store.id|stringformat:"s" == selected_store %}
+        <span class="tag"><i class="fa fa-warehouse"></i> {{ store.unit_name }}</span>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+  {% if selected_products %}<span class="tag"><i class="fa fa-box"></i> {{ selected_products|length }} product(s)</span>{% endif %}
+</div>
+{% endif %}
+
+<!-- ── Summary Cards ──────────────────────────────────────────────────────────── -->
+{% if report_data %}
+<div class="summary-grid">
+  <div class="summary-card navy">
+    <div class="label">Products</div>
+    <div class="value">{{ report_data|length }}</div>
+    <i class="fa fa-boxes icon"></i>
+  </div>
+  <div class="summary-card amber">
+    <div class="label">Grand Opening</div>
+    <div class="value">{{ grand_opening|floatformat:0|intcomma  }}</div>
+    <i class="fa fa-hourglass-start icon"></i>
+  </div>
+  <div class="summary-card green">
+    <div class="label">Total Stock In</div>
+    <div class="value">{{ grand_in|floatformat:0|intcomma  }}</div>
+    <i class="fa fa-arrow-down icon"></i>
+  </div>
+  <div class="summary-card red">
+    <div class="label">Total Stock Out</div>
+    <div class="value">{{ grand_out|floatformat:0|intcomma  }}</div>
+    <i class="fa fa-arrow-up icon"></i>
+  </div>
+  <div class="summary-card navy">
+    <div class="label">Grand Closing</div>
+    <div class="value">{{ grand_closing|floatformat:0|intcomma }}</div>
+    <i class="fa fa-balance-scale icon"></i>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Product Sections ───────────────────────────────────────────────────────── -->
+{% if report_data %}
+
+  {% for item in report_data %}
+  <div class="product-section" data-section>
+    <!-- Product Header -->
+    <div class="product-header" onclick="toggleSection(this)">
+      <div class="product-header-left">
+        <span class="product-code">{{ item.product.Code }}</span>
+        <div>
+          <div class="product-name">{{ item.product.item_name }}</div>
+          <div class="product-category">{{ item.product.category }}</div>
+        </div>
+      </div>
+      <div class="product-header-right">
+        <div class="product-stat">
+          <div class="stat-label">Opening</div>
+          <div class="stat-value">{{ item.opening|floatformat:2|intcomma  }}</div>
+        </div>
+        <div class="product-stat">
+          <div class="stat-label">Stock In</div>
+          <div class="stat-value green">+{{ item.total_in|floatformat:2|intcomma  }}</div>
+        </div>
+        <div class="product-stat">
+          <div class="stat-label">Stock Out</div>
+          <div class="stat-value red">-{{ item.total_out|floatformat:2 }}</div>
+        </div>
+        <div class="product-stat">
+          <div class="stat-label">Closing</div>
+          <div class="stat-value">{{ item.closing|floatformat:2|intcomma  }}</div>
+        </div>
+        <i class="fa fa-chevron-up" style="margin-left:8px;opacity:.7;transition:.2s;"></i>
+      </div>
+    </div>
+
+    <!-- Ledger Table -->
+    <div class="product-body">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Date</th>
+            <th>Invoice / Ref No</th>
+            <th>Store</th>
+            <th>Product Name</th>
+            <th>Description</th>
+            <th class="right">Stock In</th>
+            <th class="right">Stock Out</th>
+            <th class="right">Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+
+          <!-- Opening Balance Row -->
+          <tr class="row-opening">
+            <td colspan="6" style="font-style:italic;">
+              <i class="fa fa-clock" style="margin-right:6px;opacity:.6;"></i>
+              Opening Balance (brought forward as of {% if date_from %}{{ date_from }}{% else %}all time{% endif %})
+            </td>
+            <td class="right num"></td>
+            <td class="right num"></td>
+            <td class="right num num-bal">{{ item.opening|floatformat:2|intcomma  }}</td>
+          </tr>
+
+          <!-- Ledger Rows -->
+          {% for row in item.rows %}
+          <tr>
+            <td>
+              {% if row.type == "Purchase" %}
+                <span class="type-badge type-purchase"><i class="fa fa-truck-loading"></i> Purchase</span>
+              {% elif row.type == "Sale" %}
+                <span class="type-badge type-sale"><i class="fa fa-shopping-cart"></i> Sale</span>
+              {% elif row.type == "Sale Return" %}
+                <span class="type-badge type-sale-return"><i class="fa fa-undo"></i> Sale Return</span>
+              {% elif row.type == "Purchase Return" %}
+                <span class="type-badge type-purchase-return"><i class="fa fa-undo"></i> Purch. Return</span>
+              {% elif row.type == "POS Sale" %}
+                <span class="type-badge type-pos"><i class="fa fa-cash-register"></i> POS</span>
+              {% elif row.type == "Adjustment" %}
+                <span class="type-badge type-adjustment"><i class="fa fa-sliders-h"></i> Adjust</span>
+              {% else %}
+                <span class="type-badge type-adjustment">{{ row.type }}</span>
+              {% endif %}
+            </td>
+            <td style="white-space:nowrap;color:var(--muted);font-size:.82rem;">
+              <i class="fa fa-calendar-day" style="margin-right:4px;opacity:.5;"></i>
+              {% if row.date %}{{ row.date|date:"d M Y" }}{% else %}—{% endif %}
+            </td>
+            <td>
+              {% if row.ref_url %}
+                <a href="{{ row.ref_url }}" target="_blank" class="inv-link">
+                  {{ row.ref_no }}<i class="fa fa-external-link-alt"></i>
+                </a>
+              {% elif row.ref_no and row.ref_no != "—" %}
+                <span class="inv-ref">{{ row.ref_no }}</span>
+              {% else %}
+                <span style="color:var(--border);">—</span>
+              {% endif %}
+            </td>
+            <td style="font-size:.82rem;">{{ row.store }}</td>
+            <td style="font-size:.82rem;">{{ item.product.item_name }}</td>
+            <td style="font-size:.8rem;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+                title="{{ row.description }}">
+              {{ row.description|default:"—" }}
+            </td>
+            <td class="right num {% if row.stock_in %}num-in{% else %}num-zero{% endif %}">
+              {% if row.stock_in %}{{ row.stock_in|floatformat:2|intcomma  }}{% else %}—{% endif %}
+            </td>
+            <td class="right num {% if row.stock_out %}num-out{% else %}num-zero{% endif %}">
+              {% if row.stock_out %}{{ row.stock_out|floatformat:2|intcomma  }}{% else %}—{% endif %}
+            </td>
+            <td class="right num num-bal">{{ row.balance|floatformat:2 }}</td>
+          </tr>
+          {% endfor %}
+
+          <!-- Product Total Row -->
+          <tr class="row-total">
+            <td colspan="6" style="font-weight:700;font-size:.85rem;">
+              <i class="fa fa-sigma" style="margin-right:6px;opacity:.7;"></i>
+              Total — {{ item.product.item_name }}
+            </td>
+            <td class="right num">{{ item.total_in|floatformat:2|intcomma  }}</td>
+            <td class="right num">{{ item.total_out|floatformat:2|intcomma  }}</td>
+            <td class="right num" style="font-size:.92rem;">{{ item.closing|floatformat:2|intcomma  }}</td>
+          </tr>
+
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- ── Grand Total ─────────────────────────────────────────────────────────── -->
+  <div class="grand-total">
+    <h3><i class="fa fa-calculator" style="margin-right:10px;"></i>Grand Total — All Products</h3>
+    <div class="grand-total-numbers">
+      <div class="grand-num">
+        <div class="label">Opening Balance</div>
+        <div class="value">{{ grand_opening|floatformat:2|intcomma  }}</div>
+      </div>
+      <div class="grand-num in">
+        <div class="label">Total Stock In</div>
+        <div class="value">{{ grand_in|floatformat:2|intcomma  }}</div>
+      </div>
+      <div class="grand-num out">
+        <div class="label">Total Stock Out</div>
+        <div class="value">{{ grand_out|floatformat:2|intcomma  }}</div>
+      </div>
+      <div class="grand-num close">
+        <div class="label">Grand Closing Balance</div>
+        <div class="value">{{ grand_closing|floatformat:2|intcomma  }}</div>
+      </div>
+    </div>
+  </div>
+
+{% else %}
+  <div class="empty-state">
+    <i class="fa fa-box-open"></i>
+    <h3>No stock ledger entries found</h3>
+    <p>Try adjusting your filters or date range.</p>
+  </div>
+{% endif %}
+
+<p style="text-align:center;color:var(--muted);font-size:.73rem;margin-top:28px;" class="no-print">
+  Generated: {{ generated_at|date:"d M Y H:i" }}
+  {% if company %} &nbsp;|&nbsp; {{ company.Company_Name }}{% endif %}
+</p>
+
+</div><!-- /page-wrap -->
+
+
+
+  <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+
+<script>
+
+$("select").select2({
+
+});
+
+</script>
+
+<script>
+// ── Filter panel toggle ───────────────────────────────────────────────────────
+function toggleFilters() {
+  const body    = document.getElementById('filterBody');
+  const chevron = document.getElementById('filterChevron');
+  body.classList.toggle('collapsed');
+  chevron.className = body.classList.contains('collapsed')
+    ? 'fa fa-chevron-down' : 'fa fa-chevron-up';
+}
+
+// ── Individual product section toggle ────────────────────────────────────────
+function toggleSection(headerEl) {
+  const section = headerEl.closest('[data-section]');
+  const body    = section.querySelector('.product-body');
+  const chevron = headerEl.querySelector('.fa-chevron-up, .fa-chevron-down');
+  const isOpen  = !body.classList.contains('collapsed');
+  body.style.display = isOpen ? 'none' : '';
+  body.classList.toggle('collapsed', isOpen);
+  if (chevron) chevron.className = isOpen
+    ? 'fa fa-chevron-down' : 'fa fa-chevron-up';
+}
+
+// ── Toggle all sections ───────────────────────────────────────────────────────
+let allCollapsed = false;
+function toggleAllSections() {
+  const btn      = document.getElementById('btnToggleAll');
+  const sections = document.querySelectorAll('[data-section]');
+  allCollapsed = !allCollapsed;
+  sections.forEach(sec => {
+    const body    = sec.querySelector('.product-body');
+    const chevron = sec.querySelector('.fa-chevron-up, .fa-chevron-down');
+    body.style.display = allCollapsed ? 'none' : '';
+    body.classList.toggle('collapsed', allCollapsed);
+    if (chevron) chevron.className = allCollapsed
+      ? 'fa fa-chevron-down' : 'fa fa-chevron-up';
+  });
+  btn.innerHTML = allCollapsed
+    ? '<i class="fa fa-expand-alt"></i><span>Expand All</span>'
+    : '<i class="fa fa-compress-alt"></i><span>Collapse All</span>';
+}
+
+// ── Excel / PDF export: pass current filters ──────────────────────────────────
+document.getElementById('btnExcel').href =
+  '/api/reports/stock-ledger/export/excel/?' + window.location.search.substring(1);
+document.getElementById('btnPdf').href =
+  '/api/reports/stock-ledger/export/pdf/?'  + window.location.search.substring(1);
+</script>
+
+</body>
+</html>

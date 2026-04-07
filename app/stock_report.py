@@ -11,8 +11,8 @@ def store_stock_report(request ,as_of_date=None, branch=None, category=None , se
         "category", "pri_uom"
     )
 
-    if branch:
-        products = products.filter(unitlistproductmaster__unit__branche__id=branch).distinct()
+    # if branch:
+    #     products = products.filter(unitlistproductmaster__unit__branche__id=branch).distinct()
 
 
     if category:
@@ -88,7 +88,8 @@ def store_stock_report(request ,as_of_date=None, branch=None, category=None , se
             "uom": product.pri_uom.unit_value,
             'opening': product.Opening_Balance,
             "stores": store_values,
-            "total": float(row_total + product.Opening_Balance)
+            "total": float(row_total + product.Opening_Balance),
+            'item_restock': product.re_order_level,
      
             
         })

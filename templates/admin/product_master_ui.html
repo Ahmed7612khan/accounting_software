@@ -28,7 +28,15 @@
 
 <style>
 
+.badge {border-radius: 49px;padding: 1px 6px;color: white !important;}
 
+.badge-success {
+    background: green;
+}
+
+.badge-danger {
+    background: #c40000;
+}
 .flex_checked_box {
     display: flex;
     align-items: center;
@@ -309,6 +317,28 @@ details[open] > summary {
 
                   </select>
                 </div>
+
+
+                <div class="fieldBox field-purchase_party">
+                    
+                  
+                      <label class="inline" for="id_purchase_party">Purchase party:</label>
+                      
+                      <div class="related-widget-wrapper">
+
+                        <select name="purchase_party" id="id_purchase_party">
+                          <option value="" selected="">---------</option>
+                          {% for i in get_all_accounts %}
+                          <option value="{{i.id}}">{{i.Account_Name}} | {{i.Code}}</option>
+                          {% endfor %}
+                        </select>
+                          
+                        <a class="related-widget-wrapper-link change-related" id="change_id_purchase_party" data-href-template="/app/openaccount/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected open account"><img src="/static/admin/img/icon-changelink.svg" alt="Change"></a><a class="related-widget-wrapper-link add-related" id="add_id_purchase_party" href="/app/openaccount/add/?_to_field=id&amp;_popup=1" title="Add another open account"><img src="/static/admin/img/icon-addlink.svg" alt="Add"></a><a class="related-widget-wrapper-link delete-related" id="delete_id_purchase_party" data-href-template="/app/openaccount/__fk__/delete/?_to_field=id&amp;_popup=1" title="Delete selected open account"><img src="/static/admin/img/icon-deletelink.svg" alt="Delete"></a>
+                          
+                      </div>
+                                                              
+                      </div>
+
               </div>
 
               <div
@@ -518,21 +548,24 @@ details[open] > summary {
                 </div>
               </div>
 
-              <div class="form-row field-re_order_level">
-                <div>
-                  <label class="required" for="id_re_order_level"
-                    >Re order level:</label
-                  >
 
-                  <input
-                    type="number"
-                    name="re_order_level"
-                    value="0"
-                    required=""
-                    id="id_re_order_level"
-                  />
-                </div>
+
+              <div class="form-row field-re_order_level field-demand_order">
+            
+                  <div class="fieldBox field-re_order_level">
+                          <label class="required" for="id_re_order_level">Re order level:</label>
+                          <input type="number" name="re_order_level" value="0" step="any" required="" id="id_re_order_level">
+                  </div>
+              
+                  <div class="fieldBox field-demand_order">
+
+                      <label class="required inline" for="id_demand_order">Demand order:</label>
+                    <input type="number" name="demand_order" value="0" class="vIntegerField" required="" id="id_demand_order">
+
+                  </div>
+              
               </div>
+
             </fieldset>
           </div>
 
