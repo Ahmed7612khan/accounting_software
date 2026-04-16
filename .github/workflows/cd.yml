@@ -57,3 +57,20 @@ jobs:
               python manage.py migrate
               systemctl restart apache2
       
+
+      - name: Deploy Good Luck
+        uses: appleboy/ssh-action@v0.1.5
+        with:
+          host: ${{ secrets.HOST_GOOD_LUCK }}
+          username: ${{ secrets.USER_GOOD_LUCK }}
+          key: ${{ secrets.GOOD_LUCK_KEY }}
+          script: |
+              cd /good_luck_ieps
+              . env/bin/activate
+              cd good_luck_ieps/
+              git pull origin master
+              pip install -r requirement.txt
+              python manage.py makemigrations
+              python manage.py migrate
+              systemctl restart gunicorn
+              systemctl restart nginx

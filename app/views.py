@@ -39,7 +39,7 @@ import json
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
-
+from django.db import transaction
 
 def home(request):
     return render(request , 'app/index.html')
@@ -77,17 +77,17 @@ def AccountCodeApi(request):
         except:
             return JsonResponse({"reponse_type":'error' , 'msg':'Account Not Found'})
         
-        count_Acc_obj = Accounts.objects.filter(Control_Account=get_acc).count()
+        count_Acc_obj = data_filter_user_wise(request, Accounts , Control_Account=get_acc).count()
         try:
-            last_id = Accounts.objects.all().last().id + 1
+            last_id = data_filter_user_wise(request , Accounts).last().id + 1
         except:
             last_id =  1
 
         try:
-            openacc_last_id = OpenAccount.objects.all().last().id + 1
+            openacc_last_id = data_filter_user_wise(request , OpenAccount).last().id + 1
         except:
             openacc_last_id =  1
-        count_open_obj = OpenAccount.objects.filter(Nature=get_acc).count()
+        count_open_obj = data_filter_user_wise(request , OpenAccount , Nature=get_acc).count()
         get_Code = settings.self_code_gen(get_acc.Code , count_Acc_obj + count_open_obj)
 
 
@@ -102,7 +102,7 @@ def updateopenaccountApi(request):
     if request.user.is_authenticated:
         get_id = request.GET.get('child_id')
         try:
-            get_pro = UserProfile.objects.get(user=request.user)
+            get_pro = Employee.objects.get(user=request.user)
             get_openacc = OpenAccount.objects.get(company=get_pro.company , id=get_id)
         except:
             return JsonResponse({"reponse_type":'error' , 'msg':'Account Not Found'})
@@ -285,193 +285,198 @@ def shipment_add_complete(request):
 
 def voucher_add(request , Obj , ObjTrans):
     if request.user.is_authenticated and request.user.is_staff:
-
         try:
-            get_emp = Employee.objects.get(user=request.user)
-        except:
-            return {"call_type":"error" , 'msg': "Employee Profile Not Found"}
-            
+            with transaction.atomic():
+                try:
+                    get_emp = Employee.objects.get(user=request.user)
+                except:
+                    return {"call_type":"error" , 'msg': "Employee Profile Not Found"}
+                    
 
-        voucher_account = request.POST['voucher_account']
-        voucher_method = request.POST['voucher_method']
-        description = request.POST['description']
-        contractdata = request.POST['contractdata']
-        voucher_date = request.POST['date']
+                voucher_account = request.POST['voucher_account']
+                voucher_method = request.POST['voucher_method']
+                description = request.POST['description']
+                contractdata = request.POST['contractdata']
+                voucher_date = request.POST['date']
 
-        # party_list
-        Account = request.POST.getlist('Account') 
-        narr = request.POST.getlist('narr')
-        account_amount = request.POST.getlist('account_amount')
-        acc_chqno = request.POST.getlist('acc_chqno')
-        acc_chqdate = request.POST.getlist('acc_chqdate')
-        formula_method = request.POST.getlist('formula_method')
+                # party_list
+                Account = request.POST.getlist('Account') 
+                narr = request.POST.getlist('narr')
+                account_amount = request.POST.getlist('account_amount')
+                acc_chqno = request.POST.getlist('acc_chqno')
+                acc_chqdate = request.POST.getlist('acc_chqdate')
+                formula_method = request.POST.getlist('formula_method')
 
-         # voucher_account
+                # voucher_account
 
-        try:
-            get_voucher_account = OpenAccount.objects.get(id=voucher_account , Status="Active")
-        except:
-            return {"call_type":"error" , 'msg': "Voucher Account Not Found"}
+                try:
+                    get_voucher_account = OpenAccount.objects.get(id=voucher_account , Status="Active")
+                except:
+                    return {"call_type":"error" , 'msg': "Voucher Account Not Found"}
 
-        create_voucher = Obj.objects.create(
-            user=request.user,
-            branche=get_emp.branche,
-            Account=get_voucher_account,
-            Description=description,
-            Signature_image=contractdata,
-            Voucher_Method=voucher_method,
-            Date=voucher_date,
-        )
-
-        log_action(
-            user=request.user,
-            obj=create_voucher,
-            action_flag=ADDITION,
-            message=f"Added by {request.user}",
-        )
-
-        for a , n , aa , ac , acd , fm in itertools.zip_longest(Account , narr , account_amount , acc_chqno , acc_chqdate , formula_method , fillvalue=""):
-            try:
-                get_account = OpenAccount.objects.get(id=a , Status="Active")
-                create_obj_trans = ObjTrans.objects.create(
+                create_voucher = Obj.objects.create(
                     user=request.user,
                     branche=get_emp.branche,
-                    voucher=create_voucher,
-                    account=get_account,
-                    amount=aa,
-                    description=n,
-                    ChequeNo=ac,
-                    ChequeDate=acd,
-                    Method=fm,
-                    date=voucher_date
+                    Account=get_voucher_account,
+                    Description=description,
+                    Signature_image=contractdata,
+                    Voucher_Method=voucher_method,
+                    Date=voucher_date,
                 )
+
                 log_action(
                     user=request.user,
-                    obj=create_obj_trans,
+                    obj=create_voucher,
                     action_flag=ADDITION,
                     message=f"Added by {request.user}",
                 )
-            except:
-                pass
 
+                for a , n , aa , ac , acd , fm in itertools.zip_longest(Account , narr , account_amount , acc_chqno , acc_chqdate , formula_method , fillvalue=""):
+                    try:
+                        get_account = OpenAccount.objects.get(id=a , Status="Active")
+                        create_obj_trans = ObjTrans.objects.create(
+                            user=request.user,
+                            branche=get_emp.branche,
+                            voucher=create_voucher,
+                            account=get_account,
+                            amount=aa,
+                            description=n,
+                            ChequeNo=ac,
+                            ChequeDate=acd,
+                            Method=fm,
+                            date=voucher_date
+                        )
+                        log_action(
+                            user=request.user,
+                            obj=create_obj_trans,
+                            action_flag=ADDITION,
+                            message=f"Added by {request.user}",
+                        )
+                    except:
+                        pass
+
+                
+                return {"call_type":"success" , 'msg': f"Voucher Saved Successfully Voucher No.{create_voucher}" , 'id':create_voucher.id}
         
-        return {"call_type":"success" , 'msg': f"Voucher Saved Successfully Voucher No.{create_voucher}" , 'id':create_voucher.id}
-
-    
+        except Exception as e:
+            return {"call_type":"error" , 'msg': f"Error Occured: {e}"}
+        
     else:
         return {"call_type":"error" , 'msg': "Login Error"}
-    
+
 
 
 def voucher_update(request , Obj , ObjTrans , id):
     if request.user.is_authenticated and request.user.is_staff:
-
-
         try:
-            get_emp = Employee.objects.get(user=request.user)
-        except:
-            return {"call_type":"error" , 'msg': "Employee Profile Not Found"}
-        
+            with transaction.atomic():
 
-        try:
-            voucher_obj = Obj.objects.get(id=id)
-        except:
-            return {"call_type":"error" , 'msg': "Voucher Not Found"}
-        
-            
+                try:
+                    get_emp = Employee.objects.get(user=request.user)
+                except:
+                    return {"call_type":"error" , 'msg': "Employee Profile Not Found"}
+                
 
-        voucher_account = request.POST['voucher_account']
-        voucher_method = request.POST['voucher_method']
-        description = request.POST['description']
-        contractdata = request.POST['contractdata']
-        voucher_date = request.POST['date']
-
-        # party_list
-        transaction_Id = request.POST.getlist('transaction_id') 
-        Account = request.POST.getlist('Account') 
-        narr = request.POST.getlist('narr')
-        account_amount = request.POST.getlist('account_amount')
-        acc_chqno = request.POST.getlist('acc_chqno')
-        acc_chqdate = request.POST.getlist('acc_chqdate')
-        formula_method = request.POST.getlist('formula_method')
-
-         # voucher_account
-
-        try:
-            get_voucher_account = OpenAccount.objects.get(id=voucher_account , Status="Active")
-        except:
-            return {"call_type":"error" , 'msg': "Voucher Account Not Found"}
-
-        voucher_old_obj = Obj.objects.get(id=id)
-        voucher_obj.Account=get_voucher_account
-        voucher_obj.Description=description
-        voucher_obj.Signature_image=contractdata
-        voucher_obj.Voucher_Method=voucher_method
-        voucher_obj.Date=voucher_date
-        voucher_obj.save()
-       
-        change_msg = get_change_message(voucher_old_obj, voucher_obj)
-
-        log_action(
-            user=request.user,
-            obj=voucher_obj,
-            action_flag=CHANGE,
-            message=change_msg,
-        )
-
-        for vid ,a , n , aa , ac , acd , fm in itertools.zip_longest(transaction_Id , Account , narr , account_amount , acc_chqno , acc_chqdate , formula_method , fillvalue=""):
-            try:
-                get_account = OpenAccount.objects.get(id=a , Status="Active")
-
-                if vid != "None":
-                    try:
-                        old_voucher_trans = ObjTrans.objects.get(id=vid)
-                    except:
-                        old_voucher_trans = None
-                else:
-                    vid = None
-                    old_voucher_trans = None
+                try:
+                    voucher_obj = Obj.objects.get(id=id)
+                except:
+                    return {"call_type":"error" , 'msg': "Voucher Not Found"}
+                
                     
-                create_obj_trans , update_obj_trans = ObjTrans.objects.update_or_create(
-                    id=vid,
-                    voucher=voucher_obj,
-                    defaults={
-                        'voucher':voucher_obj,
-                        'account':get_account,
-                        'amount':aa,
-                        'description':n,
-                        'ChequeNo':ac,
-                        'ChequeDate':acd,
-                        'Method':fm,
-                        'date':voucher_date
-                    }
+
+                voucher_account = request.POST['voucher_account']
+                voucher_method = request.POST['voucher_method']
+                description = request.POST['description']
+                contractdata = request.POST['contractdata']
+                voucher_date = request.POST['date']
+
+                # party_list
+                transaction_Id = request.POST.getlist('transaction_id') 
+                Account = request.POST.getlist('Account') 
+                narr = request.POST.getlist('narr')
+                account_amount = request.POST.getlist('account_amount')
+                acc_chqno = request.POST.getlist('acc_chqno')
+                acc_chqdate = request.POST.getlist('acc_chqdate')
+                formula_method = request.POST.getlist('formula_method')
+
+                # voucher_account
+
+                try:
+                    get_voucher_account = OpenAccount.objects.get(id=voucher_account , Status="Active")
+                except:
+                    return {"call_type":"error" , 'msg': "Voucher Account Not Found"}
+
+                voucher_old_obj = Obj.objects.get(id=id)
+                voucher_obj.Account=get_voucher_account
+                voucher_obj.Description=description
+                voucher_obj.Signature_image=contractdata
+                voucher_obj.Voucher_Method=voucher_method
+                voucher_obj.Date=voucher_date
+                voucher_obj.save()
+            
+                change_msg = get_change_message(voucher_old_obj, voucher_obj)
+
+                log_action(
+                    user=request.user,
+                    obj=voucher_obj,
+                    action_flag=CHANGE,
+                    message=change_msg,
                 )
+
+                for vid ,a , n , aa , ac , acd , fm in itertools.zip_longest(transaction_Id , Account , narr , account_amount , acc_chqno , acc_chqdate , formula_method , fillvalue=""):
+                    try:
+                        get_account = OpenAccount.objects.get(id=a , Status="Active")
+
+                        if vid != "None":
+                            try:
+                                old_voucher_trans = ObjTrans.objects.get(id=vid)
+                            except:
+                                old_voucher_trans = None
+                        else:
+                            vid = None
+                            old_voucher_trans = None
                             
-                if create_obj_trans:
-                    log_action(
-                        user=request.user,
-                        obj=create_obj_trans,
-                        action_flag=ADDITION,
-                        message=f"Added by {request.user}",
-                    )
-                else:
-                    if old_voucher_trans:
-                        new_voucher_obj = ObjTrans.objects.get(id=vid)
-                        change_msg = get_change_message(old_voucher_trans, new_voucher_obj)
-                    else:
-                        change_msg = "Changes"
-                    log_action(
-                        user=request.user,
-                        obj=update_obj_trans,
-                        action_flag=CHANGE,
-                        message=change_msg,
-                    )
-            except:
-                pass
+                        create_obj_trans , update_obj_trans = ObjTrans.objects.update_or_create(
+                            id=vid,
+                            voucher=voucher_obj,
+                            defaults={
+                                'voucher':voucher_obj,
+                                'account':get_account,
+                                'amount':aa,
+                                'description':n,
+                                'ChequeNo':ac,
+                                'ChequeDate':acd,
+                                'Method':fm,
+                                'date':voucher_date
+                            }
+                        )
+                                    
+                        if create_obj_trans:
+                            log_action(
+                                user=request.user,
+                                obj=create_obj_trans,
+                                action_flag=ADDITION,
+                                message=f"Added by {request.user}",
+                            )
+                        else:
+                            if old_voucher_trans:
+                                new_voucher_obj = ObjTrans.objects.get(id=vid)
+                                change_msg = get_change_message(old_voucher_trans, new_voucher_obj)
+                            else:
+                                change_msg = "Changes"
+                            log_action(
+                                user=request.user,
+                                obj=update_obj_trans,
+                                action_flag=CHANGE,
+                                message=change_msg,
+                            )
+                    except:
+                        pass
 
-        
-        return {"call_type":"success" , 'msg': f"Voucher Changes Successfully Voucher No.{voucher_obj}" , 'id':voucher_obj.id}
-
+                
+                return {"call_type":"success" , 'msg': f"Voucher Changes Successfully Voucher No.{voucher_obj}" , 'id':voucher_obj.id}
+        except Exception as e:
+            return {"call_type":"error" , 'msg': f"Error Occured: {e}"}
     
     else:
         return {"call_type":"error" , 'msg': "Login Error"}
@@ -486,6 +491,7 @@ def bank_voucher_add(request):
             _addanother = request.POST.get('_addanother','')
             _continue = request.POST.get('_continue','')
 
+
             save_finction = voucher_add(request , BankBook , BankVoucherTransaction)
             if save_finction['call_type'] == "success":
                 get_id = save_finction['id']
@@ -497,6 +503,7 @@ def bank_voucher_add(request):
                     return redirect('/app/bankbook/add/')
                 elif _continue == "Save and continue editing":
                     return redirect(f'/app/bankbook/{get_id}/change/')
+
                 
             else:
                 messages.error(request , save_finction['msg'])
@@ -719,202 +726,207 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
         # print("unpaid invoice" , get_all_unpaid_adjustment)
 
         if request.method == "POST":
-
-            adjust_type = request.POST.get('adjust_type')
-            income_tax_acc = request.POST.get('income_tax_acc')
-            income_tax_val = request.POST.get('income_tax_val' , 0)
-            short_payment_acc = request.POST.get('short_payment_acc')
-            short_payment_val = request.POST.get('short_payment_val' , 0)
-            excess_payment_acc = request.POST.get('excess_payment_acc')
-            excess_payment_val = request.POST.get('excess_payment_val' , 0)
-            adjust_date = request.POST.get('adjust_date')
-
-            
-
-            adjust_select = request.POST.getlist('adjust_select')
-            inv_id_val = request.POST.getlist('inv_id_val')
-            adjust_amount = request.POST.getlist('adjust_amount')
-            adjust_module = request.POST.getlist('adjust_module')
-
-        
-          
-
-            if v_type == "bank":
-                _party_voucher_for_bank = get_trans
-                _party_voucher_for_cash = None
-                ad_v_type = "Bank"
-
-            elif v_type == "cash":
-                _party_voucher_for_bank = None
-                _party_voucher_for_cash = get_trans 
-                ad_v_type = "Cash"
-            else:
-                messages.error(request , 'Voucher Type Wrong Please Fix This')
-                return redirect(f'/')
             
             try:
-                get_income_tax_acc = OpenAccount.objects.get(id=income_tax_acc , Status="Active")
-            except Exception as e:
-                get_income_tax_acc = None
-            
-            try:
-                get_short_pay_acc = OpenAccount.objects.get(id=short_payment_acc , Status="Active")
-            except Exception as e:
-                get_short_pay_acc = None
-            
-            try:
-                get_excess_acc = OpenAccount.objects.get(id=excess_payment_acc , Status="Active")
-            except Exception as e:
-                get_excess_acc = None
+                with transaction.atomic():
+                    adjust_type = request.POST.get('adjust_type')
+                    income_tax_acc = request.POST.get('income_tax_acc')
+                    income_tax_val = request.POST.get('income_tax_val' , 0)
+                    short_payment_acc = request.POST.get('short_payment_acc')
+                    short_payment_val = request.POST.get('short_payment_val' , 0)
+                    excess_payment_acc = request.POST.get('excess_payment_acc')
+                    excess_payment_val = request.POST.get('excess_payment_val' , 0)
+                    adjust_date = request.POST.get('adjust_date')
 
-
-        
-            create_invoice = AdjustmentInvoice.objects.create(
-                user=request.user,
-                branche=get_emp.branche,
-                party_voucher_for_bank=_party_voucher_for_bank,
-                party_voucher_for_cash=_party_voucher_for_cash,
-                party_of_adjustment=get_trans.account,
-                income_tax_Ac=get_income_tax_acc,
-                short_payment_Ac=get_short_pay_acc,
-                excess_payment_Ac=get_excess_acc,
-                voucher_type=ad_v_type,
-                date=adjust_date,
-                income_tax=income_tax_val,
-                short_payment=short_payment_val,
-                excess_payment=excess_payment_val,
-                adjust_type=adjust_type,
-
-            )
-
-            log_action(
-                user=request.user,
-                obj=create_invoice,
-                action_flag=ADDITION,
-                message=f"Added By {request.user}"
-            )
-
-           
-
-            if adjust_type == "Against Invoice":
-
-                for ac , i_id , a_amt , a_mod in itertools.zip_longest(adjust_select , inv_id_val , adjust_amount , adjust_module):
-
-                    if a_mod == "purchaseinvoice" or a_mod == "saleinvoice":
-                        if get_trans.account.Account_type  == "Vendor":
-                            try:
-                                get_adjust_inv_p = PurchaseInvoice.objects.get(id=i_id ,  Party=get_trans.account)
-                                get_adjust_inv_s = None
-                            except:
-                                get_adjust_inv_p = None
-                                get_adjust_inv_s = None
-
-                        elif  get_trans.account.Account_type  == "Customer":
-                            try:
-                                get_adjust_inv_s = SaleInvoice.objects.get(id=i_id ,  Party=get_trans.account)
-                                get_adjust_inv_p = None
-                            except:
-                                get_adjust_inv_s = None
-                                get_adjust_inv_p = None
-                        else:
-                            get_adjust_inv_s = None
-                            get_adjust_inv_p = None
-                        
-        
-
-                        if get_adjust_inv_p:
-                            inv_bal = get_adjust_inv_p.Balance_num()
-                        elif get_adjust_inv_s:
-                            inv_bal = get_adjust_inv_s.Balance_num()
-                        else:
-                            inv_bal = 0
-                        
-                        if get_adjust_inv_p or get_adjust_inv_s:
-                            if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
-                                create_adjustment_payment = AdjustmentDetail.objects.create(
-                                    user=request.user,
-                                    branche=get_emp.branche,
-                                    adjustment=create_invoice,
-                                    purchase_invoice=get_adjust_inv_p,
-                                    sales_invoice=get_adjust_inv_s,
-                                    adjust_amount=float(a_amt),
-                                )
-                                log_action(
-                                    user=request.user,
-                                    obj=create_adjustment_payment,
-                                    action_flag=ADDITION,
-                                    message=f"Added By {request.user}"
-                                )
-
-
-                    elif a_mod == "shipment":
                     
-                        if  get_trans.account.Account_type  == "Customer":
-                            try:
-                                get_adjust_inv_s = Shipment.objects.get(id=i_id ,  customer=get_trans.account)
-                                inv_bal = get_adjust_inv_s.Balance_num()
-                            except:
-                                inv_bal = 0
-                                get_adjust_inv_s = None
-                        else:
-                            inv_bal = 0
-                            get_adjust_inv_s = None
-                        
 
-                        if get_adjust_inv_s:
-                            if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
-                                create_adjustment_payment = AdjustmentDetail.objects.create(
-                                    user=request.user,
-                                    branche=get_emp.branche,
-                                    adjustment=create_invoice,
-                                    shipment_invoice=get_adjust_inv_s,
-                                    adjust_amount=float(a_amt),
-                                )
-                                log_action(
-                                    user=request.user,
-                                    obj=create_adjustment_payment,
-                                    action_flag=ADDITION,
-                                    message=f"Added By {request.user}"
-                                )
+                    adjust_select = request.POST.getlist('adjust_select')
+                    inv_id_val = request.POST.getlist('inv_id_val')
+                    adjust_amount = request.POST.getlist('adjust_amount')
+                    adjust_module = request.POST.getlist('adjust_module')
 
-
-                    elif a_mod == "adjustmentinvoice":
                 
-                        try:
-                            ad_invo = AdjustmentInvoice.objects.get(id=i_id)
-                            inv_bal = ad_invo.Balance_num()
-                        except:
-                            inv_bal = 0
-                            ad_invo = None
+                
+
+                    if v_type == "bank":
+                        _party_voucher_for_bank = get_trans
+                        _party_voucher_for_cash = None
+                        ad_v_type = "Bank"
+
+                    elif v_type == "cash":
+                        _party_voucher_for_bank = None
+                        _party_voucher_for_cash = get_trans 
+                        ad_v_type = "Cash"
+                    else:
+                        messages.error(request , 'Voucher Type Wrong Please Fix This')
+                        return redirect(f'/')
+                    
+                    try:
+                        get_income_tax_acc = OpenAccount.objects.get(id=income_tax_acc , Status="Active")
+                    except Exception as e:
+                        get_income_tax_acc = None
+                    
+                    try:
+                        get_short_pay_acc = OpenAccount.objects.get(id=short_payment_acc , Status="Active")
+                    except Exception as e:
+                        get_short_pay_acc = None
+                    
+                    try:
+                        get_excess_acc = OpenAccount.objects.get(id=excess_payment_acc , Status="Active")
+                    except Exception as e:
+                        get_excess_acc = None
+
+
+                
+                    create_invoice = AdjustmentInvoice.objects.create(
+                        user=request.user,
+                        branche=get_emp.branche,
+                        party_voucher_for_bank=_party_voucher_for_bank,
+                        party_voucher_for_cash=_party_voucher_for_cash,
+                        party_of_adjustment=get_trans.account,
+                        income_tax_Ac=get_income_tax_acc,
+                        short_payment_Ac=get_short_pay_acc,
+                        excess_payment_Ac=get_excess_acc,
+                        voucher_type=ad_v_type,
+                        date=adjust_date,
+                        income_tax=income_tax_val,
+                        short_payment=short_payment_val,
+                        excess_payment=excess_payment_val,
+                        adjust_type=adjust_type,
+
+                    )
+
+                    log_action(
+                        user=request.user,
+                        obj=create_invoice,
+                        action_flag=ADDITION,
+                        message=f"Added By {request.user}"
+                    )
+
+                
+
+                    if adjust_type == "Against Invoice":
+
+                        for ac , i_id , a_amt , a_mod in itertools.zip_longest(adjust_select , inv_id_val , adjust_amount , adjust_module):
+
+                            if a_mod == "purchaseinvoice" or a_mod == "saleinvoice":
+                                if get_trans.account.Account_type  == "Vendor":
+                                    try:
+                                        get_adjust_inv_p = PurchaseInvoice.objects.get(id=i_id ,  Party=get_trans.account)
+                                        get_adjust_inv_s = None
+                                    except:
+                                        get_adjust_inv_p = None
+                                        get_adjust_inv_s = None
+
+                                elif  get_trans.account.Account_type  == "Customer":
+                                    try:
+                                        get_adjust_inv_s = SaleInvoice.objects.get(id=i_id ,  Party=get_trans.account)
+                                        get_adjust_inv_p = None
+                                    except:
+                                        get_adjust_inv_s = None
+                                        get_adjust_inv_p = None
+                                else:
+                                    get_adjust_inv_s = None
+                                    get_adjust_inv_p = None
+                                
+                
+
+                                if get_adjust_inv_p:
+                                    inv_bal = get_adjust_inv_p.Balance_num()
+                                elif get_adjust_inv_s:
+                                    inv_bal = get_adjust_inv_s.Balance_num()
+                                else:
+                                    inv_bal = 0
+                                
+                                if get_adjust_inv_p or get_adjust_inv_s:
+                                    if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
+                                        create_adjustment_payment = AdjustmentDetail.objects.create(
+                                            user=request.user,
+                                            branche=get_emp.branche,
+                                            adjustment=create_invoice,
+                                            purchase_invoice=get_adjust_inv_p,
+                                            sales_invoice=get_adjust_inv_s,
+                                            adjust_amount=float(a_amt),
+                                        )
+                                        log_action(
+                                            user=request.user,
+                                            obj=create_adjustment_payment,
+                                            action_flag=ADDITION,
+                                            message=f"Added By {request.user}"
+                                        )
+
+
+                            elif a_mod == "shipment":
+                            
+                                if  get_trans.account.Account_type  == "Customer":
+                                    try:
+                                        get_adjust_inv_s = Shipment.objects.get(id=i_id ,  customer=get_trans.account)
+                                        inv_bal = get_adjust_inv_s.Balance_num()
+                                    except:
+                                        inv_bal = 0
+                                        get_adjust_inv_s = None
+                                else:
+                                    inv_bal = 0
+                                    get_adjust_inv_s = None
+                                
+
+                                if get_adjust_inv_s:
+                                    if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
+                                        create_adjustment_payment = AdjustmentDetail.objects.create(
+                                            user=request.user,
+                                            branche=get_emp.branche,
+                                            adjustment=create_invoice,
+                                            shipment_invoice=get_adjust_inv_s,
+                                            adjust_amount=float(a_amt),
+                                        )
+                                        log_action(
+                                            user=request.user,
+                                            obj=create_adjustment_payment,
+                                            action_flag=ADDITION,
+                                            message=f"Added By {request.user}"
+                                        )
+
+
+                            elif a_mod == "adjustmentinvoice":
                         
+                                try:
+                                    ad_invo = AdjustmentInvoice.objects.get(id=i_id)
+                                    inv_bal = ad_invo.Balance_num()
+                                except:
+                                    inv_bal = 0
+                                    ad_invo = None
+                                
 
-                        if ad_invo:
-                            if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
+                                if ad_invo:
+                                    if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
 
-                                create_adjustment_to_be_payment = AdjustmentDetail.objects.create(
-                                    user=request.user,
-                                    branche=get_emp.branche,
-                                    adjustment=create_invoice,
-                                    adjustment_invoice=ad_invo,
-                                    adjust_amount=float(a_amt),
-                                )
+                                        create_adjustment_to_be_payment = AdjustmentDetail.objects.create(
+                                            user=request.user,
+                                            branche=get_emp.branche,
+                                            adjustment=create_invoice,
+                                            adjustment_invoice=ad_invo,
+                                            adjust_amount=float(a_amt),
+                                        )
 
-                                log_action(
-                                    user=request.user,
-                                    obj=create_adjustment_to_be_payment,
-                                    action_flag=ADDITION,
-                                    message=f"Added By {request.user}"
-                                )
+                                        log_action(
+                                            user=request.user,
+                                            obj=create_adjustment_to_be_payment,
+                                            action_flag=ADDITION,
+                                            message=f"Added By {request.user}"
+                                        )
 
 
-            save_type = request.POST.get('save_type','')
-            
-            if save_type == "Save":
-                return JsonResponse({"success": True , 'msg':'Adjustment Saved Successfully'})
-            elif save_type == "Save & Print":
-                return JsonResponse({"success": True , 'msg':'Print' , 'inv_id':create_invoice.id})
-            else:
-                return JsonResponse({"success": True , 'msg':'Adjustment Saved Successfully'})
+                    save_type = request.POST.get('save_type','')
+                    
+                    if save_type == "Save":
+                        return JsonResponse({"success": True , 'msg':'Adjustment Saved Successfully'})
+                    elif save_type == "Save & Print":
+                        return JsonResponse({"success": True , 'msg':'Print' , 'inv_id':create_invoice.id})
+                    else:
+                        return JsonResponse({"success": True , 'msg':'Adjustment Saved Successfully'})
+
+            except Exception as e:
+                return JsonResponse({"success": False , 'msg':f"Error Occured: {e}"})
 
         params = {
             'get_all_open_acc':get_all_open_acc,
@@ -3426,17 +3438,17 @@ def ProductMasterCodeApi(request):
         except:
             return JsonResponse({"reponse_type":'error' , 'msg':'Category Not Found'})
         
-        count_Acc_obj = Category.objects.filter(Control_Account=get_acc).count()
+        count_Acc_obj = data_filter_user_wise(request , Category , Control_Account=get_acc).count()
         try:
-            last_id = Category.objects.all().last().id + 1
+            last_id = data_filter_user_wise(request , Category).last().id + 1
         except:
             last_id =  1
 
         try:
-            openacc_last_id = ProductMaster.objects.all().last().id + 1
+            openacc_last_id = data_filter_user_wise(request , ProductMaster).last().id + 1
         except:
             openacc_last_id =  1
-        count_open_obj = ProductMaster.objects.filter(category=get_acc).count()
+        count_open_obj = data_filter_user_wise(request , ProductMaster , category=get_acc).count()
         get_Code = settings.self_code_gen(get_acc.Code , count_Acc_obj + count_open_obj)
 
 
@@ -3471,148 +3483,154 @@ def purchaseinvoice_add(request):
         invoice_type = request.GET.get('invoice_type')
         if request.method == "POST":
 
-            
-
-
             try:
-                get_user = Employee.objects.get(user=request.user , status="Active")
-            except:
-                messages.error(request , 'User Profile Not Found')
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-            # invoice details 
-            
-            if invoice_type == "Purchase":
-                invoice_number =  settings.modal_code_gen("PI" , PurchaseInvoice)
-                auto_invoice_type = "PURCHASE"
-            elif invoice_type == "Purchase_Return":
-                invoice_number =  settings.modal_code_gen("PRI" , PurchaseInvoice)
-                auto_invoice_type = "PURCHASE RETURN"
-            else:
-                messages.error(request , 'Invoice Type Not Found')
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                with transaction.atomic():
 
-            purchase_ac_id = request.POST.get('purchase_ac_id')
-            vendor_id = request.POST.get('vendor_id')
-            due_date = request.POST.get('due_date')
-            invoice_date = request.POST.get('invoice_date')
-            sale_tax_type = request.POST.get('sale_tax_type')
-            gst = request.POST.get('gst')
-            credit_days =  float(request.POST.get('credit_days' , 0))
-            Terms =  float(request.POST.get('Terms' , 0))
-            Comments = request.POST.get('Comments' , '')
-            attachment = request.FILES.get('attachment')
-
-
-            # invoice Item Details 
-            store_name = request.POST.getlist('store_name')
-            product = request.POST.getlist('product')
-            qty_pri = request.POST.getlist('qty_pri')
-            qty_sec = request.POST.getlist('qty_sec')
-            rate = request.POST.getlist('rate')
-            discount_percentage = request.POST.getlist('discount_percentage')
-            sale_tax_per = request.POST.getlist('sale_tax_per')
-
-
-            try:
-                get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
-            except:
-                messages.error(request , 'Party Not Found!')
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-            
-
-            try:
-                get_purchase = OpenAccount.objects.get(id=purchase_ac_id , Status="Active")
-            except:
-                messages.error(request , 'Purchase A/C Not Found!')
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-            
-        
-            invoice_created =  PurchaseInvoice.objects.create(
-                user=request.user,
-                branche=get_user.branche,
-                Voucher_Number=invoice_number,
-                Purchase_Ac=get_purchase,
-                Party=get_party,
-                Sale_Tax_type=sale_tax_type,
-                invoice_date=invoice_date,
-                invoice_due_date=due_date,
-                GST=gst,
-                Credit_days=round(credit_days , 0),
-                Terms=round(Terms, 0),
-                Invoice_Type=auto_invoice_type,
-                Comments=Comments,
-                Attachment=attachment
-            )
-
-            log_action(
-                user=invoice_created.user,
-                obj=invoice_created,
-                action_flag=ADDITION,
-                message=f"Added By {invoice_created.user}"
-            )
-
-
-
-            for st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per):
-                try:
-                    get_item = ProductMaster.objects.get(id=pd , status="Active")
-                    get_store = CompanyUnits.objects.get(id=st)
-                
-                    iqty = float("{0:.2f}".format(float(q1)))
-                    iqty2 = float("{0:.2f}".format(float(q2)))
-                    irate = float("{0:.2f}".format(float(rt.replace(',' , ''))))
-                    dis_per = float("{0:.2f}".format(float(dis)))
-                    sale_tax_per = float("{0:.3f}".format(float(slt))) 
-
-                    if get_item.sec_uom:
-                        items_sec_uom = get_item.sec_uom
+                    try:
+                        get_user = Employee.objects.get(user=request.user , status="Active")
+                    except:
+                        messages.error(request , 'User Profile Not Found')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                    # invoice details 
+                    
+                    if invoice_type == "Purchase":
+                        invoice_number =  settings.modal_code_gen("PI" , PurchaseInvoice)
+                        auto_invoice_type = "PURCHASE"
+                    elif invoice_type == "Purchase_Return":
+                        invoice_number =  settings.modal_code_gen("PRI" , PurchaseInvoice)
+                        auto_invoice_type = "PURCHASE RETURN"
                     else:
-                        items_sec_uom = None
+                        messages.error(request , 'Invoice Type Not Found')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
 
-                    create_item = PurchaseInvoiceItem.objects.create(
+                    purchase_ac_id = request.POST.get('purchase_ac_id')
+                    vendor_id = request.POST.get('vendor_id')
+                    due_date = request.POST.get('due_date')
+                    invoice_date = request.POST.get('invoice_date')
+                    sale_tax_type = request.POST.get('sale_tax_type')
+                    gst = request.POST.get('gst')
+                    credit_days =  float(request.POST.get('credit_days' , 0))
+                    Terms =  float(request.POST.get('Terms' , 0))
+                    Comments = request.POST.get('Comments' , '')
+                    attachment = request.FILES.get('attachment')
+
+
+                    # invoice Item Details 
+                    store_name = request.POST.getlist('store_name')
+                    product = request.POST.getlist('product')
+                    qty_pri = request.POST.getlist('qty_pri')
+                    qty_sec = request.POST.getlist('qty_sec')
+                    rate = request.POST.getlist('rate')
+                    discount_percentage = request.POST.getlist('discount_percentage')
+                    sale_tax_per = request.POST.getlist('sale_tax_per')
+
+
+                    try:
+                        get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
+                    except:
+                        messages.error(request , 'Party Not Found!')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                    
+
+                    try:
+                        get_purchase = OpenAccount.objects.get(id=purchase_ac_id , Status="Active")
+                    except:
+                        messages.error(request , 'Purchase A/C Not Found!')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                    
+                
+                    invoice_created =  PurchaseInvoice.objects.create(
                         user=request.user,
                         branche=get_user.branche,
-                        inovice=invoice_created,
-                        Store=get_store,
-                        Product=get_item,
-                        Quantity_Primary=iqty,
-                        UOM_Primary=get_item.pri_uom,
-                        Quantity_Sec=iqty2,
-                        UOM_Sec=items_sec_uom,
-                        Rate=irate,
-                        Discount_Percentage=dis_per,
-                        Sale_Tax_Percentage=sale_tax_per,
-
+                        Voucher_Number=invoice_number,
+                        Purchase_Ac=get_purchase,
+                        Party=get_party,
+                        Sale_Tax_type=sale_tax_type,
+                        invoice_date=invoice_date,
+                        invoice_due_date=due_date,
+                        GST=gst,
+                        Credit_days=round(credit_days , 0),
+                        Terms=round(Terms, 0),
+                        Invoice_Type=auto_invoice_type,
+                        Comments=Comments,
+                        Attachment=attachment
                     )
 
                     log_action(
-                        user=create_item.user,
-                        obj=create_item,
+                        user=invoice_created.user,
+                        obj=invoice_created,
                         action_flag=ADDITION,
-                        message=f"Added By {create_item.user}"
+                        message=f"Added By {invoice_created.user}"
                     )
-   
-
-                except Exception as e:
-                    messages.error(request , e)
-                    return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-                 
-    
-            PurchaseInvoice.objects.get(id=invoice_created.id).save()
-            messages.success(request , 'Purchase Invoice Successfully Created')
-
-            _save = request.POST.get('_save','')
-            _addanother = request.POST.get('_addanother','')
-            _continue = request.POST.get('_continue','')
 
 
-            if _save == "Save":
-                return redirect('/app/purchaseinvoice/')
-            elif _addanother == "Save and add another":
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-            elif _continue == "Save and continue editing":
-                return redirect(f'/app/purchaseinvoice/{invoice_created.id}/change/')
+
+                    for st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per):
+                        try:
+                            get_item = ProductMaster.objects.get(id=pd , status="Active")
+                            get_store = CompanyUnits.objects.get(id=st)
+                        
+                            iqty = float("{0:.2f}".format(float(q1)))
+                            iqty2 = float("{0:.2f}".format(float(q2)))
+                            irate = float("{0:.2f}".format(float(rt.replace(',' , ''))))
+                            dis_per = float("{0:.2f}".format(float(dis)))
+                            sale_tax_per = float("{0:.3f}".format(float(slt))) 
+
+                            if get_item.sec_uom:
+                                items_sec_uom = get_item.sec_uom
+                            else:
+                                items_sec_uom = None
+
+                            create_item = PurchaseInvoiceItem.objects.create(
+                                user=request.user,
+                                branche=get_user.branche,
+                                inovice=invoice_created,
+                                Store=get_store,
+                                Product=get_item,
+                                Quantity_Primary=iqty,
+                                UOM_Primary=get_item.pri_uom,
+                                Quantity_Sec=iqty2,
+                                UOM_Sec=items_sec_uom,
+                                Rate=irate,
+                                Discount_Percentage=dis_per,
+                                Sale_Tax_Percentage=sale_tax_per,
+
+                            )
+
+                            log_action(
+                                user=create_item.user,
+                                obj=create_item,
+                                action_flag=ADDITION,
+                                message=f"Added By {create_item.user}"
+                            )
+        
+
+                        except Exception as e:
+                            messages.error(request , e)
+                            return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                        
             
+                    PurchaseInvoice.objects.get(id=invoice_created.id).save()
+                    messages.success(request , 'Purchase Invoice Successfully Created')
+
+                    _save = request.POST.get('_save','')
+                    _addanother = request.POST.get('_addanother','')
+                    _continue = request.POST.get('_continue','')
+                    _save_print = request.POST.get('_save_print','')
+
+
+                    if _save == "Save":
+                        return redirect('/app/purchaseinvoice/')
+                    elif _addanother == "Save and add another":
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                    elif _continue == "Save and continue editing":
+                        return redirect(f'/app/purchaseinvoice/{invoice_created.id}/change/')
+                    elif _save_print == "Save and print":
+                        return redirect(f'/api/print-invoice/{invoice_created.id}/purchaseinvoice/pdf/')
+
+            except Exception as e:
+                messages.error(request , e)
+                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}') 
 
 
         else:
@@ -3627,212 +3645,221 @@ def purchaseinvoice_add(request):
 def purchaseinvoice_update(request , id):
     if request.user.is_authenticated and request.user.is_staff:
         if request.method == "POST":
-
             try:
-                get_invoice =  PurchaseInvoice.objects.get(id=id)
-            except:
-                messages.error(request , f'Inovice {id} is Not Found')
-                return redirect(f'/app/purchaseinvoice/')
+                with transaction.atomic():
 
-        
-            if get_invoice.Invoice_Type == "PURCHASE":
-                invoice_type = "Purchase"
-            elif get_invoice.Invoice_Type == "PURCHASE RETURN":
-                invoice_type = "Purchase_Return"
-            else:
-                messages.error(request , 'Invoice Type Not Found')
-                return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
-
-            try:
-                get_user = Employee.objects.get(user=request.user , status="Active")
-            except:
-                messages.error(request , 'User Profile Not Found')
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-
-            # invoice details 
-          
-            purchase_ac_id = request.POST.get('purchase_ac_id')
-            vendor_id = request.POST.get('vendor_id')
-            due_date = request.POST.get('due_date')
-            invoice_date = request.POST.get('invoice_date')
-            sale_tax_type = request.POST.get('sale_tax_type')
-            gst = request.POST.get('gst')
-            credit_days = request.POST.get('credit_days' , 0)
-            Terms = request.POST.get('Terms' , 0)
-            Comments = request.POST.get('Comments' , '')
-            attachment = request.FILES.get('attachment')
-
-            # invoice Item Details 
-            productitem_id = request.POST.getlist('productitem_id')
-            del_row = request.POST.getlist('del_row_id')
-            store_name = request.POST.getlist('store_name')
-            product = request.POST.getlist('product')
-            qty_pri = request.POST.getlist('qty_pri')
-            qty_sec = request.POST.getlist('qty_sec')
-            rate = request.POST.getlist('rate')
-            discount_percentage = request.POST.getlist('discount_percentage')
-            sale_tax_per = request.POST.getlist('sale_tax_per')
-
-
-            try:
-                get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
-            except:
-                messages.error(request , 'Party Not Found!')
-                return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
-            
-            
-            try:
-                get_purchase = OpenAccount.objects.get(id=purchase_ac_id , Status="Active")
-            except:
-                messages.error(request , 'Purchase A/C Not Found!')
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-            
-
-            if attachment:
-                fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
-                filename = fss.save(attachment.name,attachment)
-                attachment = f"app/attachmnt/{filename}"
-            else:
-                attachment = get_invoice.Attachment
-        
-            invoice_created =  PurchaseInvoice.objects.filter(id=id).update(
-                Purchase_Ac=get_purchase,
-                Party=get_party,
-                Sale_Tax_type=sale_tax_type,
-                invoice_date=invoice_date,
-                invoice_due_date=due_date,
-                GST=gst,
-                Credit_days=credit_days,
-                Terms=Terms,
-                Comments=Comments,
-                Attachment=attachment
-            )
-
-
-            try:
-                new_get_invoice =  PurchaseInvoice.objects.get(id=id)
-            except:
-                messages.error(request , f'Inovice {id} is Not Found')
-                return redirect(f'/app/purchaseinvoice/')
-            
-
-            change_msg = get_change_message(get_invoice, new_get_invoice)
-            if change_msg != "No changes detected":
-                log_action(
-                    user=request.user,
-                    obj=get_invoice,
-                    action_flag=CHANGE,
-                    message=change_msg,
-                )
-
-
-            for pid , did , st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , fillvalue=None):
-                
                     try:
-                        get_item = ProductMaster.objects.get(id=pd , status="Active")
-                        get_store = CompanyUnits.objects.get(id=st)
+                        get_invoice =  PurchaseInvoice.objects.get(id=id)
+                    except:
+                        messages.error(request , f'Inovice {id} is Not Found')
+                        return redirect(f'/app/purchaseinvoice/')
 
-                        if pid not in del_row:
-                            iqty = float("{0:.3f}".format(float(q1)))
-                            iqty2 = float("{0:.3f}".format(float(q2)))
-                            irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
-                            dis_per = float("{0:.3f}".format(float(dis)))
-                            sale_tax_per = float("{0:.3f}".format(float(slt))) 
-                            # gross_amt = float("{0:.2f}".format(float(iqty) * float(irate)))
-                            # dis_amo_num = float("{0:.2f}".format((gross_amt * dis_per) / 100))
-                            # excl_amo_num = float("{0:.2f}".format(gross_amt - dis_amo_num)) 
-                            # sale_tax_amt = float("{0:.2f}".format((excl_amo_num * sale_tax_per) / 100))
-                            # net_amt = float("{0:.2f}".format(excl_amo_num - sale_tax_amt)) 
+                
+                    if get_invoice.Invoice_Type == "PURCHASE":
+                        invoice_type = "Purchase"
+                    elif get_invoice.Invoice_Type == "PURCHASE RETURN":
+                        invoice_type = "Purchase_Return"
+                    else:
+                        messages.error(request , 'Invoice Type Not Found')
+                        return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
 
-                            if get_item.sec_uom:
-                                items_sec_uom = get_item.sec_uom
-                            else:
-                                items_sec_uom = None
+                    try:
+                        get_user = Employee.objects.get(user=request.user , status="Active")
+                    except:
+                        messages.error(request , 'User Profile Not Found')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
 
+                    # invoice details 
+                
+                    purchase_ac_id = request.POST.get('purchase_ac_id')
+                    vendor_id = request.POST.get('vendor_id')
+                    due_date = request.POST.get('due_date')
+                    invoice_date = request.POST.get('invoice_date')
+                    sale_tax_type = request.POST.get('sale_tax_type')
+                    gst = request.POST.get('gst')
+                    credit_days = request.POST.get('credit_days' , 0)
+                    Terms = request.POST.get('Terms' , 0)
+                    Comments = request.POST.get('Comments' , '')
+                    attachment = request.FILES.get('attachment')
+
+                    # invoice Item Details 
+                    productitem_id = request.POST.getlist('productitem_id')
+                    del_row = request.POST.getlist('del_row_id')
+                    store_name = request.POST.getlist('store_name')
+                    product = request.POST.getlist('product')
+                    qty_pri = request.POST.getlist('qty_pri')
+                    qty_sec = request.POST.getlist('qty_sec')
+                    rate = request.POST.getlist('rate')
+                    discount_percentage = request.POST.getlist('discount_percentage')
+                    sale_tax_per = request.POST.getlist('sale_tax_per')
+
+
+                    try:
+                        get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
+                    except:
+                        messages.error(request , 'Party Not Found!')
+                        return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
+                    
+                    
+                    try:
+                        get_purchase = OpenAccount.objects.get(id=purchase_ac_id , Status="Active")
+                    except:
+                        messages.error(request , 'Purchase A/C Not Found!')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                    
+
+                    if attachment:
+                        fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
+                        filename = fss.save(attachment.name,attachment)
+                        attachment = f"app/attachmnt/{filename}"
+                    else:
+                        attachment = get_invoice.Attachment
+                
+                    invoice_created = data_filter_user_wise(request , PurchaseInvoice , id=id).update(
+                        Purchase_Ac=get_purchase,
+                        Party=get_party,
+                        Sale_Tax_type=sale_tax_type,
+                        invoice_date=invoice_date,
+                        invoice_due_date=due_date,
+                        GST=gst,
+                        Credit_days=credit_days,
+                        Terms=Terms,
+                        Comments=Comments,
+                        Attachment=attachment
+                    )
+
+
+                    try:
+                        new_get_invoice =  PurchaseInvoice.objects.get(id=id)
+                    except:
+                        messages.error(request , f'Inovice {id} is Not Found')
+                        return redirect(f'/app/purchaseinvoice/')
+                    
+
+                    change_msg = get_change_message(get_invoice, new_get_invoice)
+                    if change_msg != "No changes detected":
+                        log_action(
+                            user=request.user,
+                            obj=get_invoice,
+                            action_flag=CHANGE,
+                            message=change_msg,
+                        )
+
+
+                    for pid , did , st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , fillvalue=None):
+                        
                             try:
-                                get_old_item = PurchaseInvoiceItem.objects.get(id=pid, inovice=get_invoice)
-                            except:
-                                get_old_item = None
+                                get_item = ProductMaster.objects.get(id=pd , status="Active")
+                                get_store = CompanyUnits.objects.get(id=st)
 
-                            update_item ,  create_item = PurchaseInvoiceItem.objects.update_or_create(
-                                id=pid,
-                                inovice=get_invoice,
-                                defaults={
-                                'user':request.user,
-                                'branche':get_user.branche,
-                                'inovice':get_invoice, 
-                                'Store':get_store,
-                                'Product':get_item,
-                                'Quantity_Primary':iqty,
-                                'UOM_Primary':get_item.pri_uom,
-                                'Quantity_Sec':iqty2,
-                                'UOM_Sec':items_sec_uom,
-                                'Rate':irate,
-                                'Discount_Percentage':dis_per,
-                                'Sale_Tax_Percentage':sale_tax_per,
-      
+                                if pid not in del_row:
+                                    iqty = float("{0:.3f}".format(float(q1)))
+                                    iqty2 = float("{0:.3f}".format(float(q2)))
+                                    irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
+                                    dis_per = float("{0:.3f}".format(float(dis)))
+                                    sale_tax_per = float("{0:.3f}".format(float(slt))) 
+                                    # gross_amt = float("{0:.2f}".format(float(iqty) * float(irate)))
+                                    # dis_amo_num = float("{0:.2f}".format((gross_amt * dis_per) / 100))
+                                    # excl_amo_num = float("{0:.2f}".format(gross_amt - dis_amo_num)) 
+                                    # sale_tax_amt = float("{0:.2f}".format((excl_amo_num * sale_tax_per) / 100))
+                                    # net_amt = float("{0:.2f}".format(excl_amo_num - sale_tax_amt)) 
 
-                                }
+                                    if get_item.sec_uom:
+                                        items_sec_uom = get_item.sec_uom
+                                    else:
+                                        items_sec_uom = None
 
-                            )
+                                    try:
+                                        get_old_item = PurchaseInvoiceItem.objects.get(id=pid, inovice=get_invoice)
+                                    except:
+                                        get_old_item = None
+
+                                    update_item ,  create_item = PurchaseInvoiceItem.objects.update_or_create(
+                                        id=pid,
+                                        inovice=get_invoice,
+                                        defaults={
+                                        'user':request.user,
+                                        'branche':get_user.branche,
+                                        'inovice':get_invoice, 
+                                        'Store':get_store,
+                                        'Product':get_item,
+                                        'Quantity_Primary':iqty,
+                                        'UOM_Primary':get_item.pri_uom,
+                                        'Quantity_Sec':iqty2,
+                                        'UOM_Sec':items_sec_uom,
+                                        'Rate':irate,
+                                        'Discount_Percentage':dis_per,
+                                        'Sale_Tax_Percentage':sale_tax_per,
+            
+
+                                        }
+
+                                    )
 
 
-                            update_item.save()
+                                    update_item.save()
 
-                            if create_item == True:
-                                log_action(
-                                    user=request.user,
-                                    obj=update_item,
-                                    action_flag=ADDITION,
-                                    message=f"Added By {request.user}"
-                                )
-                            else:
-                                if get_old_item:
-                                    change_msg = get_change_message(get_old_item, update_item)
-                                    if change_msg != "No changes detected":
+                                    if create_item == True:
                                         log_action(
                                             user=request.user,
                                             obj=update_item,
-                                            action_flag=CHANGE,
-                                            message=change_msg,
+                                            action_flag=ADDITION,
+                                            message=f"Added By {request.user}"
                                         )
+                                    else:
+                                        if get_old_item:
+                                            change_msg = get_change_message(get_old_item, update_item)
+                                            if change_msg != "No changes detected":
+                                                log_action(
+                                                    user=request.user,
+                                                    obj=update_item,
+                                                    action_flag=CHANGE,
+                                                    message=change_msg,
+                                                )
 
-                        else:
-                            try:
-                                get_del_item_obj = PurchaseInvoiceItem.objects.get(id=pid, inovice=get_invoice)
-                                log_action(
-                                    user=request.user,
-                                    obj=get_del_item_obj,
-                                    action_flag=DELETION,
-                                    message=f"Deleted {get_del_item_obj.Product.item_name} | {get_del_item_obj.inovice.Voucher_Number}",
-                                )
-                                PurchaseInvoiceItem.objects.filter(id=pid, inovice=get_invoice).delete()
-                            except:
-                                pass
-                            
-                            # StockLadger.objects.filter(voucher_id=pid).delete()
+                                else:
+                                    try:
+                                        get_del_item_obj = PurchaseInvoiceItem.objects.get(id=pid, inovice=get_invoice)
+                                        log_action(
+                                            user=request.user,
+                                            obj=get_del_item_obj,
+                                            action_flag=DELETION,
+                                            message=f"Deleted {get_del_item_obj.Product.item_name} | {get_del_item_obj.inovice.Voucher_Number}",
+                                        )
+                                        PurchaseInvoiceItem.objects.filter(id=pid, inovice=get_invoice).delete()
+                                    except:
+                                        pass
+                                    
+                                    # StockLadger.objects.filter(voucher_id=pid).delete()
 
 
-                    except Exception as e:
-                        messages.error(request , e)
+                            except Exception as e:
+                                messages.error(request , e)
+                                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                        
+                    
+
+                    PurchaseInvoice.objects.get(id=id).save()
+
+                    _save = request.POST.get('_save','')
+                    _addanother = request.POST.get('_addanother','')
+                    _continue = request.POST.get('_continue','')
+                    _save_print = request.POST.get('_save_print','')
+
+                    messages.success(request , 'Purchase Invoice Successfully Updated')
+
+                    if _save == "Save":
+                        return redirect('/app/purchaseinvoice/')
+                    elif _addanother == "Save and add another":
                         return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-                
-            
+                    elif _continue == "Save and continue editing":
+                        return redirect(f'/app/purchaseinvoice/{id}/change/')
+                    elif _save_print == "Save and print":
+                        return redirect(f'/api/print-invoice/{id}/purchaseinvoice/pdf/')
 
-            PurchaseInvoice.objects.get(id=id).save()
-
-            _save = request.POST.get('_save','')
-            _addanother = request.POST.get('_addanother','')
-            _continue = request.POST.get('_continue','')
-
-            messages.success(request , 'Purchase Invoice Successfully Updated')
-
-            if _save == "Save":
-                return redirect('/app/purchaseinvoice/')
-            elif _addanother == "Save and add another":
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-            elif _continue == "Save and continue editing":
-                return redirect(f'/app/purchaseinvoice/{id}/change/')
+            except Exception as e:
+                messages.error(request , e)
+                return redirect(f'/app/purchaseinvoice/{id}/change/?invoice_type={invoice_type}')
 
         else:
             messages.error(request , 'Invalid Request')
@@ -3849,174 +3876,183 @@ def saleinvoice_add(request):
         invoice_type = request.GET.get('invoice_type')
         if request.method == "POST":
 
-
             try:
-                get_user = Employee.objects.get(user=request.user , status="Active")
-            except:
-                messages.error(request , 'User Profile Not Found')
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-            # invoice details 
-            
+                with transaction.atomic():
 
-            if invoice_type == "Sale":
-                invoice_number =  settings.modal_code_gen("SI" , SaleInvoice)
-                auto_invoice_type = "SALE"
-            elif invoice_type == "Sale_Return":
-                invoice_number =  settings.modal_code_gen("SRI" , SaleInvoice)
-                auto_invoice_type = "SALE RETURN"
-            else:
-                messages.error(request , 'Invoice Type Not Found')
-                return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                    try:
+                        get_user = Employee.objects.get(user=request.user , status="Active")
+                    except:
+                        messages.error(request , 'User Profile Not Found')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                    
+                    # invoice details 
 
-            
-            sale_ac_id = request.POST.get('sale_ac_id')
-            vendor_id = request.POST.get('vendor_id')
-            due_date = request.POST.get('due_date')
-            invoice_date = request.POST.get('invoice_date')
-            sale_tax_type = request.POST.get('sale_tax_type')
-            gst = request.POST.get('gst')
-            credit_days =  float(request.POST.get('credit_days' , 0))
-            Terms =  float(request.POST.get('Terms' , 0))
-            Comments = request.POST.get('Comments' , '')
-            attachment = request.FILES.get('attachment')
-
-            destination_id = request.POST.get('destination_id')
-            delivery_courier = request.POST.get('delivery_courier')
-            service_type_id = request.POST.get('service_type_id')
-
-            api_cn =  request.POST.get('api_cn')
-
-            # invoice Item Details 
-            store_name = request.POST.getlist('store_name')
-            product = request.POST.getlist('product')
-            qty_pri = request.POST.getlist('qty_pri')
-            qty_sec = request.POST.getlist('qty_sec')
-            rate = request.POST.getlist('rate')
-            discount_percentage = request.POST.getlist('discount_percentage')
-            sale_tax_per = request.POST.getlist('sale_tax_per')
-
-
-            try:
-                get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
-            except:
-                messages.error(request , 'Party Not Found!')
-                return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
-        
-
-            try:
-                sale_ac_id = OpenAccount.objects.get(id=sale_ac_id , Status="Active")
-            except:
-                messages.error(request , 'Sale A/C Not Found!')
-                return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
-            
-
-            try:
-                get_destination = Destination.objects.get(id=destination_id)
-            except:
-                get_destination = None
-
-            try:
-                get_courier = CourierServiceProvider.objects.get(id=delivery_courier)
-            except:
-                get_courier = None
-            
-            
-        
-            invoice_created =  SaleInvoice.objects.create(
-                user=request.user,
-                branche=get_user.branche,
-                Voucher_Number=invoice_number,
-                Sale_Ac=sale_ac_id, 
-                Party=get_party,
-                DELIVERY_RIDER=get_courier,
-                Api_Sp_Type=service_type_id,
-                destination=get_destination,
-                Api_Tracking_No=api_cn,
-                Sale_Tax_type=sale_tax_type,
-                invoice_date=invoice_date,
-                invoice_due_date=due_date,
-                GST=gst,
-                Credit_days=credit_days,
-                Terms=Terms,
-                Invoice_Type=auto_invoice_type,
-                Comments=Comments,
-                Attachment=attachment
-            )
-
-            log_action(
-                user=invoice_created.user,
-                obj=invoice_created,
-                action_flag=ADDITION,
-                message=f"Added By {invoice_created.user}"
-            )
-
-
-
-            for st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per):
-                try:
-                    get_item = ProductMaster.objects.get(id=pd , status="Active")
-                    get_store = CompanyUnits.objects.get(id=st)
-                
-                    iqty = float("{0:.3f}".format(float(q1)))
-                    iqty2 = float("{0:.3f}".format(float(q2)))
-                    irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
-                    dis_per = float("{0:.3f}".format(float(dis)))
-                    sale_tax_per = float("{0:.3f}".format(float(slt))) 
-
-
-                    if get_item.sec_uom:
-                        items_sec_uom = get_item.sec_uom
+                    if invoice_type == "Sale":
+                        invoice_number =  settings.modal_code_gen("SI" , SaleInvoice)
+                        auto_invoice_type = "SALE"
+                    elif invoice_type == "Sale_Return":
+                        invoice_number =  settings.modal_code_gen("SRI" , SaleInvoice)
+                        auto_invoice_type = "SALE RETURN"
                     else:
-                        items_sec_uom = None
+                        messages.error(request , 'Invoice Type Not Found')
+                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
 
-                    if iqty <= get_item.current_stock():
+                    
+                    sale_ac_id = request.POST.get('sale_ac_id')
+                    vendor_id = request.POST.get('vendor_id')
+                    due_date = request.POST.get('due_date')
+                    invoice_date = request.POST.get('invoice_date')
+                    sale_tax_type = request.POST.get('sale_tax_type')
+                    gst = request.POST.get('gst')
+                    credit_days =  float(request.POST.get('credit_days' , 0))
+                    Terms =  float(request.POST.get('Terms' , 0))
+                    Comments = request.POST.get('Comments' , '')
+                    attachment = request.FILES.get('attachment')
 
-                        create_item = SaleInvoiceItem.objects.create(
-                            user=request.user,
-                            branche=get_user.branche,
-                            inovice=invoice_created,
-                            Store=get_store,
-                            Product=get_item,
-                            Quantity_Primary=iqty,
-                            UOM_Primary=get_item.pri_uom,
-                            Quantity_Sec=iqty2,
-                            UOM_Sec=items_sec_uom,
-                            Rate=irate,
-                            Discount_Percentage=dis_per,
-                            Sale_Tax_Percentage=sale_tax_per,
+                    destination_id = request.POST.get('destination_id')
+                    delivery_courier = request.POST.get('delivery_courier')
+                    service_type_id = request.POST.get('service_type_id')
 
-                        )
+                    api_cn =  request.POST.get('api_cn')
 
-                        log_action(
-                            user=create_item.user,
-                            obj=create_item,
-                            action_flag=ADDITION,
-                            message=f"Added By {create_item.user}"
-                        )
-                    else:
-                        messages.error(request , f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}')
+                    # invoice Item Details 
+                    store_name = request.POST.getlist('store_name')
+                    product = request.POST.getlist('product')
+                    qty_pri = request.POST.getlist('qty_pri')
+                    qty_sec = request.POST.getlist('qty_sec')
+                    rate = request.POST.getlist('rate')
+                    discount_percentage = request.POST.getlist('discount_percentage')
+                    sale_tax_per = request.POST.getlist('sale_tax_per')
 
-                except Exception as e:
-                    messages.error(request , e)
-                    return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
-                 
+
+                    try:
+                        get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
+                    except:
+                        messages.error(request , 'Party Not Found!')
+                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
                 
-            
-            SaleInvoice.objects.get(id=invoice_created.id).save()
-            messages.success(request , 'Sale Invoice Successfully Created')
 
-            _save = request.POST.get('_save','')
-            _addanother = request.POST.get('_addanother','')
-            _continue = request.POST.get('_continue','')
+                    try:
+                        sale_ac_id = OpenAccount.objects.get(id=sale_ac_id , Status="Active")
+                    except:
+                        messages.error(request , 'Sale A/C Not Found!')
+                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                    
 
-            if _save == "Save":
-                return redirect('/app/saleinvoice/')
-            elif _addanother == "Save and add another":
+                    try:
+                        get_destination = Destination.objects.get(id=destination_id)
+                    except:
+                        get_destination = None
+
+                    try:
+                        get_courier = CourierServiceProvider.objects.get(id=delivery_courier)
+                    except:
+                        get_courier = None
+                    
+                    
+                
+                    invoice_created =  SaleInvoice.objects.create(
+                        user=request.user,
+                        branche=get_user.branche,
+                        Voucher_Number=invoice_number,
+                        Sale_Ac=sale_ac_id, 
+                        Party=get_party,
+                        DELIVERY_RIDER=get_courier,
+                        Api_Sp_Type=service_type_id,
+                        destination=get_destination,
+                        Api_Tracking_No=api_cn,
+                        Sale_Tax_type=sale_tax_type,
+                        invoice_date=invoice_date,
+                        invoice_due_date=due_date,
+                        GST=gst,
+                        Credit_days=credit_days,
+                        Terms=Terms,
+                        Invoice_Type=auto_invoice_type,
+                        Comments=Comments,
+                        Attachment=attachment
+                    )
+
+                    log_action(
+                        user=invoice_created.user,
+                        obj=invoice_created,
+                        action_flag=ADDITION,
+                        message=f"Added By {invoice_created.user}"
+                    )
+
+
+
+                    for st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per):
+                        try:
+                            get_item = ProductMaster.objects.get(id=pd , status="Active")
+                            get_store = CompanyUnits.objects.get(id=st)
+                        
+                            iqty = float("{0:.3f}".format(float(q1)))
+                            iqty2 = float("{0:.3f}".format(float(q2)))
+                            irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
+                            dis_per = float("{0:.3f}".format(float(dis)))
+                            sale_tax_per = float("{0:.3f}".format(float(slt))) 
+
+
+                            if get_item.sec_uom:
+                                items_sec_uom = get_item.sec_uom
+                            else:
+                                items_sec_uom = None
+
+                            if iqty <= get_item.current_stock():
+
+                                create_item = SaleInvoiceItem.objects.create(
+                                    user=request.user,
+                                    branche=get_user.branche,
+                                    inovice=invoice_created,
+                                    Store=get_store,
+                                    Product=get_item,
+                                    Quantity_Primary=iqty,
+                                    UOM_Primary=get_item.pri_uom,
+                                    Quantity_Sec=iqty2,
+                                    UOM_Sec=items_sec_uom,
+                                    Rate=irate,
+                                    Discount_Percentage=dis_per,
+                                    Sale_Tax_Percentage=sale_tax_per,
+
+                                )
+
+                                log_action(
+                                    user=create_item.user,
+                                    obj=create_item,
+                                    action_flag=ADDITION,
+                                    message=f"Added By {create_item.user}"
+                                )
+                            else:
+                                messages.error(request , f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}')
+
+                        except Exception as e:
+                            messages.error(request , e)
+                            return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                        
+                        
+                    
+                    SaleInvoice.objects.get(id=invoice_created.id).save()
+                    messages.success(request , 'Sale Invoice Successfully Created')
+
+                    _save = request.POST.get('_save','')
+                    _addanother = request.POST.get('_addanother','')
+                    _continue = request.POST.get('_continue','')
+                    _save_print = request.POST.get('_save_print','')
+
+
+                    if _save == "Save":
+                        return redirect('/app/saleinvoice/')
+                    elif _addanother == "Save and add another":
+                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                    elif _continue == "Save and continue editing":
+                        return redirect(f'/app/saleinvoice/{invoice_created.id}/change/')
+                    elif _save_print == "Save and print":
+                        return redirect(f'/api/print-invoice/{invoice_created.id}/saleinvoice/pdf/')
+
+            except Exception as e:
+                messages.error(request , e)
                 return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
-            elif _continue == "Save and continue editing":
-                return redirect(f'/app/saleinvoice/{invoice_created.id}/change/')
-
-
+            
         else:
             messages.error(request , 'Invalid Request')
             return redirect(f'/app/saleinvoice/')
@@ -4032,247 +4068,255 @@ def saleinvoice_add(request):
 def saleinvoice_update(request , id):
     if request.user.is_authenticated and request.user.is_staff:
         if request.method == "POST":
-
-            try:
-                get_invoice =  SaleInvoice.objects.get(id=id)
-            except:
-                messages.error(request , f'Inovice {id} is Not Found')
-                return redirect(f'/app/saleinvoice/')
-
-        
-            if get_invoice.Invoice_Type == "SALE":
-                invoice_type = "Sale"
-            elif get_invoice.Invoice_Type == "SALE RETURN":
-                invoice_type = "Sale_Return"
-            else:
-                messages.error(request , 'Invoice Type Not Found')
-                return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
-
-            try:
-                get_user = Employee.objects.get(user=request.user , status="Active")
-            except:
-                messages.error(request , 'User Profile Not Found')
-                return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
-
-            # invoice details 
-          
-            sale_ac_id = request.POST.get('sale_ac_id')
-            vendor_id = request.POST.get('vendor_id')
-            due_date = request.POST.get('due_date')
-            invoice_date = request.POST.get('invoice_date')
-            sale_tax_type = request.POST.get('sale_tax_type')
-            gst = request.POST.get('gst')
-            credit_days =  float(request.POST.get('credit_days' , 0))
-            Terms =  float(request.POST.get('Terms' , 0))
-            Comments = request.POST.get('Comments' , '')
-            attachment = request.FILES.get('attachment')
-
-            destination_id = request.POST.get('destination_id')
-            delivery_courier = request.POST.get('delivery_courier')
-            service_type_id = request.POST.get('service_type_id')
-
-            api_cn =  request.POST.get('api_cn')
-
-            # invoice Item Details 
-            productitem_id = request.POST.getlist('productitem_id')
-            del_row = request.POST.getlist('del_row_id')
-            store_name = request.POST.getlist('store_name')
-            product = request.POST.getlist('product')
-            qty_pri = request.POST.getlist('qty_pri')
-            qty_sec = request.POST.getlist('qty_sec')
-            rate = request.POST.getlist('rate')
-            discount_percentage = request.POST.getlist('discount_percentage')
-            sale_tax_per = request.POST.getlist('sale_tax_per')
-
-
-            try:
-                get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
-            except:
-                messages.error(request , 'Party Not Found!')
-                return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
             
             try:
-                sale_ac_id = OpenAccount.objects.get(id=sale_ac_id , Status="Active")
-            except:
-                messages.error(request , 'Sale A/C Not Found!')
-                return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
-            
-            
-            if attachment:
-                fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
-                filename = fss.save(attachment.name,attachment)
-                attachment = f"app/attachmnt/{filename}"
-            else:
-                attachment = get_invoice.Attachment
+                with transaction.atomic():
 
-
-            try:
-                get_destination = Destination.objects.get(id=destination_id)
-            except:
-                get_destination = None
-
-            try:
-                get_courier = CourierServiceProvider.objects.get(id=delivery_courier)
-            except:
-                get_courier = None
-
-
-            
-            invoice_created =  SaleInvoice.objects.filter(id=id).update(
-                Sale_Ac=sale_ac_id, 
-                Party=get_party,
-                DELIVERY_RIDER=get_courier,
-                Api_Sp_Type=service_type_id,
-                destination=get_destination,
-                Api_Tracking_No=api_cn,
-                Sale_Tax_type=sale_tax_type,
-                invoice_date=invoice_date,
-                invoice_due_date=due_date,
-                GST=gst,
-                Credit_days=credit_days,
-                Terms=Terms,
-                Comments=Comments,
-                Attachment=attachment
-            )
-
-
-            try:
-                new_get_invoice =  SaleInvoice.objects.get(id=id)
-            except:
-                messages.error(request , f'Inovice {id} is Not Found')
-                return redirect(f'/app/saleinvoice/')
-            
-
-            change_msg = get_change_message(get_invoice, new_get_invoice)
-            if change_msg != "No changes detected":
-                log_action(
-                    user=request.user,
-                    obj=get_invoice,
-                    action_flag=CHANGE,
-                    message=change_msg,
-                )
-
-
-            for pid , did , st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , fillvalue=None):
-                
                     try:
-                        get_item = ProductMaster.objects.get(id=pd , status="Active")
-                        get_store = CompanyUnits.objects.get(id=st)
+                        get_invoice =  SaleInvoice.objects.get(id=id)
+                    except:
+                        messages.error(request , f'Inovice {id} is Not Found')
+                        return redirect(f'/app/saleinvoice/')
 
-                        if pid not in del_row:
-                            iqty = float("{0:.3f}".format(float(q1)))
-                            iqty2 = float("{0:.3f}".format(float(q2)))
-                            irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
-                            dis_per = float("{0:.3f}".format(float(dis)))
-                            sale_tax_per = float("{0:.3f}".format(float(slt))) 
+                
+                    if get_invoice.Invoice_Type == "SALE":
+                        invoice_type = "Sale"
+                    elif get_invoice.Invoice_Type == "SALE RETURN":
+                        invoice_type = "Sale_Return"
+                    else:
+                        messages.error(request , 'Invoice Type Not Found')
+                        return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
 
-                            if get_item.sec_uom:
-                                items_sec_uom = get_item.sec_uom
-                            else:
-                                items_sec_uom = None
+                    try:
+                        get_user = Employee.objects.get(user=request.user , status="Active")
+                    except:
+                        messages.error(request , 'User Profile Not Found')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
 
+                    # invoice details 
+                
+                    sale_ac_id = request.POST.get('sale_ac_id')
+                    vendor_id = request.POST.get('vendor_id')
+                    due_date = request.POST.get('due_date')
+                    invoice_date = request.POST.get('invoice_date')
+                    sale_tax_type = request.POST.get('sale_tax_type')
+                    gst = request.POST.get('gst')
+                    credit_days =  float(request.POST.get('credit_days' , 0))
+                    Terms =  float(request.POST.get('Terms' , 0))
+                    Comments = request.POST.get('Comments' , '')
+                    attachment = request.FILES.get('attachment')
+
+                    destination_id = request.POST.get('destination_id')
+                    delivery_courier = request.POST.get('delivery_courier')
+                    service_type_id = request.POST.get('service_type_id')
+
+                    api_cn =  request.POST.get('api_cn')
+
+                    # invoice Item Details 
+                    productitem_id = request.POST.getlist('productitem_id')
+                    del_row = request.POST.getlist('del_row_id')
+                    store_name = request.POST.getlist('store_name')
+                    product = request.POST.getlist('product')
+                    qty_pri = request.POST.getlist('qty_pri')
+                    qty_sec = request.POST.getlist('qty_sec')
+                    rate = request.POST.getlist('rate')
+                    discount_percentage = request.POST.getlist('discount_percentage')
+                    sale_tax_per = request.POST.getlist('sale_tax_per')
+
+
+                    try:
+                        get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
+                    except:
+                        messages.error(request , 'Party Not Found!')
+                        return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
+                    
+                    try:
+                        sale_ac_id = OpenAccount.objects.get(id=sale_ac_id , Status="Active")
+                    except:
+                        messages.error(request , 'Sale A/C Not Found!')
+                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                    
+                    
+                    if attachment:
+                        fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
+                        filename = fss.save(attachment.name,attachment)
+                        attachment = f"app/attachmnt/{filename}"
+                    else:
+                        attachment = get_invoice.Attachment
+
+
+                    try:
+                        get_destination = Destination.objects.get(id=destination_id)
+                    except:
+                        get_destination = None
+
+                    try:
+                        get_courier = CourierServiceProvider.objects.get(id=delivery_courier)
+                    except:
+                        get_courier = None
+
+
+                    invoice_created = data_filter_user_wise(request , SaleInvoice , id=id).update(
+                        Sale_Ac=sale_ac_id, 
+                        Party=get_party,
+                        DELIVERY_RIDER=get_courier,
+                        Api_Sp_Type=service_type_id,
+                        destination=get_destination,
+                        Api_Tracking_No=api_cn,
+                        Sale_Tax_type=sale_tax_type,
+                        invoice_date=invoice_date,
+                        invoice_due_date=due_date,
+                        GST=gst,
+                        Credit_days=credit_days,
+                        Terms=Terms,
+                        Comments=Comments,
+                        Attachment=attachment
+                    )
+
+
+                    try:
+                        new_get_invoice =  SaleInvoice.objects.get(id=id)
+                    except:
+                        messages.error(request , f'Inovice {id} is Not Found')
+                        return redirect(f'/app/saleinvoice/')
+                    
+
+                    change_msg = get_change_message(get_invoice, new_get_invoice)
+                    if change_msg != "No changes detected":
+                        log_action(
+                            user=request.user,
+                            obj=get_invoice,
+                            action_flag=CHANGE,
+                            message=change_msg,
+                        )
+
+
+                    for pid , did , st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , fillvalue=None):
+                        
                             try:
-                                get_old_item = SaleInvoiceItem.objects.get(id=pid, inovice=get_invoice)
-                            except:
-                                get_old_item = None
+                                get_item = ProductMaster.objects.get(id=pd , status="Active")
+                                get_store = CompanyUnits.objects.get(id=st)
+
+                                if pid not in del_row:
+                                    iqty = float("{0:.3f}".format(float(q1)))
+                                    iqty2 = float("{0:.3f}".format(float(q2)))
+                                    irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
+                                    dis_per = float("{0:.3f}".format(float(dis)))
+                                    sale_tax_per = float("{0:.3f}".format(float(slt))) 
+
+                                    if get_item.sec_uom:
+                                        items_sec_uom = get_item.sec_uom
+                                    else:
+                                        items_sec_uom = None
+
+                                    try:
+                                        get_old_item = SaleInvoiceItem.objects.get(id=pid, inovice=get_invoice)
+                                    except:
+                                        get_old_item = None
 
 
-                            # OLD QTY
-                            old_qty = 0
-                            if get_old_item:
-                                old_qty = float(get_old_item.Quantity_Primary)
-
-                            current_stock = float(get_item.current_stock())
-
-                            # FINAL AVAILABLE
-                            available_stock = current_stock + old_qty
-
-
-                            if iqty <= available_stock:
-                                update_item , create_item = SaleInvoiceItem.objects.update_or_create(
-                                    id=pid,
-                                    inovice=get_invoice,
-                                    defaults={
-                                    'user':request.user,
-                                    'branche':get_user.branche,
-                                    'inovice':get_invoice, 
-                                    'Store':get_store,
-                                    'Product':get_item,
-                                    'Quantity_Primary':iqty,
-                                    'UOM_Primary':get_item.pri_uom,
-                                    'Quantity_Sec':iqty2,
-                                    'UOM_Sec':items_sec_uom,
-                                    'Rate':irate,
-                                    'Discount_Percentage':dis_per,
-                                    'Sale_Tax_Percentage':sale_tax_per,
-
-                                    }
-
-                                )
-
-                                update_item.save()
-
-                                if create_item == True:
-                                    log_action(
-                                        user=request.user,
-                                        obj=update_item,
-                                        action_flag=ADDITION,
-                                        message=f"Added By {request.user}"
-                                    )
-                                else:
+                                    # OLD QTY
+                                    old_qty = 0
                                     if get_old_item:
-                                        change_msg = get_change_message(get_old_item, update_item)
-                                        if change_msg != "No changes detected":
+                                        old_qty = float(get_old_item.Quantity_Primary)
+
+                                    current_stock = float(get_item.current_stock())
+
+                                    # FINAL AVAILABLE
+                                    available_stock = current_stock + old_qty
+
+
+                                    if iqty <= available_stock:
+                                        update_item , create_item = SaleInvoiceItem.objects.update_or_create(
+                                            id=pid,
+                                            inovice=get_invoice,
+                                            defaults={
+                                            'user':request.user,
+                                            'branche':get_user.branche,
+                                            'inovice':get_invoice, 
+                                            'Store':get_store,
+                                            'Product':get_item,
+                                            'Quantity_Primary':iqty,
+                                            'UOM_Primary':get_item.pri_uom,
+                                            'Quantity_Sec':iqty2,
+                                            'UOM_Sec':items_sec_uom,
+                                            'Rate':irate,
+                                            'Discount_Percentage':dis_per,
+                                            'Sale_Tax_Percentage':sale_tax_per,
+
+                                            }
+
+                                        )
+
+                                        update_item.save()
+
+                                        if create_item == True:
                                             log_action(
                                                 user=request.user,
                                                 obj=update_item,
-                                                action_flag=CHANGE,
-                                                message=change_msg,
+                                                action_flag=ADDITION,
+                                                message=f"Added By {request.user}"
                                             )
-                            else:
-                                messages.error(request , f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}')
-                                continue
+                                        else:
+                                            if get_old_item:
+                                                change_msg = get_change_message(get_old_item, update_item)
+                                                if change_msg != "No changes detected":
+                                                    log_action(
+                                                        user=request.user,
+                                                        obj=update_item,
+                                                        action_flag=CHANGE,
+                                                        message=change_msg,
+                                                    )
+                                    else:
+                                        messages.error(request , f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}')
+                                        continue
 
 
-                            
+                                    
 
-                        else:
-                            try:
-                                get_del_item_obj = SaleInvoiceItem.objects.get(id=pid, inovice=get_invoice)
-                                log_action(
-                                    user=request.user,
-                                    obj=get_del_item_obj,
-                                    action_flag=DELETION,
-                                    message=f"Deleted {get_del_item_obj.Product.item_name} | {get_del_item_obj.inovice.Voucher_Number}",
-                                )
-                                SaleInvoiceItem.objects.filter(id=pid, inovice=get_invoice).delete()
-                            except:
-                                pass
-                            # StockLadger.objects.filter(voucher_id=pid).delete()
-
-
-                    except Exception as e:
-                        messages.error(request , e)
-                        return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
-                
-            
+                                else:
+                                    try:
+                                        get_del_item_obj = SaleInvoiceItem.objects.get(id=pid, inovice=get_invoice)
+                                        log_action(
+                                            user=request.user,
+                                            obj=get_del_item_obj,
+                                            action_flag=DELETION,
+                                            message=f"Deleted {get_del_item_obj.Product.item_name} | {get_del_item_obj.inovice.Voucher_Number}",
+                                        )
+                                        SaleInvoiceItem.objects.filter(id=pid, inovice=get_invoice).delete()
+                                    except:
+                                        pass
+                                    # StockLadger.objects.filter(voucher_id=pid).delete()
 
 
-            SaleInvoice.objects.get(id=get_invoice.id).save()
-            messages.success(request , 'Sale Invoice Successfully Updated')
+                            except Exception as e:
+                                messages.error(request , e)
+                                return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
+                        
+                    
 
 
-            _save = request.POST.get('_save','')
-            _addanother = request.POST.get('_addanother','')
-            _continue = request.POST.get('_continue','')
+                    SaleInvoice.objects.get(id=get_invoice.id).save()
+                    messages.success(request , 'Sale Invoice Successfully Updated')
 
-            if _save == "Save":
-                return redirect('/app/saleinvoice/')
-            elif _addanother == "Save and add another":
-                return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
-            elif _continue == "Save and continue editing":
-                return redirect(f'/app/saleinvoice/{get_invoice.id}/change/')
 
+                    _save = request.POST.get('_save','')
+                    _addanother = request.POST.get('_addanother','')
+                    _continue = request.POST.get('_continue','')
+                    _save_print = request.POST.get('_save_print','')
+
+                    if _save == "Save":
+                        return redirect('/app/saleinvoice/')
+                    elif _addanother == "Save and add another":
+                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                    elif _continue == "Save and continue editing":
+                        return redirect(f'/app/saleinvoice/{get_invoice.id}/change/')
+                    elif _save_print == "Save and print":
+                        return redirect(f'/api/print-invoice/{get_invoice.id}/saleinvoice/pdf/')
+
+            except Exception as e:
+                messages.error(request , e)
+                return redirect(f'/app/saleinvoice/{id}/change/?invoice_type={invoice_type}')
 
         else:
             messages.error(request , 'Invalid Request')
@@ -4283,6 +4327,621 @@ def saleinvoice_update(request , id):
     
 
 
+
+
+
+
+
+def internal_challan_add(request):
+    if request.user.is_authenticated and request.user.is_staff:
+        challan_type = request.GET.get('challan_type')
+
+        if request.method == "POST":
+
+            try:
+                with transaction.atomic():   # ✅ FULL TRANSACTION START
+
+                    try:
+                        get_user = Employee.objects.get(user=request.user , status="Active")
+                    except:
+                        messages.error(request , 'User Profile Not Found')
+                        return redirect(f'/app/internalchallan/add/?challan_type={challan_type}')
+
+                    # 🔹 Challan Number
+                    if challan_type == "Delivery":
+                        challan_number = settings.modal_code_gen("IDC" , InternalChallan)
+                    elif challan_type == "Receive":
+                        challan_number = settings.modal_code_gen("IRC" , InternalChallan)
+                    else:
+                        messages.error(request , 'Challan Type Not Found')
+                        return redirect(f'/app/internalchallan/add/?challan_type={challan_type}')
+
+                    # 🔹 Form Data
+                    department_ac_id = request.POST.get('department_ac_id')
+                    store_id = request.POST.get('store_id')
+                    invoice_date = request.POST.get('invoice_date')
+                    Comments = request.POST.get('Comments' , '')
+                    trans_type = request.POST.get('trans_type' , '')
+                    refrance_no = request.POST.get('refrance_no' , '')
+                    attachment = request.FILES.get('attachment')
+
+                    product = request.POST.getlist('product')
+                    qty_pri = request.POST.getlist('qty_pri')
+                    qty_sec = request.POST.getlist('qty_sec')
+                    machine = request.POST.getlist('machine')
+                    product_desc = request.POST.getlist('product_desc')
+                    item_lot_no = request.POST.getlist('item_lot_no')
+
+                    # 🔹 Validations
+                    department = data_filter_user_wise(request , Department , id=department_ac_id).get(id=department_ac_id)
+                    store = data_filter_user_wise(request , CompanyUnits , id=store_id).get(id=store_id)
+
+                    # 🔹 Create Challan Header
+                    challan_created = InternalChallan.objects.create(
+                        user=request.user,
+                        branche=get_user.branche,
+                        Code=challan_number,
+                        Voucher=challan_type, 
+                        transfer_type=trans_type,
+                        department=department,
+                        Store=store,
+                        Refrance_No=refrance_no,
+                        date=invoice_date,
+                        comment=Comments,
+                        Attachment=attachment
+                    )
+
+                    log_action(
+                        user=challan_created.user,
+                        obj=challan_created,
+                        action_flag=ADDITION,
+                        message=f"Added By {challan_created.user}"
+                    )
+
+                    # 🔹 Line Items
+                    for pd , q1 , q2 , pdesc , il , mid in itertools.zip_longest(
+                        product , qty_pri , qty_sec , product_desc , item_lot_no , machine , fillvalue=None):
+
+                        get_item = ProductMaster.objects.get(id=pd , status="Active")
+
+                        if mid:
+                            get_machine = data_filter_user_wise(request , MachineMaster , id=mid).get(id=mid)
+                        else:
+                            get_machine = None
+
+                        iqty = float("{0:.3f}".format(float(q1)))
+                        iqty2 = float("{0:.3f}".format(float(q2)))
+
+                        items_sec_uom = get_item.sec_uom if get_item.sec_uom else None
+
+                        # 🔥 Stock Validation (important)
+                        if challan_type == "Delivery":
+                            if iqty > get_item.current_stock():
+                                raise ValueError(
+                                    f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}'
+                                )
+
+                        InternalChallanLineItem.objects.create(
+                            user=request.user,
+                            branche=get_user.branche,
+                            challan=challan_created,
+                            product=get_item,
+                            machine_no=get_machine, 
+                            lot_no=il,
+                            product_description=pdesc,
+                            quantity_1=iqty,
+                            UOM_1=get_item.pri_uom,
+                            quantity_2=iqty2,
+                            UOM_2=items_sec_uom,
+                        )
+
+                    # 🔹 Final Save
+                    challan_created.save()
+
+                    messages.success(request , 'Internal Challan Successfully Created')
+
+                    _save = request.POST.get('_save','')
+                    _addanother = request.POST.get('_addanother','')
+                    _continue = request.POST.get('_continue','')
+                    _save_print = request.POST.get('_save_print','')
+
+                    if _save == "Save":
+                        return redirect('/app/internalchallan/')
+                    elif _addanother == "Save and add another":
+                        return redirect(f'/app/internalchallan/add/?challan_type={challan_type}')
+                    elif _continue == "Save and continue editing":
+                        return redirect(f'/app/internalchallan/{challan_created.id}/change/')
+                    elif _save_print == "Save and print":
+                        return redirect(f'/api/internal_challan_print/{challan_created.id}/')
+
+            except Exception as e:
+                # ❌ Yahan aate hi FULL rollback ho jaye ga
+                messages.error(request , str(e))
+                return redirect(f'/app/internalchallan/add/?challan_type={challan_type}')
+
+        else:
+            messages.error(request , 'Invalid Request')
+            return redirect(f'/app/internalchallan/')
+    else:
+        messages.error(request , 'Sorry User is Not Authenticated')
+        return redirect(f'/app/internalchallan/')
+
+
+def internal_challan_update(request, pk):
+    if request.user.is_authenticated and request.user.is_staff:
+        if request.method == "POST":
+            try:
+                get_challan = data_filter_user_wise(request, InternalChallan, id=pk).get(id=pk)
+                challan_type = get_challan.Voucher  # 'Delivery' or 'Receive'
+            except InternalChallan.DoesNotExist:
+                messages.error(request, f'Challan {pk} is Not Found')
+                return redirect(f'/app/internalchallan/')
+
+            try:
+                with transaction.atomic():
+                    try:
+                        get_user = Employee.objects.get(user=request.user, status="Active")
+                    except Employee.DoesNotExist:
+                        messages.error(request, 'User Profile Not Found')
+                        return redirect(f'/app/internalchallan/{get_challan.id}/change/')
+
+                    # Form Data
+                    department_ac_id = request.POST.get('department_ac_id')
+                    store_id = request.POST.get('store_id')
+                    invoice_date = request.POST.get('invoice_date')
+                    Comments = request.POST.get('Comments', '')
+                    trans_type = request.POST.get('trans_type', '')
+                    refrance_no = request.POST.get('refrance_no', '')
+                    attachment = request.FILES.get('attachment')
+
+                    # Invoice Item Details
+                    line_item_id = request.POST.getlist('line_item_id')
+                    del_row = request.POST.getlist('del_row_id')
+                    product = request.POST.getlist('product')
+                    qty_pri = request.POST.getlist('qty_pri')
+                    qty_sec = request.POST.getlist('qty_sec')
+                    machine = request.POST.getlist('machine')
+                    product_desc = request.POST.getlist('product_desc')
+                    item_lot_no = request.POST.getlist('item_lot_no')
+
+                    # Validations
+                    try:
+                        department = data_filter_user_wise(request, Department, id=department_ac_id).get(id=department_ac_id)
+                    except Department.DoesNotExist:
+                        messages.error(request, 'Department Not Found!')
+                        return redirect(f'/app/internalchallan/{get_challan.id}/change/')
+
+                    try:
+                        store = data_filter_user_wise(request, CompanyUnits, id=store_id).get(id=store_id)
+                    except CompanyUnits.DoesNotExist:
+                        messages.error(request, 'Store Not Found!')
+                        return redirect(f'/app/internalchallan/{get_challan.id}/change/')
+
+                    # Handle attachment
+                    if attachment:
+                        fss = FileSystemStorage(location=settings.UPLOAD_ROOT, base_url='app/attachmnt')
+                        filename = fss.save(attachment.name, attachment)
+                        attachment = f"app/attachmnt/{filename}"
+                    else:
+                        attachment = get_challan.Attachment
+
+                    # Store old values for logging
+                    old_challan = data_filter_user_wise(request, InternalChallan, id=pk).get(id=pk)
+
+                    # Update Challan Header
+                    updated_count = data_filter_user_wise(request, InternalChallan, id=pk).update(
+                        user=request.user,
+                        branche=get_user.branche,
+                        transfer_type=trans_type,
+                        department=department,
+                        Store=store,
+                        Refrance_No=refrance_no,
+                        date=invoice_date,
+                        comment=Comments,
+                        Attachment=attachment
+                    )
+
+                    # Get updated challan for logging
+                    try:
+                        new_get_challan = InternalChallan.objects.get(id=pk)
+                    except InternalChallan.DoesNotExist:
+                        messages.error(request, f'Challan {pk} is Not Found')
+                        return redirect(f'/app/internalchallan/')
+
+                    # Log changes
+                    change_msg = get_change_message(old_challan, new_get_challan)
+                    if change_msg != "No changes detected":
+                        log_action(
+                            user=request.user,
+                            obj=get_challan,
+                            action_flag=CHANGE,
+                            message=change_msg,
+                        )
+
+                    # Process line items
+                    for lid, did, pd, q1, q2, mid, pdesc, il in itertools.zip_longest(
+                        line_item_id, del_row, product, qty_pri, qty_sec, 
+                        machine, product_desc, item_lot_no, fillvalue=None
+                    ):
+                        
+                        try:
+                            if pd:  # Only process if product exists
+                                get_item = ProductMaster.objects.get(id=pd, status="Active")
+                                
+                                if mid:
+                                    try:
+                                        get_machine = data_filter_user_wise(request, MachineMaster, id=mid).get(id=mid)
+                                    except MachineMaster.DoesNotExist:
+                                        get_machine = None
+                                else:
+                                    get_machine = None
+
+                                iqty = float("{0:.3f}".format(float(q1 or 0)))
+                                iqty2 = float("{0:.3f}".format(float(q2 or 0)))
+                                items_sec_uom = get_item.sec_uom if get_item.sec_uom else None
+
+                                # Check if this is an existing item or new item
+                                if lid not in del_row:
+                                    try:
+                                        get_old_item = InternalChallanLineItem.objects.get(id=lid, challan=get_challan)
+                                    except InternalChallanLineItem.DoesNotExist:
+                                        get_old_item = None
+
+                                    # Stock validation for Delivery type
+                                    if challan_type == "Delivery":
+                                        # Get old quantity if exists
+                                        old_qty = 0
+                                        if get_old_item:
+                                            old_qty = float(get_old_item.quantity_1)
+                                        
+                                        current_stock = float(get_item.current_stock())
+                                        available_stock = current_stock + old_qty
+                                        
+                                        if iqty > available_stock:
+                                            raise ValueError(
+                                                f'Only {available_stock} {get_item.pri_uom.unit_value} Stock Available for {get_item.item_name}'
+                                            )
+
+                                    # Update or create line item
+                                    update_item, created = InternalChallanLineItem.objects.update_or_create(
+                                        id=lid,
+                                        challan=get_challan,
+                                        defaults={
+                                            'user': request.user,
+                                            'branche': get_user.branche,
+                                            'challan': get_challan,
+                                            'product': get_item,
+                                            'machine_no': get_machine,
+                                            'lot_no': il,
+                                            'product_description': pdesc,
+                                            'quantity_1': iqty,
+                                            'UOM_1': get_item.pri_uom,
+                                            'quantity_2': iqty2,
+                                            'UOM_2': items_sec_uom,
+                                        }
+                                    )
+
+                                    update_item.save()
+
+                                    if created:
+                                        log_action(
+                                            user=request.user,
+                                            obj=update_item,
+                                            action_flag=ADDITION,
+                                            message=f"Added By {request.user}"
+                                        )
+                                    else:
+                                        if get_old_item:
+                                            change_msg = get_change_message(get_old_item, update_item)
+                                            if change_msg != "No changes detected":
+                                                log_action(
+                                                    user=request.user,
+                                                    obj=update_item,
+                                                    action_flag=CHANGE,
+                                                    message=change_msg,
+                                                )
+
+                                else:
+                                    try:
+                                        get_del_item_obj = InternalChallanLineItem.objects.get(id=lid, challan=get_challan)
+                                        log_action(
+                                            user=request.user,
+                                            obj=get_del_item_obj,
+                                            action_flag=DELETION,
+                                            message=f"Deleted {get_del_item_obj.product.item_name} from Challan {get_challan.Code}",
+                                        )
+                                        InternalChallanLineItem.objects.filter(id=lid, challan=get_challan).delete()
+                                    except InternalChallanLineItem.DoesNotExist:
+                                        pass
+                            
+
+                        except Exception as e:
+                            messages.error(request, str(e))
+                            return redirect(f'/app/internalchallan/{get_challan.id}/change/')
+
+                    # Final save to trigger any signals
+                    InternalChallan.objects.get(id=get_challan.id).save()
+                    messages.success(request, 'Internal Challan Successfully Updated')
+
+                    # Handle redirects based on button clicked
+                    _save = request.POST.get('_save', '')
+                    _addanother = request.POST.get('_addanother', '')
+                    _continue = request.POST.get('_continue', '')
+                    _save_print = request.POST.get('_save_print', '')
+
+                    if _save == "Save":
+                        return redirect('/app/internalchallan/')
+                    elif _addanother == "Save and add another":
+                        return redirect(f'/app/internalchallan/add/?challan_type={challan_type}')
+                    elif _continue == "Save and continue editing":
+                        return redirect(f'/app/internalchallan/{get_challan.id}/change/')
+                    elif _save_print == "Save and print":
+                        return redirect(f'/api/internal_challan_print/{get_challan.id}/')
+
+            except Exception as e:
+                messages.error(request, str(e))
+                return redirect(f'/app/internalchallan/{pk}/change/')
+
+        else:
+            messages.error(request, 'Invalid Request')
+            return redirect(f'/app/internalchallan/')
+    else:
+        messages.error(request, 'Sorry User is Not Authenticated')
+        return redirect(f'/app/internalchallan/')
+
+
+
+
+from django.http import HttpResponse
+from django.template.loader import get_template
+from xhtml2pdf import pisa
+import pandas as pd
+from io import BytesIO
+import tempfile
+import os
+from django.conf import settings
+
+def internal_challan_print(request, pk):
+    if request.user.is_authenticated and request.user.is_staff:
+        try:
+            challan = data_filter_user_wise(request, InternalChallan , id=pk).get(id=pk)
+            line_items = data_filter_user_wise(request, InternalChallanLineItem, challan=challan)
+
+            get_com = data_filter_user_wise(request , Company).first()
+            
+            context = {
+                'challan': challan,
+                'line_items': line_items,
+                'com_name': get_com.Company_Name if get_com else 'Company Name',
+                'com_address': get_com.address if get_com else "Company Address",
+                'com_phone': get_com.contact_phone if get_com else "Company Phone",
+                'com_email': get_com.email if get_com else "Company Email",
+                'com_logo': get_com.logo if get_com else "Company Logo",
+                'current_date': timezone.now().date(),
+            }
+            
+
+            return render(request, 'admin/internal_challan_print.html', context)
+            
+    
+        except InternalChallan.DoesNotExist:
+            messages.error(request, 'Challan not found')
+            return redirect('/app/internalchallan/')
+    else:
+        messages.error(request, 'User not authenticated')
+        return redirect('/app/internalchallan/')
+
+
+def internal_challan_export_excel(request, pk):
+    if request.user.is_authenticated and request.user.is_staff:
+        try:
+            challan = data_filter_user_wise(request, InternalChallan, id=pk).get(id=pk)
+            line_items = data_filter_user_wise(request, InternalChallanLineItem, challan=challan)
+
+            get_com = data_filter_user_wise(request , Company).first()
+
+            # Create Excel file
+            output = BytesIO()
+            
+            with pd.ExcelWriter(output, engine='openpyxl') as writer:
+                
+                # Prepare data for the same sheet
+                sheet_name = f'Challan_{challan.Code}'
+                
+                # Create a list to store all rows
+                all_rows = []
+                
+                # Add Challan Header Information
+                all_rows.append([f'{get_com.Company_Name} |  CHALLAN INFORMATION'])
+                all_rows.append([])  # Empty row
+                all_rows.append(['Challan Number:', challan.Code])
+                all_rows.append(['Challan Type:', challan.Voucher])
+                all_rows.append(['Date:', challan.date.strftime('%Y-%m-%d') if challan.date else ''])
+                all_rows.append(['Department:', challan.department.department_name if challan.department else ''])
+                all_rows.append(['Store:', challan.Store.unit_name if challan.Store else ''])
+                all_rows.append(['Transfer Type:', dict(TRANS_TYPE).get(challan.transfer_type, '')])
+                all_rows.append(['Reference No:', challan.Refrance_No or ''])
+                all_rows.append(['Comments:', challan.comment or ''])
+                all_rows.append(['Created By:', challan.user.username if challan.user else ''])
+                all_rows.append(['Created At:', challan.created_at.strftime('%Y-%m-%d %H:%M:%S') if challan.created_at else ''])
+                all_rows.append([])  # Empty row
+                all_rows.append([])  # Empty row
+                
+                # Add Line Items Header
+                all_rows.append(['LINE ITEMS'])
+                all_rows.append([])  # Empty row
+                
+                # Add column headers for line items
+                all_rows.append([
+                    'S.No',
+                    'Product Code',
+                    'Product Name',
+                    'Machine',
+                    'Machine Code',
+                    'Quantity (Primary)',
+                    'UOM (Primary)',
+                    'Quantity (Secondary)',
+                    'UOM (Secondary)',
+                    'Product Description',
+                    'Lot Number'
+                ])
+                
+                # Add line items data
+                for idx, item in enumerate(line_items, start=1):
+                    all_rows.append([
+                        idx,
+                        item.product.Code if item.product else '',
+                        item.product.item_name if item.product else '',
+                        item.machine_no.name if item.machine_no else '',
+                        item.machine_no.Code if item.machine_no else '',
+                        float(item.quantity_1) if item.quantity_1 else 0,
+                        item.UOM_1.unit_value if item.UOM_1 else '',
+                        float(item.quantity_2) if item.quantity_2 else 0,
+                        item.UOM_2.unit_value if item.UOM_2 else '',
+                        item.product_description or '',
+                        item.lot_no or '',
+                    ])
+                
+                # Add summary rows
+                if line_items:
+                    all_rows.append([])  # Empty row
+                    all_rows.append(['SUMMARY'])
+                    all_rows.append([])  # Empty row
+                    
+                    total_qty_primary = sum(float(item.quantity_1) for item in line_items if item.quantity_1)
+                    total_qty_secondary = sum(float(item.quantity_2) for item in line_items if item.quantity_2)
+                    total_items = line_items.count()
+                    
+                    all_rows.append(['Total Items:', total_items])
+                    all_rows.append(['Total Quantity (Primary):', f'{total_qty_primary:.3f}'])
+                    all_rows.append(['Total Quantity (Secondary):', f'{total_qty_secondary:.3f}'])
+                
+                # Create DataFrame from all rows
+                df = pd.DataFrame(all_rows)
+                
+                # Write to Excel without index and header
+                df.to_excel(writer, sheet_name=sheet_name[:31], index=False, header=False)  # Sheet name max 31 chars
+                
+                # Get the worksheet
+                worksheet = writer.sheets[sheet_name[:31]]
+                
+                # Merge cells for title rows
+                from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
+              
+
+                theme_color = get_com.Color.replace('#', '').upper()
+                theme_text_color = get_com.Text_Color.replace('#', '').upper()
+
+          
+                # Style for title
+                title_font = Font(bold=True, size=12)
+                title_fill = PatternFill(start_color=f'{theme_color}', end_color=f'{theme_color}', fill_type='solid')
+                title_font_white = Font(bold=True, size=12, color=f'{theme_text_color}')
+                
+                # Style for headers
+                header_font = Font(bold=True, size=10)
+                header_fill = PatternFill(start_color=f'{theme_color}', end_color=f'{theme_color}', fill_type='solid')
+                header_border = Border(
+                    bottom=Side(style='thin'),
+                    top=Side(style='thin'),
+                    left=Side(style='thin'),
+                    right=Side(style='thin')
+                )
+                
+                # Style for cells
+                cell_border = Border(
+                    bottom=Side(style='thin'),
+                    left=Side(style='thin'),
+                    right=Side(style='thin')
+                )
+                
+                # Apply styles
+                for row in worksheet.iter_rows(min_row=1, max_row=1):
+                    for cell in row:
+                        cell.font = title_font_white
+                        cell.fill = title_fill
+                        cell.alignment = Alignment(horizontal='center', vertical='center')
+                
+                # Style for Challan Info section
+                for row_idx in range(3, 14):  # Rows 3 to 13 (Challan info)
+                    for col_idx in range(2):  # First 2 columns
+                        cell = worksheet.cell(row=row_idx + 1, column=col_idx + 1)
+                        if col_idx == 0:  # Label column
+                            cell.font = Font(bold=True)
+                        cell.alignment = Alignment(horizontal='left', vertical='center')
+                
+                # Style for LINE ITEMS title
+                line_items_title_row = len(all_rows[:all_rows.index(['LINE ITEMS'])]) + 1
+                for cell in worksheet[line_items_title_row]:
+                    if cell.value == 'LINE ITEMS':
+                        cell.font = title_font_white
+                        cell.fill = title_fill
+                        cell.alignment = Alignment(horizontal='center', vertical='center')
+                
+                # Style for column headers
+                header_row_idx = len(all_rows[:all_rows.index([
+                    'S.No', 'Product Code', 'Product Name', 'Machine', 'Machine Code',
+                    'Quantity (Primary)', 'UOM (Primary)', 'Quantity (Secondary)',
+                    'UOM (Secondary)', 'Product Description', 'Lot Number'
+                ])]) + 1
+                
+                for col_idx in range(1, 12):  # 11 columns
+                    cell = worksheet.cell(row=header_row_idx, column=col_idx)
+                    cell.font = header_font
+                    cell.fill = header_fill
+                    cell.border = header_border
+                    cell.alignment = Alignment(horizontal='center', vertical='center')
+                
+                # Style for data rows
+                data_start_row = header_row_idx + 1
+                data_end_row = data_start_row + len(line_items) - 1
+                
+                for row_idx in range(data_start_row, data_end_row + 1):
+                    for col_idx in range(1, 12):
+                        cell = worksheet.cell(row=row_idx, column=col_idx)
+                        cell.border = cell_border
+                        if col_idx in [6, 8]:  # Quantity columns - right align
+                            cell.alignment = Alignment(horizontal='right', vertical='center')
+                        else:
+                            cell.alignment = Alignment(horizontal='left', vertical='center')
+                
+                # Auto-adjust column widths
+                for column in worksheet.columns:
+                    max_length = 0
+                    column_letter = column[0].column_letter
+                    for cell in column:
+                        try:
+                            if cell.value and len(str(cell.value)) > max_length:
+                                max_length = len(str(cell.value))
+                        except:
+                            pass
+                    adjusted_width = min(max_length + 2, 50)
+                    worksheet.column_dimensions[column_letter].width = adjusted_width
+                
+                # Set row heights
+                worksheet.row_dimensions[1].height = 25  # Title row
+                worksheet.row_dimensions[line_items_title_row].height = 25  # Line Items title row
+                
+            output.seek(0)
+            
+            # Create response
+            response = HttpResponse(
+                output.read(),
+                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            )
+            response['Content-Disposition'] = f'attachment; filename="challan_{challan.Code}.xlsx"'
+            
+            return response
+            
+        except InternalChallan.DoesNotExist:
+            messages.error(request, 'Challan not found')
+            return redirect('/app/internalchallan/')
+        except Exception as e:
+            messages.error(request, f'Error generating Excel: {str(e)}')
+            return redirect('/app/internalchallan/')
+    else:
+        messages.error(request, 'User not authenticated')
+        return redirect('/app/internalchallan/')
 
 
 # ======== POS SYSTEM ============
@@ -4311,7 +4970,7 @@ def pos_dashboard(request):
         branch = None
 
     # Get open session or create new one
-    open_session = POSSession.objects.filter(
+    open_session = data_filter_user_wise(request ,POSSession ,
         user=request.user, 
         status='Open',
         branche=branch
@@ -4402,7 +5061,7 @@ def start_pos_session(request):
             branch = get_object_or_404(Branche, id=branch_id) if branch_id else None
             
             # Close any existing open session for this user
-            POSSession.objects.filter(
+            data_filter_user_wise(request ,POSSession ,
                 user=request.user, 
                 status='Open',
                 branche=branch
@@ -4471,140 +5130,120 @@ def close_pos_session(request):
 def process_pos_sale(request):
     """Process POS sale transaction with enhanced features"""
     if request.method == 'POST':
-        # try:
-        data = json.loads(request.body)
-        
-        # Get current session
-        session = get_object_or_404(
-            POSSession, 
-            id=data.get('session_id'), 
-            user=request.user,
-            status='Open'
-        )
-
-
         try:
-            get_customer = OpenAccount.objects.get(id=data.get('customer_id'))
-        except:
-            return JsonResponse({'success': False, 'message': 'Customer Not Found'})
+            with transaction.atomic():
+                data = json.loads(request.body)
+                
+                # Get current session
+                session = get_object_or_404(
+                    POSSession, 
+                    id=data.get('session_id'), 
+                    user=request.user,
+                    status='Open'
+                )
 
-        try:
-            get_sale_acc = OpenAccount.objects.get(id=data.get('sale_ac_id'))
-        except:
-            return JsonResponse({'success': False, 'message': 'Sale Account Not Found'})
-        
-        try:
-            get_cash_acc = OpenAccount.objects.get(id=data.get('cash_account_id'))
-        except:
-            get_cash_acc = None
-        
 
-        try:
-            get_bank_acc = OpenAccount.objects.get(id=data.get('bank_account_id'))
-        except:
-            get_bank_acc = None
-        
+                try:
+                    get_customer = OpenAccount.objects.get(id=data.get('customer_id'))
+                except:
+                    return JsonResponse({'success': False, 'message': 'Customer Not Found'})
 
-        # Create POS invoice
-        pos_invoice = POSInvoice.objects.create(
-            user=request.user,
-            branche=session.branche,
-            session=session,
-            customer=get_customer,
-            Pos_Sale_Ac=get_sale_acc,
-            Pos_Cash_Ac=get_cash_acc,
-            Pos_Bank_Ac=get_bank_acc,
-            customer_name=data.get('customer_name', ''),
-            customer_phone=data.get('customer_phone', ''),
-            invoice_type=data.get('invoice_type', 'SALE'),
-            payment_method=data.get('payment_method', 'Cash'),
-            cash_received=Decimal(data.get('cash_received', 0)),
-            bank_received=Decimal(data.get('bank_received', 0)),
-            amount_paid=Decimal(data.get('amount_paid', 0)),
-            change_given=Decimal(data.get('change_given', 0)),
-            discount_amount=Decimal(data.get('global_discount', 0)),
-            status='Paid'
-        )
-        
-        # Process items with enhanced features
-        # total_gross = Decimal(0)
-        # total_discount = Decimal(0)
-        # total_tax = Decimal(0)
-        # global_discount = Decimal(data.get('global_discount', 0))
-        
+                try:
+                    get_sale_acc = OpenAccount.objects.get(id=data.get('sale_ac_id'))
+                except:
+                    return JsonResponse({'success': False, 'message': 'Sale Account Not Found'})
+                
+                try:
+                    get_cash_acc = OpenAccount.objects.get(id=data.get('cash_account_id'))
+                except:
+                    get_cash_acc = None
+                
 
-        for item_data in data.get('items', []):
-            product = get_object_or_404(ProductMaster, id=item_data['id'])
-            store = get_object_or_404(CompanyUnits, id=item_data['store_id'])
+                try:
+                    get_bank_acc = OpenAccount.objects.get(id=data.get('bank_account_id'))
+                except:
+                    get_bank_acc = None
+                
+
+                # Create POS invoice
+                pos_invoice = POSInvoice.objects.create(
+                    user=request.user,
+                    branche=session.branche,
+                    session=session,
+                    customer=get_customer,
+                    Pos_Sale_Ac=get_sale_acc,
+                    Pos_Cash_Ac=get_cash_acc,
+                    Pos_Bank_Ac=get_bank_acc,
+                    customer_name=data.get('customer_name', ''),
+                    customer_phone=data.get('customer_phone', ''),
+                    invoice_type=data.get('invoice_type', 'SALE'),
+                    payment_method=data.get('payment_method', 'Cash'),
+                    cash_received=Decimal(data.get('cash_received', 0)),
+                    bank_received=Decimal(data.get('bank_received', 0)),
+                    amount_paid=Decimal(data.get('amount_paid', 0)),
+                    change_given=Decimal(data.get('change_given', 0)),
+                    discount_amount=Decimal(data.get('global_discount', 0)),
+                    status='Paid'
+                )
+                
+                # Process items with enhanced features
+                # total_gross = Decimal(0)
+                # total_discount = Decimal(0)
+                # total_tax = Decimal(0)
+                # global_discount = Decimal(data.get('global_discount', 0))
+                
+
+                for item_data in data.get('items', []):
+                    product = get_object_or_404(ProductMaster, id=item_data['id'])
+                    store = get_object_or_404(CompanyUnits, id=item_data['store_id'])
+                    
+                    quantity = Decimal(item_data['quantity'])
+                    unit_price = Decimal(item_data['unit_price'])
+                    discount_percentage = Decimal(item_data.get('discount_percentage', 0))
+                    discount_amount = Decimal(item_data.get('discount_amount', 0))
+                    tax_percentage = Decimal(item_data.get('tax_percentage', product.sales_tax))
+                    
+                    # Check stock availability for sales
+                    if data.get('invoice_type') == 'SALE' and quantity > product.current_stock():
+                        raise ValueError(f"Not enough stock for {product.item_name}. Available: {product.current_stock()}")
+                    
+                    # Create invoice item with enhanced fields
+                    pos_item = POSInvoiceItem.objects.create(
+                        user=request.user,
+                        branche=session.branche,
+                        invoice=pos_invoice,
+                        product=product,
+                        store=store,
+                        quantity=quantity,
+                        unit_price=unit_price,
+                        discount_percentage=discount_percentage,
+                        discount_amount=discount_amount,
+                        tax_percentage=tax_percentage
+                    )
+                    
+                
+                POSInvoice.objects.get(id=pos_invoice.id).save()
+
+                total_sale = session.SUM_TOTAL_SALE()
+                all_sale_of_pos_count = data_filter_user_wise(request , POSInvoice , session=session).count()
+                
+                return JsonResponse({
+                    'success': True,
+                    'invoice_number': pos_invoice.invoice_number,
+                    'invoice_id':pos_invoice.id,
+                    'total_sale':total_sale['total_sale_num'],
+                    'total_sale_num':total_sale['total_sale'],
+                    'all_sale_of_pos_count':all_sale_of_pos_count,
+                    'net_total': str(pos_invoice.net_total),
+                    'message': 'Sale processed successfully'
+                })
+
+        except Exception as e:
+            return JsonResponse({'success': False, 'message': f'Error processing sale: {str(e)}'})
             
-            quantity = Decimal(item_data['quantity'])
-            unit_price = Decimal(item_data['unit_price'])
-            discount_percentage = Decimal(item_data.get('discount_percentage', 0))
-            discount_amount = Decimal(item_data.get('discount_amount', 0))
-            tax_percentage = Decimal(item_data.get('tax_percentage', product.sales_tax))
-            
-            # Check stock availability for sales
-            if data.get('invoice_type') == 'SALE' and quantity > product.current_stock():
-                raise ValueError(f"Not enough stock for {product.item_name}. Available: {product.current_stock()}")
-            
-            # Create invoice item with enhanced fields
-            pos_item = POSInvoiceItem.objects.create(
-                user=request.user,
-                branche=session.branche,
-                invoice=pos_invoice,
-                product=product,
-                store=store,
-                quantity=quantity,
-                unit_price=unit_price,
-                discount_percentage=discount_percentage,
-                discount_amount=discount_amount,
-                tax_percentage=tax_percentage
-            )
-            
-            # total_gross += pos_item.total_gross_amount
-            # total_discount += pos_item.discount_amount
-            # total_tax += pos_item.tax_amount
-        
-        # Apply global discount
-        # total_discount += global_discount
-        
-        # # Update invoice totals
-        # pos_invoice.gross_amount = total_gross
-        # pos_invoice.discount_amount = total_discount
-        # pos_invoice.tax_amount = total_tax
-        # pos_invoice.net_total = total_gross - total_discount + total_tax
-
-        # pos_invoice.save()
-        
-        # Update stock ledger and journal entries with cash account selection
-        # update_inventory_and_accounts(pos_invoice, data)
-        
-        # Update session totals
-        # session.calculate_totals()
-
-        POSInvoice.objects.get(id=pos_invoice.id).save()
-
-        total_sale = session.SUM_TOTAL_SALE()
-        all_sale_of_pos_count = data_filter_user_wise(request , POSInvoice , session=session).count()
-        
-        return JsonResponse({
-            'success': True,
-            'invoice_number': pos_invoice.invoice_number,
-            'invoice_id':pos_invoice.id,
-            'total_sale':total_sale['total_sale_num'],
-            'total_sale_num':total_sale['total_sale'],
-            'all_sale_of_pos_count':all_sale_of_pos_count,
-            'net_total': str(pos_invoice.net_total),
-            'message': 'Sale processed successfully'
-        })
-            
-        # except Exception as e:
-        #     return JsonResponse({
-        #         'success': False,
-        #         'message': f'Error processing sale: {str(e)}'
-        #     })
     
     return JsonResponse({'success': False, 'message': 'Invalid request'})
+
 
 def update_inventory_and_accounts(pos_invoice, data):
     """Update stock ledger and journal entries for POS transaction with cash account selection"""
@@ -4714,9 +5353,8 @@ def update_inventory_and_accounts(pos_invoice, data):
 def get_product_details(request, product_id):
     """Get product details for POS"""
     try:
-        product = ProductMaster.objects.get(id=product_id)
+        product = data_filter_user_wise(request, ProductMaster , id=product_id).get(id=product_id)
         
-
         return JsonResponse({
             'success': True,
             'product': {
@@ -4741,7 +5379,7 @@ def get_product_details(request, product_id):
 def pos_session_report(request, session_id):
     """Generate POS session report"""
     session = get_object_or_404(POSSession, id=session_id)
-    invoices = POSInvoice.objects.filter(session=session)
+    invoices = data_filter_user_wise(request ,  POSInvoice  , session=session)
     
     context = {
         'session': session,
@@ -4788,7 +5426,7 @@ def pos_recipt_print(request , id):
 
     try:
         sale_inv = POSInvoice.objects.get(id=id)
-        all_item = POSInvoiceItem.objects.filter(invoice=sale_inv)
+        all_item = data_filter_user_wise(request , POSInvoiceItem , invoice=sale_inv)
     except:
         messages.error(request , "Invoice not Found")
         return redirect('/api/pos/')
@@ -5056,11 +5694,12 @@ def print_invoice_pdf(request, pk , inv_type):
 
     try:
         if inv_type == "purchaseinvoice":
-            invoice = PurchaseInvoice.objects.get(id=pk)
-            items = PurchaseInvoiceItem.objects.filter(inovice=invoice)
+          
+            invoice = data_filter_user_wise(request , PurchaseInvoice , id=pk).get(id=pk)  
+            items = data_filter_user_wise(request ,  PurchaseInvoiceItem , inovice=invoice)
         elif inv_type == "saleinvoice":
-            invoice = SaleInvoice.objects.get(id=pk)
-            items = SaleInvoiceItem.objects.filter(inovice=invoice)
+            invoice = data_filter_user_wise(request , SaleInvoice , id=pk).get(id=pk)
+            items = data_filter_user_wise(request , SaleInvoiceItem , inovice=invoice)
         else:
             invoice = None
             items = None
@@ -5142,27 +5781,12 @@ def demand_order_report(request):
     """Main Demand Order Report View"""
     
     # Get base queryset with user permissions
-    products = ProductMaster.objects.all()
-    
-    # Apply user-based filtering
-    if not request.user.is_superuser:
-        try:
-            employee = Employee.objects.get(user=request.user)
-            if employee.Data_Access == "Branch Data":
-                products = products.filter(branche=employee.branche)
-            elif employee.Data_Access == "City Data":
-                products = products.filter(branche__Loaction=employee.branche.Loaction)
-        except Employee.DoesNotExist:
-            pass
-    
+    products = data_filter_user_wise(request,  ProductMaster) 
     # Get branch list for store filter (branche wise)
     branches = data_filter_branch_data(request)
-    
     # Get stores based on selected branch
-    stores = CompanyUnits.objects.none()
-    selected_branch_id = request.GET.get('branch_filter', '')
-    if selected_branch_id:
-        stores = CompanyUnits.objects.filter(branche_id=selected_branch_id)
+    stores =  data_filter_user_wise(request , CompanyUnits)
+
     
     # Apply filters
     code_filter = request.GET.get('code_filter', '')
@@ -5170,6 +5794,7 @@ def demand_order_report(request):
     store_filter = request.GET.get('store_filter', '')
     purchase_party_filter = request.GET.get('purchase_party_filter', '')
     low_stock_filter = request.GET.get('low_stock_filter', '')
+
     
     if code_filter:
         products = products.filter(Code__icontains=code_filter)
@@ -5180,29 +5805,31 @@ def demand_order_report(request):
     if purchase_party_filter:
         products = products.filter(purchase_party_id=purchase_party_filter)
     
-    if store_filter:
-        # Filter products that are available in specific store via UnitListProductMaster
-        products = products.filter(
-            unitlistproductmaster__unit_id=store_filter
-        ).distinct()
+
     
+
     if low_stock_filter == 'true':
         # Filter products where current_stock <= re_order_level
         products_with_stock = []
         for product in products:
-            if product.current_stock() <= product.re_order_level:
+            product_current_stock =  item_store_wise_current_stock(request , product , store_filter=store_filter)
+            if product_current_stock <= product.re_order_level:
                 products_with_stock.append(product.id)
+
         products = products.filter(id__in=products_with_stock)
     
     # Annotate with current stock
     product_list = []
     for product in products:
+
+
+
         product_list.append({
             'id': product.id,
             'Code': product.Code,
             'item_name': product.item_name,
             'pri_uom': product.pri_uom.unit_value if product.pri_uom else '-',
-            'current_stock': product.current_stock(),
+            'current_stock': item_store_wise_current_stock(request , product , store_filter=store_filter),
             'demand_order': product.demand_order,
             're_order_level': product.re_order_level,
         })
@@ -5213,7 +5840,7 @@ def demand_order_report(request):
     page_obj = paginator.get_page(page_number)
     
     # Get purchase parties for filter
-    purchase_parties = ProductMaster.objects.exclude(purchase_party__isnull=True).values_list('purchase_party__id', 'purchase_party__Account_Name').distinct()
+    purchase_parties = data_filter_user_wise(request , ProductMaster).exclude(purchase_party__isnull=True).values_list('purchase_party__id', 'purchase_party__Account_Name').distinct()
     
     context = {
         'products': page_obj,
@@ -5224,7 +5851,6 @@ def demand_order_report(request):
         'low_stock_filter': low_stock_filter,
         'branches': branches,
         'stores': stores,
-        'selected_branch_id': selected_branch_id,
         'purchase_parties': purchase_parties,
     }
     

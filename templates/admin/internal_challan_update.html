@@ -1,0 +1,375 @@
+{% extends "admin/base_site.html" %} 
+{% load static %} 
+{% load humanize %}
+
+{% block content_title %}
+<h1>Update {% if get_challan_type == 'Delivery' %}Delivery Challan{% else %}Receive Challan{% endif %}</h1>
+{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/forms.css' %}">
+<link rel="shortcut icon" href="{% static '/shop/img/fav_icon.jpeg' %}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="{% static 'app/css/invoice.css' %}">
+<style>
+    .status_select>select {
+        background: none;
+        border-bottom: none;
+        color: #df5050;
+        height: 28px;
+        padding: 0px;
+        border: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="container">
+    <form action="/api/internal_challan_update/{{challan.id}}/" method="post" enctype="multipart/form-data" id="main_form">
+        {% csrf_token %}
+        <div class="row">
+            <div class="col-md-12">
+                <div class="invoice_container">
+                    <div class="inovice_header">
+                        <div class="main_maximo_logo">
+                            <div class="logo">
+                                <img src="/media/{{logo}}" alt="company logo">
+                            </div>
+                            <div class="com_name_and_adr">
+                                <div class="com_name">{{com_name}}</div>
+                                <div class="com_addr">{{com_address}}</div>
+                            </div>
+                        </div>
+                        <div class="right_side_invoice_id">
+                            <div class="invoice_id">
+                                <p>
+                                    {% if get_challan_type == 'Delivery' %}
+                                    <span class="invoice_type_title">Delivery Challan</span>
+                                    {% elif get_challan_type == 'Receive' %}
+                                    <span class="invoice_type_title">Receiving Challan</span>
+                                    {% endif %}
+                                    No.# <span id="invoice_number_blank_box_id">{{challan_number}}</span>
+                                </p>
+                            </div>
+                            <div class="invoice_date">
+                                <p>Date: <span id="invoice_date_blank_box_id">{{challan.date|date:'Y-m-d'}}</span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="invoice_resller_and_company_detail">
+                        <div class="left_side_reseller_detail">
+                            <div class="details">
+                                <div class="invoice_number_input">
+                                    <label for="">Department:</label>
+                                    <select name="department_ac_id" id="department_select" required>
+                                        <option value="" disabled>---------</option>
+                                        {% for i in all_departments %}
+                                        <option value="{{i.id}}" {% if challan.department.id == i.id %}selected{% endif %}>
+                                            {{i.department_name}} | {{i.id}}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="reseller_name">
+                                    <label for="">Store:</label>
+                                    <select name="store_id" id="store_select" required>
+                                        <option value="" disabled>---------</option>
+                                        {% for i in all_stores %}
+                                        <option value="{{i.id}}" {% if challan.Store.id == i.id %}selected{% endif %}>
+                                            {{i.unit_name}} | {{i.id}}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="invoice_date_input">
+                                    <label for="">Challan Date:</label>
+                                    <input type="date" name="invoice_date" value="{{challan.date|date:'Y-m-d'}}" required id="invoice_date_id">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="left_side_reseller_detail">
+                            <div class="details">
+                                <div class="sale_tax_type">
+                                    <label for="">Transfer Type</label>
+                                    <select class="common_select_change" name="trans_type" id="trans_type" required>
+                                        <option selected disabled value="">----------</option>
+                                        {% for i in trans_type %}
+                                        <option value="{{i.0}}" {% if challan.transfer_type == i.0 %}selected{% endif %}>
+                                            {{i.1}}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="sale_tax_type">
+                                    <label for="">Reference NO</label>
+                                    <input type="text" id="refrance_no" name="refrance_no" placeholder="Ref No#" value="{{challan.Refrance_No}}">
+                                </div>
+                                <div class="Comments">
+                                    <label for="">Comments</label>
+                                    <input type="text" name="Comments" value="{{challan.comment}}">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="order_list">
+                        <div class="order_item_row_container">
+                            <div class="order_summery_title">
+                                <h4>
+                                    <span class="invoice_type_title">Challan</span> Items
+                                    List <span id="invoice_err_msg"></span>
+                                </h4>
+                            </div>
+                            <div class="order_tabel_row">
+                                <table class="Order_list_main_table">
+                                    <thead>
+                                        <tr>
+                                            <th>Delete</th>
+                                            <th>Product Item</th>
+                                            <th>Machine</th>
+                                            <th>Quantity Primary</th>
+                                            <th>UOM Primary</th>
+                                            <th>Quantity Sec</th>
+                                            <th>UOM Sec</th>
+                                            <th>Product Description</th>
+                                            <th>Lot No</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="apend_container">
+                                        {% for item in line_items %}
+                                        <tr class="order_tr_row" id="order_row_{{forloop.counter}}" data-formindex="{{forloop.counter}}">
+                                            <td>
+                                                <div class="del_order_item_row">
+                                                <input class="delete_checked" name="del_row_id" data-delid="{{item.id}}" onclick="deletecheck(this)" value="None" type="checkbox" id="del_check_box_{{forloop.counter}}">
+                                                </div>
+                                            </td>
+
+                                            <td>
+                                                <div class="color_td">
+                                                    <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="{{forloop.counter}}" name="product" id="product_name_id_{{forloop.counter}}">
+                                                        <option value="" disabled>---------</option>
+                                                        {% for i in all_products %}
+                                                        <option value="{{i.id}}" {% if item.product.id == i.id %}selected{% endif %}>
+                                                            {{i.item_name}} | {{i.Code}} | Stock:{{i.current_stock|intcomma}} {{i.pri_uom.unit_value}}
+                                                        </option>
+                                                        {% endfor %}
+                                                    </select>
+
+                                                    <input type="hidden" name="line_item_id" value="{{item.id}}">
+
+                                                
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="items">
+                                                    <select style="height: 36px" name="machine" data-rowid="{{forloop.counter}}" id="machine_id_{{forloop.counter}}">
+                                                        <option value="" selected>---------</option>
+                                                        {% for i in all_machines %}
+                                                        <option value="{{i.id}}" {% if item.machine_no and item.machine_no.id == i.id %}selected{% endif %}>
+                                                            {{i.name}} | {{i.Code}}
+                                                        </option>
+                                                        {% endfor %}
+                                                    </select>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="size_td">
+                                                    <input type="number" class="qty_pri_change common_inp_change" value="{{item.quantity_1}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}" pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}">
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="color_td">
+                                                    <input type="text" data-rowid="{{forloop.counter}}" value="{{item.UOM_1.unit_value|default:'--------'}}" readonly style="height: 36px" class="uom_pri_td_inp" name="uom_pri" id="uom_pri_id_{{forloop.counter}}">
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="qty_td">
+                                                    <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_{{forloop.counter}}" value="{{item.quantity_2}}" pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}">
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="color_td">
+                                                    <input type="text" data-rowid="{{forloop.counter}}" value="{{item.UOM_2.unit_value|default:'--------'}}" style="height: 36px" class="uom_sec_td_inp" name="uom_sec" id="uom_sec_id_{{forloop.counter}}" readonly>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="product_desc">
+                                                    <input type="text" name="product_desc" id="product_desc_id_{{forloop.counter}}" class="product_desc_inp" data-rowid="{{forloop.counter}}" value="{{item.product_description}}">
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="item_lot_no">
+                                                    <input type="text" name="item_lot_no" id="item_lot_no_id_{{forloop.counter}}" class="item_lot_no_inp" data-rowid="{{forloop.counter}}" value="{{item.lot_no}}">
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="add_container" style="margin: 17px 0px 0px 0px">
+                            <a id="Row_add_func" onclick="add_more()">Add More <i class="fa fa-plus" aria-hidden="true"></i></a>
+                        </div>
+                        <div class="seprator_line">
+                            <div class="line"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="attachment_row">
+            <div class="attachment_div">
+                <label for="attachment_id"><i class="fa fa-upload" aria-hidden="true"></i></label>
+                <input type="file" name="attachment" id="attachment_id" accept="image/*">
+            </div>
+            <div class="attachment_preview" style="{% if challan.Attachment  %} display:block {% endif %}"  id="attachment_preview_id">
+                {% if challan.Attachment %}
+                <img id="attachment_preview_img" src="/media/{{challan.Attachment}}" alt="Current Attachment">
+                {% else %}
+                <img id="attachment_preview_img" src="" alt="">
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="from_active_row">
+            <div class="submit_btn_group">
+                <div class="invoice_reset_and_cancel_btn">
+                    <div class="invoice_cancel_btn" onclick="goBack()">
+                        <a href="javascript:" class="invoice_cencel"><i class="fa fa-times" aria-hidden="true"></i> Cancel</a>
+                    </div>
+                </div>
+                <div class="custom_form_submit_btn">
+                    <input type="submit" value="Save" class="default" name="_save">
+                    <input type="submit" value="Save and add another" name="_addanother">
+                    <input type="submit" value="Save and continue editing" name="_continue">
+                    <input type="submit" value="Save and print" name="_save_print">
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script src='{% static "app/js/invoice_script.js" %}'></script>
+
+<script>
+var rowCounter = {{line_items.count}};
+
+function add_more() {
+    var nodes = document.querySelectorAll('#apend_container > .order_tr_row');
+    var first = nodes[0];
+    var last = nodes[nodes.length - 1];
+    
+    if (last !== undefined) {
+        var length = parseInt(last.dataset.formindex);
+    } else {
+        var length = rowCounter;
+    }
+    
+    var add_more_table = `
+        <tr class="order_tr_row" id="order_row_${length + 1}" data-formindex="${length + 1}">
+            <td>
+                <div class="del_order_item_row" onclick="deleteForm('${length + 1}')">
+                    <div class="order_row_remove" data-delrow="#order_row">
+                        <i class="fa fa-trash" aria-hidden="true"></i>
+                    </div>
+                </div>
+            </td>
+            <td>
+                <div class="color_td">
+                    <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}">
+                        <option value="" selected disabled>---------</option>
+                        {% for i in all_products %}
+                        <option value="{{i.id}}">{{i.item_name}} | {{i.Code}} | Stock:{{i.current_stock|intcomma}} {{i.pri_uom.unit_value}}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="hidden" id="sale_tax_per_val_id_${length + 1}" value="0">
+                </div>
+            </td>
+            <td>
+                <div class="items">
+                    <select style="height: 36px" name="machine" data-rowid="${length + 1}" id="machine_id_${length + 1}">
+                        <option value="" selected>---------</option>
+                        {% for i in all_machines %}
+                        <option value="{{i.id}}">{{i.name}} | {{i.Code}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </td>
+            <td>
+                <div class="size_td">
+                    <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}" pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}">
+                </div>
+            </td>
+            <td>
+                <div class="color_td">
+                    <input type="text" data-rowid="${length + 1}" value="--------" readonly style="height: 36px" class="uom_pri_td_inp" name="uom_pri" id="uom_pri_id_${length + 1}">
+                </div>
+            </td>
+            <td>
+                <div class="qty_td">
+                    <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_${length + 1}" value="0" pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}">
+                </div>
+            </td>
+            <td>
+                <div class="color_td">
+                    <input type="text" data-rowid="${length + 1}" value="--------" style="height: 36px" class="uom_sec_td_inp" name="uom_sec" id="uom_sec_id_${length + 1}" readonly>
+                </div>
+            </td>
+            <td>
+                <div class="product_desc">
+                    <input type="text" name="product_desc" id="product_desc_id_${length + 1}" class="product_desc_inp" data-rowid="${length + 1}">
+                </div>
+            </td>
+            <td>
+                <div class="item_lot_no">
+                    <input type="text" name="item_lot_no" id="item_lot_no_id_${length + 1}" class="item_lot_no_inp" data-rowid="${length + 1}">
+                </div>
+            </td>
+        </tr>
+    `;
+    
+    $('#apend_container').append(add_more_table);
+    $(`#product_name_id_${length + 1}`).select2();
+}
+
+function deleteForm(rowId) {
+    if (confirm('Are you sure you want to delete this item?')) {
+        $(`#order_row_${rowId}`).remove();
+    }
+}
+
+$(document).on('input', '.qty_pri_change', function(){
+    if ("{{get_challan_type}}" == "Delivery") {
+        var qty = parseFloat($(this).val()) || 0;
+        var row_id = $(this).data('rowid');
+        var product_id = $("#product_name_id_" + row_id).val();
+        
+        if(!product_id) return;
+        
+        $.ajax({
+            url: "/api/ajax/get-product-stock/",
+            data: {
+                product_id: product_id
+            },
+            success: function(res){
+                if(qty > res.current_stock){
+                    alert("Stock not available! Available stock: " + res.current_stock);
+                    $("#qty_pri_id_" + row_id).val(res.current_stock);
+                }
+            }
+        });
+    }
+});
+
+function goBack() {
+    window.history.back();
+}
+</script>
+
+{% endblock %}
+{% block pagination %}{% endblock %}

@@ -368,51 +368,152 @@ def get_change_message(old_obj, new_obj):
     return "; ".join(changes) if changes else "No changes detected"
 
 
-def data_filter_user_wise(request , obj , **kwargs):
-    if request.user.is_authenticated and request.user.is_staff and request.user.is_superuser == False:
 
+def item_store_wise_current_stock(request , single_item , store_filter=None):
+        # Calculate current stock from StockLadger
+        stock_entries = data_filter_user_wise(request , StockLadger , item=single_item)
         
-        try:
-            get_emp = Employee.objects.get(user=request.user)
+        if store_filter:
+            stock_entries = stock_entries.filter(Store__id=store_filter)
 
-            # ✅ Always full access for these models
-            if obj in [OpenAccount, ProductMaster , Accounts , Category , CompanyUnits , Department , Units , CurrencyList]:
-                return obj.objects.filter(**kwargs)
-            
-            if get_emp.Data_Access == "Full Data":
-                filtered_qs = obj.objects.filter(**kwargs)
-            elif get_emp.Data_Access == "City Data":
-                filtered_qs=obj.objects.filter(**kwargs , branche__Loaction=get_emp.branche.Loaction)
-                
-            else:
-                filtered_qs=obj.objects.filter(**kwargs , branche=get_emp.branche)
-            
-            return filtered_qs       
-        except:
-            return []
+        stock_in = stock_entries.aggregate(total_in=Sum('Stock_In'))['total_in'] or 0
+        stock_out = stock_entries.aggregate(total_out=Sum('Stock_Out'))['total_out'] or 0
+        # Calculate current stock: Opening_Balance + Stock_In - Stock_Out
+        _current_stock = single_item.Opening_Balance + stock_in - stock_out
+        return _current_stock
 
-    elif request.user.is_authenticated and request.user.is_staff and request.user.is_superuser == True:
+
+
+def data_filter_user_wise(request, obj, **kwargs):
+
+    if request.user.is_authenticated and request.user.is_superuser:
         return obj.objects.filter(**kwargs)
+    elif request.user.is_authenticated and request.user.is_staff:
+        try:
+            emp = Employee.objects.get(user=request.user)
+
+            # 🔹 Get employee branch
+            emp_branch = emp.branche
+
+            # 🔹 Get company from branch
+            emp_company = emp_branch.Branch_Company if emp_branch else None
+
+            # 🔹 🔥 SUPER ADMIN (custom logic - NOT using is_superuser)
+            if emp.Data_Access == "Full Data":
+                if emp_company:
+                    if obj.__name__ ==  "Accounts":
+                        return obj.objects.filter(
+                            **kwargs,
+                            company=emp_company
+                        )
+                    
+                    if obj.__name__ == "Branche":
+                        return obj.objects.filter(
+                            **kwargs,
+                            Branch_Company=emp_company
+                        )
+                    
+                    if obj.__name__ == "Company":
+                        return obj.objects.filter(
+                            **kwargs,
+                            id=emp_company.id
+                        )
+            
+                    return obj.objects.filter(**kwargs , branche__Branch_Company=emp_company)
+                else:
+                    return obj.objects.none()
+            # =========================
+            # ✅ COMPANY LEVEL FILTER
+            # =========================
+
+            if obj.__name__ ==  "Accounts":
+                return obj.objects.filter(
+                    **kwargs,
+                    company=emp_company
+                )
+
+
+            company_models = [
+                OpenAccount, ProductMaster,
+                Category, Department, Units,
+            ]
+
+            if obj in company_models:
+                if emp_company:
+                    return obj.objects.filter(
+                        **kwargs,
+                        branche__Branch_Company=emp_company
+                    )
+                return obj.objects.none()
+
+            # =========================
+            # ✅ STOCK LEDGER (STORE BASED)
+            # =========================
+            if obj.__name__ == "StockLadger":
+
+                # 🔹 get stores linked with employee branch
+                branch_stores = CompanyUnits.objects.filter(branche=emp_branch)
+
+                return obj.objects.filter(
+                    **kwargs,
+                    Store__in=branch_stores
+                )
+
+            if obj.__name__ == "Branche":
+                return obj.objects.filter(
+                    **kwargs,
+                    Branch_Company=emp_company
+                )
+
+            if obj.__name__ == "Company":
+                return obj.objects.filter(
+                    **kwargs,
+                    id=emp_company.id
+                )
+            
+            # =========================
+            # ✅ DEFAULT FILTER (Branch based)
+            # =========================
+            return obj.objects.filter(
+                **kwargs,
+                branche=emp_branch
+            )
+
+        except Employee.DoesNotExist:
+            return obj.objects.none()
+
+    else:
+        return obj.objects.none()
 
 
 def data_filter_branch_data(request):
-    if request.user.is_authenticated and request.user.is_staff and request.user.is_superuser == False:
-        try:
-            get_emp = Employee.objects.get(user=request.user)
-            if get_emp.Data_Access == "Full Data":
-                filtered_qs = Branche.objects.all()
-            elif get_emp.Data_Access == "City Data":
-                filtered_qs = Branche.objects.filter(Loaction=get_emp.branche.Loaction)
-                
-            else:
-                filtered_qs=Branche.objects.filter(id=get_emp.branche.id)
 
-            return filtered_qs         
-        except:
-            return []  
-
-    elif request.user.is_authenticated and request.user.is_staff and request.user.is_superuser == True:
+    if request.user.is_authenticated and request.user.is_superuser:
         return Branche.objects.all()
+    elif request.user.is_authenticated and request.user.is_staff:
+        try:
+            emp = Employee.objects.get(user=request.user)
+
+            # 🔹 Get employee branch
+            emp_branch = emp.branche
+
+            # 🔹 Get company from branch
+            emp_company = emp_branch.Branch_Company if emp_branch else None
+
+            # 🔹 SUPER ADMIN (Employee level)
+            if emp.Data_Access == "Full Data":
+                return Branche.objects.filter(Branch_Company=emp_company)
+
+            # 🔹 BRANCH LEVEL ACCESS (default)
+            return Branche.objects.filter(
+                id=emp.branche.id
+            )
+
+        except Employee.DoesNotExist:
+            return Branche.objects.none()
+    else:
+        return Branche.objects.none()
+
 
 
 def rate_calulate(courier_id , shipper_id , destination_id , shipment_type , weight=1 , tpl_charges=0):
@@ -856,19 +957,19 @@ class Category(models.Model):
     def __str__(self):
         return self.Account_Title
     
-    def save(self , *args , **kwargs):
-        if self.Code:
-            pass
-        else:
-            if self.Control_Account:
-                category_obj = Category.objects.filter(Control_Account=self.Control_Account).count()
-                count_prodMaster_obj = ProductMaster.objects.filter(category=self.Control_Account).count()
-                self.Code = settings.self_code_gen(self.Control_Account.Code , category_obj+count_prodMaster_obj)
-            else:
-                category_obj = Category.objects.filter(Control_Account=None).count()
-                self.Code =  settings.self_code_gen("PM-" , category_obj)
+    # def save(self , *args , **kwargs):
+    #     if self.Code:
+    #         pass
+    #     else:
+    #         if self.Control_Account:
+    #             category_obj = Category.objects.filter(Control_Account=self.Control_Account).count()
+    #             count_prodMaster_obj = ProductMaster.objects.filter(category=self.Control_Account).count()
+    #             self.Code = settings.self_code_gen(self.Control_Account.Code , category_obj+count_prodMaster_obj)
+    #         else:
+    #             category_obj = Category.objects.filter(Control_Account=None).count()
+    #             self.Code =  settings.self_code_gen("PM-" , category_obj)
            
-        super(Category , self).save(*args , **kwargs)
+    #     super(Category , self).save(*args , **kwargs)
     
     class Meta:
         verbose_name_plural = 'Categories'
@@ -924,19 +1025,19 @@ class Accounts(models.Model):
         verbose_name_plural = 'Chart Of Accounts'
     
 
-    def save(self , *args , **kwargs):
-        if self.Code:
-            pass
-        else:
-            if self.Control_Account:
-                Accounts_obj = Accounts.objects.filter(Control_Account=self.Control_Account).count()
-                count_open_obj = OpenAccount.objects.filter(Nature=self.Control_Account).count()
-                self.Code = settings.self_code_gen(self.Control_Account.Code , Accounts_obj+count_open_obj)
-            else:
-                Accounts_obj = Accounts.objects.filter(Control_Account=None).count()
-                self.Code =  settings.self_code_gen("CA-" , Accounts_obj)
+    # def save(self , *args , **kwargs):
+    #     if self.Code:
+    #         pass
+    #     else:
+    #         if self.Control_Account:
+    #             Accounts_obj = Accounts.objects.filter(Control_Account=self.Control_Account).count()
+    #             count_open_obj = OpenAccount.objects.filter(Nature=self.Control_Account).count()
+    #             self.Code = settings.self_code_gen(self.Control_Account.Code , Accounts_obj+count_open_obj)
+    #         else:
+    #             Accounts_obj = Accounts.objects.filter(Control_Account=None).count()
+    #             self.Code =  settings.self_code_gen("CA-" , Accounts_obj)
 
-        super(Accounts , self).save(*args , **kwargs)
+    #     super(Accounts , self).save(*args , **kwargs)
 
 
 
@@ -1069,17 +1170,17 @@ class OpenAccount(models.Model):
 
 
 
-    def save(self , *args , **kwargs):
-        if self.Code:
-            pass
-        else:
-            count_Acc_obj = Accounts.objects.filter(Control_Account=self.Nature).count()
-            count_open_obj = OpenAccount.objects.filter(Nature=self.Nature).count()
+    # def save(self , *args , **kwargs):
+    #     if self.Code:
+    #         pass
+    #     else:
+    #         count_Acc_obj = Accounts.objects.filter(Control_Account=self.Nature).count()
+    #         count_open_obj = OpenAccount.objects.filter(Nature=self.Nature).count()
 
-            self.Code = settings.self_code_gen(self.Nature.Code , count_Acc_obj+count_open_obj)
+    #         self.Code = settings.self_code_gen(self.Nature.Code , count_Acc_obj+count_open_obj)
         
 
-        super(OpenAccount , self).save(*args , **kwargs)
+    #     super(OpenAccount , self).save(*args , **kwargs)
 
 
     
@@ -1111,10 +1212,10 @@ class ProductMaster(models.Model):
     purchase_party = models.ForeignKey(OpenAccount, on_delete=models.SET_NULL , default=None , blank=True , null=True)
     min_stock = models.PositiveIntegerField(default=0)
     max_stock = models.PositiveIntegerField(default=0)
-    Opening_Balance = models.IntegerField(default=0)
-    Closing_Balance = models.IntegerField(default=0)
-    re_order_level = models.FloatField(default=0)
-    demand_order = models.IntegerField(default=0)
+    Opening_Balance = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    Closing_Balance = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    re_order_level = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    demand_order = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
     slow_moving = models.BooleanField(default=False)
     dead = models.BooleanField(default=False)
     Item_Image = models.ImageField(upload_to="app/image" , max_length=10000 , default='app/image/default_img.jpg' , blank=True , null=True)
@@ -1141,15 +1242,15 @@ class ProductMaster(models.Model):
         return _current_stock
 
 
-    def save(self , *args , **kwargs):
-        if self.Code:
-            pass
-        else:
-            count_cate_obj = Category.objects.filter(Control_Account=self.category).count()
-            count_prodMaster_obj = ProductMaster.objects.filter(category=self.category).count()
-            self.Code = settings.self_code_gen(self.category.Code , count_cate_obj+count_prodMaster_obj)
+    # def save(self , *args , **kwargs):
+    #     if self.Code:
+    #         pass
+    #     else:
+    #         count_cate_obj = Category.objects.filter(Control_Account=self.category).count()
+    #         count_prodMaster_obj = ProductMaster.objects.filter(category=self.category).count()
+    #         self.Code = settings.self_code_gen(self.category.Code , count_cate_obj+count_prodMaster_obj)
 
-        super(ProductMaster , self).save(*args , **kwargs)
+    #     super(ProductMaster , self).save(*args , **kwargs)
 
 
 # Create your models here.
@@ -2477,11 +2578,11 @@ class PurchaseInvoiceItem(models.Model):
         return sale_tax_amount
     
     def Total_Net_total(self):
-        net_total = self.Total_Val_Excl_Sale_Tax_num() - self.Total_Sale_tax_Amount_num()
+        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num()
         return numberformet(net_total) 
     
     def Total_Net_total_num(self):
-        net_total = self.Total_Val_Excl_Sale_Tax_num() - self.Total_Sale_tax_Amount_num()
+        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num()
         return net_total
 
         
@@ -4529,11 +4630,11 @@ class SaleInvoiceItem(models.Model):
         return sale_tax_amount
     
     def Total_Net_total(self):
-        net_total = self.Total_Val_Excl_Sale_Tax_num() - self.Total_Sale_tax_Amount_num()
+        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num()
         return numberformet(net_total) 
     
     def Total_Net_total_num(self):
-        net_total = self.Total_Val_Excl_Sale_Tax_num() - self.Total_Sale_tax_Amount_num()
+        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num()
         return net_total
 
 
@@ -4579,6 +4680,7 @@ class StockLadger(models.Model):
     user = models.ForeignKey(User , on_delete=models.SET_NULL , default=None , blank=True , null=True)
     branche = models.ForeignKey(Branche , on_delete=models.SET_DEFAULT , default=None , blank=True , null=True , verbose_name="Branch")
     Store = models.ForeignKey(CompanyUnits , on_delete=models.SET_NULL , default=None , blank=True , null=True)
+    department = models.ForeignKey(Department , on_delete=models.SET_NULL , default=None , blank=True , null=True)
     item = models.ForeignKey(ProductMaster , on_delete=models.CASCADE)
     voucher_type = models.ForeignKey(ContentType , on_delete=models.SET_NULL , default=None , blank=True , null=True)
     voucher_id = models.PositiveIntegerField()
@@ -5147,7 +5249,11 @@ class POSInvoice(models.Model):
     def sum_of_net_total(self):
         return  self.Total_Get()['invoice_Net_Total']
     
-
+    def print_receipt(self):
+        if self.id:
+            return mark_safe(f'<div> <a class="pos_inv_print_btn" target="_blank" href="/api/pos/recipt-print/{self.id}/">Print <i class="fa fa-print" aria-hidden="true"></i></a> </div>')
+        else:
+            return '-----------'
 
     def save(self, *args, **kwargs):
         if not self.invoice_number:
@@ -5571,3 +5677,144 @@ class JournalVoucherEntry(models.Model):
 
     class Meta:
         verbose_name_plural = '30 Journal Voucher Entry'
+
+
+class MachineMaster(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True , verbose_name="Branch")
+    Code = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    name = models.CharField(max_length=255)
+    description = models.TextField(default="" , max_length=5000 , blank=True , null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.Code:
+            self.Code = modal_code_gen("MCH", MachineMaster)
+        super(MachineMaster , self).save(*args, **kwargs)
+
+    class Meta:
+        verbose_name_plural = '32 Machine Master'
+
+
+INTERNAL_CHALLAN_TYPE = (
+    ('Delivery', 'Delivery'),
+    ('Receive', 'Receive'),
+)
+
+TRANS_TYPE = (
+    ('Finish Goods', 'Finish Goods'),
+    ('Raw Materials', 'Raw Materials'),
+)
+
+class InternalChallan(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True , verbose_name="Branch")
+    Code = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    Voucher = models.CharField(choices=INTERNAL_CHALLAN_TYPE, default="Delivery" , max_length=255)
+    transfer_type = models.CharField(choices=TRANS_TYPE, default="Raw Materials" , max_length=255)
+    department = models.ForeignKey(Department, on_delete=models.CASCADE)    
+    Refrance_No = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    Store = models.ForeignKey(CompanyUnits, on_delete=models.CASCADE)
+    date = models.DateField(auto_now_add=False , default=timezone.now)
+    comment = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    Attachment = models.ImageField(upload_to="app/attachmnt", max_length=1000 , default=None , blank=True , null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.Code
+
+
+    def invoicecommondetails(self):
+        if self.Comments:
+            comm = self.comment
+        else:
+            comm = "N/A"
+        return {
+            'invoice_no':self.Code,
+            'invoice_amount':0,
+            'date':self.date,
+            'due_date':self.date,
+            'invoice_type':self.Voucher,
+            'url':'internalchallan',
+            'invoice_details':f"Descriptions: {comm}"
+
+            
+        }
+
+    def voucher_type(self):
+        if self.Voucher == "Delivery":
+            return mark_safe(f"<div class='delivery_voucher'>{self.Voucher}</div>")
+        elif self.Voucher == "Receive":
+            return mark_safe(f"<div class='receive_voucher'>{self.Voucher}</div>")
+        else:
+            return self.Voucher
+
+    def export_option(self):
+        return mark_safe(f"<div class='flex-btn-grp'><a class='my-btn my-btn-success' href='/api/internal_challan_export_excel/{self.id}/'>Export Excel</a> <a class='my-btn my-btn-primary' href='/api/internal_challan_print/{self.id}/'>Export PDF</a> </div>")
+
+    def save(self, *args, **kwargs):
+        if not self.Code:
+            if self.Voucher == "Delivery":
+                self.Code = modal_code_gen("IDC", InternalChallan)
+            elif self.Voucher == "Receive":
+                self.Code = modal_code_gen("IRC", InternalChallan)
+
+        super(InternalChallan , self).save(*args, **kwargs)
+
+    class Meta:
+        verbose_name_plural = '31 Internal Voucher'
+
+
+class InternalChallanLineItem(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True , verbose_name="Branch")
+    challan = models.ForeignKey(InternalChallan, on_delete=models.CASCADE)
+    product = models.ForeignKey(ProductMaster, on_delete=models.CASCADE)
+    product_description = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    machine_no = models.ForeignKey(MachineMaster, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    lot_no = models.CharField(default="" , max_length=255 , blank=True , null=True)
+    quantity_1 = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    UOM_1 = models.ForeignKey(Units , related_name='Challan_UOM_Primary', on_delete=models.SET_DEFAULT , default=None , blank=True, null=True)
+    quantity_2 = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    UOM_2  = models.ForeignKey(Units , related_name='Challan_UOM_Sec', on_delete=models.SET_DEFAULT , default=None , blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.challan.Code} - {self.product.item_name}"
+
+    def save(self, *args, **kwargs):
+        super(InternalChallanLineItem , self).save(*args, **kwargs)
+        self.sync_stockladger_entry()
+    
+    def sync_stockladger_entry(self):
+        # Update or create journal entry for delivery charges
+        challan_item_ct = ContentType.objects.get_for_model(InternalChallanLineItem)
+
+        if self.challan.Voucher == "Delivery":
+            stock_In = 0
+            stock_out = self.quantity_1
+        elif self.challan.Voucher == "Receive":
+            stock_In = self.quantity_1 
+            stock_out = 0
+        else:
+            raise ValueError("Error In Challan Type")
+        
+        StockLadger.objects.update_or_create(
+            voucher_type=challan_item_ct,
+            voucher_id=self.id,
+            defaults={
+                'user':self.challan.user,
+                'branche':self.challan.branche,
+                'Store':self.challan.Store,
+                'department':self.challan.department,
+                'item':self.product,
+                'voucher_type':challan_item_ct,
+                'voucher_id':self.id,
+                'Stock_In':stock_In,
+                'Stock_Out':stock_out,
+                'date':self.created_at,
+            }
+        )

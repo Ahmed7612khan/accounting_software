@@ -1,9 +1,12 @@
 
-from .models import Company , CurrencyList
+from .models import Company , Employee
 
 def ThemeContext(request):
     try:
-        com = Company.objects.all().last()
+        emp = Employee.objects.get(user=request.user)
+        emp_branch = emp.branche
+        # 🔹 Get company from branch
+        com = emp_branch.Branch_Company if emp_branch else None
     except:
         com = None
 
@@ -40,7 +43,7 @@ def ThemeContext(request):
             "contact_phone" :"",
             "com_address":"",
             "currency":'Rs.',
-            "logo":"",
+            "logo":"https://iepsnetwork.com/assets/img/ieps%20logo%20concept.png",
             "fav_icon":"",
             'web_color':"#000",
             'text_color':"#fff",

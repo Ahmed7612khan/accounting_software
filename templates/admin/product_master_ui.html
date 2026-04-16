@@ -509,9 +509,7 @@ details[open] > summary {
                     
                         <label class="required" for="id_Opening_Balance">Opening Balance:</label>
                         
-                            <input type="number" name="Opening_Balance" value="0" class="vIntegerField" required="" id="id_Opening_Balance">
-                        
-                    
+                            <input type="number" name="Opening_Balance" value="0" step="0.01"  class="vIntegerField" required="" id="id_Opening_Balance" onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" ">
                 </div>
                 
             
@@ -520,7 +518,7 @@ details[open] > summary {
                     
                         <label class="required inline" for="id_Closing_Balance">Closing Balance:</label>
                         
-                            <input type="number" name="Closing_Balance" value="0" class="vIntegerField" required="" id="id_Closing_Balance">
+                            <input type="number" name="Closing_Balance" value="0" step="0.01"  class="vIntegerField" required="" id="id_Closing_Balance"  onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)">
                         
                     
                 </div>
@@ -554,13 +552,13 @@ details[open] > summary {
             
                   <div class="fieldBox field-re_order_level">
                           <label class="required" for="id_re_order_level">Re order level:</label>
-                          <input type="number" name="re_order_level" value="0" step="any" required="" id="id_re_order_level">
+                          <input type="number" name="re_order_level" value="0" step="0.01" required="" id="id_re_order_level" onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" >
                   </div>
               
                   <div class="fieldBox field-demand_order">
 
                       <label class="required inline" for="id_demand_order">Demand order:</label>
-                    <input type="number" name="demand_order" value="0" class="vIntegerField" required="" id="id_demand_order">
+                    <input type="number" name="demand_order" value="0"  step="0.01"  class="vIntegerField" required="" id="id_demand_order"  onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" >
 
                   </div>
               

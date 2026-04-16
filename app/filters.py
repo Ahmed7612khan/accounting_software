@@ -16,8 +16,6 @@ class JeReportFilter(django_filters.FilterSet):
         self.request = kwargs['request']  # Store request object
         super().__init__(*args, **kwargs)
 
-        print("Request in filter init:", self.request , data_filter_branch_data(self.request))  # Debug print to check request
-
         self.filters['branche'].queryset = data_filter_branch_data(self.request)
 
             

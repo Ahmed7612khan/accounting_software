@@ -489,6 +489,16 @@ a:link, a:visited {
 }
 
 
+.pos_inv_print_btn{
+    background: var(--web_color_var);
+    color:var(web_text_color);
+    padding: 3px 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    border-radius: 10px;
+}
 
 
 a:focus, a:hover {
@@ -1551,6 +1561,47 @@ table#change-history tbody th {
     width: 100%;
     margin: 0px 0px 0px auto;
 }
+
+.flex-btn-grp {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.my-btn {
+    padding: 3px 6px;
+    display: block;
+    text-align: center;
+    border-radius: 14px;
+}
+
+.delivery_voucher {
+    background: #ff7e7e59;
+    text-align: center;
+    padding: 4px;
+    border-radius: 12px;
+    color: #c30000;
+}
+
+.receive_voucher {
+    background: #aaff7e59;
+    text-align: center;
+    padding: 4px;
+    border-radius: 12px;
+    color: #15c300;
+}
+
+
+.my-btn-success {
+    background: #44b500;
+    color: white !important;
+}
+.my-btn-primary {
+    background: var(--web_color_var);
+    color: var(--web_text_color) !important;
+}
+
+
 
 
 .main_logo_img {

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Challan {{ challan.Code }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 1.5cm;
+        }
+        
+        body {
+            font-family: 'DejaVu Sans', Arial, sans-serif;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #333;
+        }
+        
+        .container {
+            width: 100%;
+            margin: 0 auto;
+        }
+        
+        .header {
+            margin-bottom: 30px;
+            border-bottom: 2px solid #333;
+            padding-bottom: 15px;
+        }
+        
+        .logo-section {
+            float: left;
+            width: 30%;
+        }
+        
+        .logo-section img {
+            max-width: 120px;
+            max-height: 80px;
+        }
+        
+        .company-info {
+            float: left;
+            width: 40%;
+            text-align: center;
+            margin-top: 10px;
+        }
+        
+        .company-name {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .challan-info {
+            float: right;
+            width: 25%;
+            text-align: right;
+            border: 1px solid #ddd;
+            padding: 10px;
+            background: #f9f9f9;
+        }
+        
+        .challan-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .clearfix {
+            clear: both;
+        }
+        
+        .details-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 5px;
+        }
+        
+        .details-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .details-table td {
+            padding: 5px;
+            vertical-align: top;
+        }
+        
+        .details-label {
+            font-weight: bold;
+            width: 120px;
+        }
+        
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        
+        .items-table th {
+            padding: 10px;
+            text-align: left;
+            border: 1px solid #ddd;
+            background: {{web_color }};
+            color: {{text_color }};
+            
+        }
+        
+        .items-table td {
+            padding: 8px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+        
+        .items-table tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+        
+        .footer {
+            margin-top: 30px;
+            padding-top: 15px;
+            border-top: 1px solid #ddd;
+            text-align: center;
+            font-size: 10px;
+            color: #666;
+        }
+        
+        .signature-section {
+            margin-top: 40px;
+            padding-top: 20px;
+        }
+        
+        .signature {
+            float: left;
+            width: 45%;
+            text-align: center;
+            border-top: 1px solid #333;
+            padding-top: 10px;
+            margin-top: 30px;
+        }
+        
+        .signature-label {
+            font-size: 10px;
+            color: #666;
+        }
+        
+        @media print {
+            .no-print {
+                display: none;
+            }
+            body {
+                margin: 0;
+                padding: 0;
+            }
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        
+        .status-delivery {
+            background: #2196F3;
+            color: white;
+        }
+        
+        .status-receive {
+            background: #FF9800;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo-section">
+                {% if com_logo %}
+                <img src="/media/{{ com_logo }}" alt="Company Logo">
+                {% endif %}
+            </div>
+            <div class="company-info">
+                <div class="company-name">{{ com_name }}</div>
+                <div>{{ com_address|linebreaksbr }}</div>
+                {% if com_phone %}
+                <div>Phone: {{ com_phone }}</div>
+                {% endif %}
+                {% if com_email %}
+                <div>Email: {{ com_email }}</div>
+                {% endif %}
+            </div>
+            <div class="challan-info">
+                <div class="challan-title">
+                    {% if challan.Voucher == 'Delivery' %}
+                    DELIVERY CHALLAN
+                    {% else %}
+                    RECEIVING CHALLAN
+                    {% endif %}
+                </div>
+                <div><strong>No:</strong> {{ challan.Code }}</div>
+                <div><strong>Date:</strong> {{ challan.date|date:"d-m-Y" }}</div>
+                <div>
+                    <strong>Status:</strong>
+                    <span class="status-badge {% if challan.Voucher == 'Delivery' %}status-delivery{% else %}status-receive{% endif %}">
+                        {{ challan.Voucher }}
+                    </span>
+                </div>
+            </div>
+            <div class="clearfix"></div>
+        </div>
+        
+        <!-- Details Section -->
+        <div class="details-section">
+            <table class="details-table">
+                <tr>
+                    <td class="details-label">Department:</td>
+                    <td>{{ challan.department.department_name|default:"-" }}</td>
+                    <td class="details-label">Store:</td>
+                    <td>{{ challan.Store.unit_name|default:"-" }}</td>
+                </tr>
+                <tr>
+                    <td class="details-label">Transfer Type:</td>
+                    <td>{{ challan.get_transfer_type_display|default:"-" }}</td>
+                    <td class="details-label">Reference No:</td>
+                    <td>{{ challan.Refrance_No|default:"-" }}</td>
+                </tr>
+                <tr>
+                    <td class="details-label">Created By:</td>
+                    <td>{{ challan.user.username|default:"-" }}</td>
+                    <td class="details-label">Created At:</td>
+                    <td>{{ challan.created_at|date:"d-m-Y H:i" }}</td>
+                </tr>
+                <tr>
+                    <td class="details-label">Comments:</td>
+                    <td colspan="3">{{ challan.comment|default:"-" }}</td>
+                </tr>
+            </table>
+        </div>
+        
+        <!-- Items Table -->
+        <h3>Challan Items</h3>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Product Code</th>
+                    <th>Product Name</th>
+                    <th>Machine</th>
+                    <th>Qty (Pri)</th>
+                    <th>UOM</th>
+                    <th>Qty (Sec)</th>
+                    <th>UOM</th>
+                    <th>Lot No</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in line_items %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ item.product.Code|default:"-" }}</td>
+                    <td>{{ item.product.item_name|default:"-" }}</td>
+                    <td>{{ item.machine_no.name|default:"-" }}</td>
+                    <td>{{ item.quantity_1|floatformat:3 }}</td>
+                    <td>{{ item.UOM_1.unit_value|default:"-" }}</td>
+                    <td>{{ item.quantity_2|floatformat:3 }}</td>
+                    <td>{{ item.UOM_2.unit_value|default:"-" }}</td>
+                    <td>{{ item.lot_no|default:"-" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" style="text-align: center;">No items found</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <!-- Product Descriptions -->
+        {% with descriptions=line_items|dictsortreversed:"product_description" %}
+        {% if descriptions %}
+        <h4>Product Descriptions:</h4>
+        <table class="items-table">
+            <thead>
+                <tr><th>Product</th><th>Description</th></tr>
+            </thead>
+            <tbody>
+                {% for item in descriptions %}
+                {% if item.product_description %}
+                <tr>
+                    <td>{{ item.product.item_name }}</td>
+                    <td>{{ item.product_description }}</td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+        {% endwith %}
+        
+        <!-- Signature Section -->
+        <div class="signature-section">
+            <div class="signature">
+                <div>Prepared By</div>
+                <div class="signature-label">(Signature & Date)</div>
+            </div>
+            <div class="signature" style="float: right;">
+                <div>Received By</div>
+                <div class="signature-label">(Signature & Date)</div>
+            </div>
+            <div class="clearfix"></div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="footer">
+            <div>Generated on {{ current_date|date:"d-m-Y" }}</div>
+            <div>This is a system generated document</div>
+        </div>
+    </div>
+    
+    <!-- Print Button (visible only on screen) -->
+    <div class="no-print" style="position: fixed; bottom: 20px; right: 20px;">
+        <button onclick="window.print();" style="padding: 10px 20px; background: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer;">
+            <i class="fa fa-print"></i> Print / Save PDF
+        </button>
+        <button onclick="go_back();" style="padding: 10px 20px; background: #f44336; color: white; border: none; border-radius: 5px; cursor: pointer; margin-left: 10px;">
+            Close
+        </button>
+    </div>
+
+
+<script>
+
+
+    function go_back() {
+        window.history.back();
+    }
+
+</script>
+
+</body>
+</html>

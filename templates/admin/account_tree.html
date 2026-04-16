@@ -32,7 +32,7 @@
                 <a  {% if perms.app.change_openaccount %} class="related-widget-wrapper-link change-related" id="change_id_openaccount"
                 data-href-template="/app/openaccount/__fk__/change/?_to_field=id&_popup=1" href="/app/openaccount/{{i.id}}/change/?_to_field=id&_popup=1"
                 title="Change selected openaccount" {% endif %}>
-                <i class='fas fa-user-circle user_icon_account'></i> {{i.Account_Name}} {{i.Code}} | ({{i.branche.Branche_Code}})
+                <i class='fas fa-user-circle user_icon_account'></i> {{i.Account_Name}} {{i.Code}} 
                 </a>
 
                 {% if perms.app.delete_openaccount %}

@@ -40,6 +40,45 @@ from django.http import HttpResponseRedirect
 from django.urls import path
 
 
+def user_wise_has_delete_permission(self_obj , request , obj):
+    # 🔹 Single object delete
+    if obj is not None:
+        return self_obj._has_obj_permission(request, obj)
+    # 🔹 Bulk delete (no specific object)
+    if not request.user.is_authenticated or not request.user.is_staff:
+        return False
+    try:
+        emp = Employee.objects.get(user=request.user)
+        # 🔥 Check if user has ANY deletable data
+        qs = data_filter_user_wise(request, self_obj.model)
+        return qs.exists()  # agar ek bhi record allowed hai → allow bulk action
+
+    except Employee.DoesNotExist:
+        return False
+
+def user_wise_has_obj_permission(self_obj , request , obj):
+    # 🔹 List page allow
+    if obj is None:
+        return True
+    # 🔹 Basic auth check
+    if not request.user.is_authenticated or not request.user.is_staff:
+        return False
+    try:
+        # 🔥 SAME FILTER APPLY
+        qs = data_filter_user_wise(
+            request,
+            obj.__class__,   # model pass karo
+            id=obj.id        # specific object
+        )
+
+        # 🔹 Agar object queryset me exist karta hai → allow
+        return qs.exists()
+
+    except Exception:
+        return False
+
+
+
 def export_all_to_excel(modeladmin, request, queryset):
 
 
@@ -130,6 +169,19 @@ def user_company_save(request, obj, form, change):
             messages.error(request, "User Profile Not Found")
             return False
 
+
+def branch_company_save(request, obj, form, change):
+    if change: 
+        return False
+    else:
+        try:
+            user_profile = Employee.objects.get(user=request.user)
+            obj.Branch_Company = user_profile.branche.Branch_Company
+            return True
+        except :
+            messages.set_level(request, messages.ERROR)
+            messages.error(request, "User Profile Not Found")
+            return False
 
 def user_branch_save(request, obj, form, change):
     if change: 
@@ -421,7 +473,10 @@ class MyAdminSite(AdminSite):
 
         
 
-      
+        sum_of_cash_opening = data_filter_user_wise(request , OpenAccount , Nature__Account_Title="Cash in hand").aggregate(total_opening=Coalesce(Sum('Opening_Balance'), Decimal(0)))
+
+   
+
         total_cash_in_hand = data_filter_user_wise(request , JournalEntry , account__Nature__Account_Title="Cash in hand").filter(**je_filters).aggregate(total_debit=Coalesce(Sum('debit') , Decimal(0)) , total_credit=Coalesce(Sum('credit'),Decimal(0)))
 
         final_cash_balance = total_cash_in_hand['total_debit'] - total_cash_in_hand['total_credit']
@@ -430,12 +485,15 @@ class MyAdminSite(AdminSite):
         total_cash_in_hand_with_opening = data_filter_user_wise(request , JournalEntry , account__Nature__Account_Title="Cash in hand").filter(**je_filters_as_of_date).aggregate(total_debit=Coalesce(Sum('debit') , Decimal(0)) , total_credit=Coalesce(Sum('credit'),Decimal(0)))
 
         
-        sum_of_total_cash = total_cash_in_hand_with_opening['total_debit'] - total_cash_in_hand_with_opening['total_credit']
+        sum_of_total_cash = Decimal(sum_of_cash_opening['total_opening']) + total_cash_in_hand_with_opening['total_debit'] - total_cash_in_hand_with_opening['total_credit']
         final_cash_balance_with_opening = sum_of_total_cash 
 
         # end cash in hand 
 
         # bank balance
+
+        sum_of_bank_opening = data_filter_user_wise(request , OpenAccount , Nature__Account_Title="Bank").aggregate(total_opening=Coalesce(Sum('Opening_Balance'), Decimal(0)))
+
         total_bank_amount = data_filter_user_wise(request , JournalEntry , account__Nature__Account_Title="Bank").filter(**je_filters).aggregate(total_debit=Coalesce(Sum('debit') , Decimal(0)) , total_credit=Coalesce(Sum('credit'),Decimal(0)))
 
    
@@ -444,7 +502,7 @@ class MyAdminSite(AdminSite):
 
         total_bank_amount_with_opening = data_filter_user_wise(request , JournalEntry , account__Nature__Account_Title="Bank").filter(**je_filters_as_of_date).aggregate(total_debit=Coalesce(Sum('debit') , Decimal(0)) , total_credit=Coalesce(Sum('credit'),Decimal(0)))
 
-        sum_of_total_bank = total_bank_amount_with_opening['total_debit'] - total_bank_amount_with_opening['total_credit']
+        sum_of_total_bank = Decimal(sum_of_bank_opening['total_opening']) + total_bank_amount_with_opening['total_debit'] - total_bank_amount_with_opening['total_credit']
 
         final_bank_balance_with_opening = sum_of_total_bank
         # end bank balance
@@ -488,10 +546,16 @@ class MyAdminSite(AdminSite):
         net_balance = final_receivable - final_payable
 
 
+        sum_of_vendor_opening = data_filter_user_wise(request , OpenAccount , Account_type="Vendor").aggregate(total_opening=Coalesce(Sum('Opening_Balance'), Decimal(0)))
+
+        sum_of_customer_opening = data_filter_user_wise(request , OpenAccount , Account_type="Customer").aggregate(total_opening=Coalesce(Sum('Opening_Balance'), Decimal(0)))
+
+     
+
         call_for_return_with_opening =  calc_sum_of_receivable_and_payable(request , invoice_filters_as_of_date, voucher_filters_as_of_date , shipment_filter_as_of_date)
 
-        final_receivable_with_opening = call_for_return_with_opening['final_receivable']
-        final_payable_with_opening = call_for_return_with_opening['final_payable']
+        final_receivable_with_opening =Decimal(sum_of_customer_opening['total_opening'])  + call_for_return_with_opening['final_receivable']
+        final_payable_with_opening = abs(Decimal(sum_of_vendor_opening['total_opening'])) + call_for_return_with_opening['final_payable']
 
         net_balance_with_opening = final_receivable_with_opening - final_payable_with_opening
 
@@ -616,7 +680,7 @@ class LogEntryAdmin(admin.ModelAdmin):
     search_fields = ('object_repr', 'change_message')
     list_filter = ('action_flag', 'content_type', 'user')
     actions = [export_all_to_excel , export_to_excel]
-
+    
 
 custom_admin_site.register(LogEntry, LogEntryAdmin)
 
@@ -659,21 +723,34 @@ class VendorRatingAdmin(admin.ModelAdmin):
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == 'Third_Party_Courier':
             data = data_filter_user_wise(request , OpenAccount)
-            kwargs['queryset'] = data
+            kwargs['queryset'] = data 
 
         return super(
             VendorRatingAdmin, self
         ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
 
 
 custom_admin_site.register(VendorRating, VendorRatingAdmin)
 
 class AccountsAdmin(admin.ModelAdmin):
     fields  = (
-        ('Code' , 'Control_Account' , 'Account_Title'),
+        ('Code' , 'Control_Account' , 'Account_Title' ),
     )
     list_display = ('Code' , 'Account_Title' , 'Control_Account' , 'date')
-    list_filter = ('Code' , 'Control_Account' , 'Account_Title' , ('date' , DateRangeFilter))
+    list_filter = ('Code' , ('Control_Account' , admin.RelatedOnlyFieldListFilter) , 'Account_Title' , ('date' , DateRangeFilter))
     search_fields = ('Control_Account' , 'Code' , 'Account_Title' , 'date')
     ordering = ('Code' ,)
     actions = [export_all_to_excel , export_to_excel]
@@ -682,15 +759,39 @@ class AccountsAdmin(admin.ModelAdmin):
 
     change_list_template = 'admin/chart_of_account_ui.html'
 
+
+    def get_queryset(self, request):
+        qs = super(AccountsAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , Accounts)
+        return data
+
     def save_model(self,  request, obj, form, change):
         if change:
             super(AccountsAdmin, self).save_model(request, obj, form, change)
         else:
             set_com_user =  user_company_save(request, obj, form, change)
+            if obj.Control_Account:
+                Accounts_obj = data_filter_user_wise(request , Accounts , Control_Account=obj.Control_Account).count()
+                count_open_obj = data_filter_user_wise(request ,  OpenAccount , Nature=obj.Control_Account).count()
+                obj.Code = settings.self_code_gen(obj.Control_Account.Code , Accounts_obj+count_open_obj)
+            else:
+                Accounts_obj = data_filter_user_wise(request , Accounts , Control_Account=None).count()
+                obj.Code =  settings.self_code_gen("CA-" , Accounts_obj)
+
             if set_com_user == True:
                 super(AccountsAdmin, self).save_model(request, obj, form, change)
 
     
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'Control_Account':
+            data = data_filter_user_wise(request , Accounts)
+            kwargs['queryset'] = data
+
+        return super(
+            AccountsAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
+
     
     def changelist_view(self, request, extra_context=None):
         #Here  we'll write ORM query, now test dict
@@ -721,6 +822,18 @@ class AccountsAdmin(admin.ModelAdmin):
         else:
             return super(AccountsAdmin , self).changelist_view(request, extra_context=extra_context)
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
     # def get_queryset(self, request):
     #     qs = super(AccountsAdmin, self).get_queryset(request)
     #     if request.user.is_authenticated and request.user.is_staff and request.user.is_superuser == False:
@@ -770,16 +883,28 @@ class OpenAccountAdmin(admin.ModelAdmin):
     ]
 
     list_display = ('Account_Name' , 'Code' ,  'branche' , 'user' , 'Nature' , 'Account_type' , 'Opening_Balance' , 'current_balance' , 'Credit_Limit' ,  'Created_date' ,  'Status')
-    list_filter = ('Account_Name' , 'Code' ,  'Business_Name' , 'Nature' , 'Account_type' , 'Phone'  , 'Email' ,'City' , 'Country' ,  ('branche' , admin.RelatedOnlyFieldListFilter) ,  ('user' , admin.RelatedOnlyFieldListFilter) , 'Created_date' , 'Status' ,('Opening_Date' , DateRangeFilter))
+    list_filter = ('Account_Name' , 'Code' ,  'Business_Name' ,  ('Nature' , admin.RelatedOnlyFieldListFilter) , 'Account_type' , ('branche' , admin.RelatedOnlyFieldListFilter) ,  ('user' , admin.RelatedOnlyFieldListFilter) , 'Created_date' , 'Status' ,('Opening_Date' , DateRangeFilter))
     list_editable = ('Status',)
     readonly_fields = ['Code',]
     search_fields = ('Account_Name' , 'Code' , 'Business_Name'  , 'Phone' , 'Email' , 'City' , 'Country' , 'Opening_Balance' , 'Opening_Date' , 'Created_date' , 'Address' , 'Postal_Code' , 'NTN' , 'CNIC' , 'Payment_Term_days',  'Status')
+
     actions = [export_all_to_excel , export_to_excel]
 
     def get_queryset(self, request):
         qs = super(OpenAccountAdmin, self).get_queryset(request)
         data = data_filter_user_wise(request , OpenAccount)
+        # data =OpenAccount.objects.all()
         return data
+    
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'Nature':
+            data = data_filter_user_wise(request , Accounts)
+            kwargs['queryset'] = data
+
+        return super(
+            OpenAccountAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
     
 
     def save_model(self,  request, obj, form, change):
@@ -787,20 +912,40 @@ class OpenAccountAdmin(admin.ModelAdmin):
             super(OpenAccountAdmin, self).save_model(request, obj, form, change)
         else:
             set_com_user =  user_branch_save(request, obj, form, change)
+
+            count_Acc_obj = data_filter_user_wise(request , Accounts , Control_Account=obj.Nature).count()
+            count_open_obj = data_filter_user_wise(request , OpenAccount , Nature=obj.Nature).count()
+
+            obj.Code = settings.self_code_gen(obj.Nature.Code , count_Acc_obj+count_open_obj)
+
+
             if set_com_user == True:
                 super(OpenAccountAdmin, self).save_model(request, obj, form, change)
 
+
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+        
 
 custom_admin_site.register(OpenAccount , OpenAccountAdmin)
 
 
 class CompanyAdmin(admin.ModelAdmin):
     list_display = ('Company_Name' , 'currency_type' , 'email' , 'contact_phone')
-
     search_fields = ('Company_Name' , 'currency_type' , 'email' , 'contact_phone' )
     list_filter = ('Company_Name' , 'currency_type', 'email' , 'contact_phone' )
     actions = [export_all_to_excel , export_to_excel]
-    
+
 
 
 custom_admin_site.register(Company , CompanyAdmin)
@@ -834,13 +979,41 @@ class JournalEntryAdmin(admin.ModelAdmin):
             if set_com_user == True:
                 super(JournalEntryAdmin, self).save_model(request, obj, form, change)
 
-    
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'account' or db_field.name == 'party_account':
+            data = data_filter_user_wise(request , OpenAccount)
+            kwargs['queryset'] = data
+
+        return super(
+            JournalEntryAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
+
     def get_queryset(self, request):
         qs = super(JournalEntryAdmin, self).get_queryset(request)
         data = data_filter_user_wise(request , JournalEntry)
         return data
     
 
+    def has_add_permission(self, request):
+        if request.user.is_superuser:
+            return True
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if request.user.is_superuser:
+            return True
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
 
 custom_admin_site.register(JournalEntry , JournalEntryAdmin)
 
@@ -858,6 +1031,8 @@ class ZoneAdmin(admin.ModelAdmin):
     search_fields = ['Zone_title' , ]
     ordering = ("Zone_title",)
     actions = [export_all_to_excel , export_to_excel]
+
+
     # inlines = [ZoneCountryInline]
 
 custom_admin_site.register(Zone , ZoneAdmin)
@@ -870,6 +1045,16 @@ class CustomerRatingListInline(admin.TabularInline):
     fields = ('Courier' ,  'Delivery_Charge_percentage' , 'date')
     autocomplete_fields = ['Courier',]
     readonly_fields = ('date',)
+
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'Courier':
+            data = data_filter_user_wise(request , OpenAccount)
+            kwargs['queryset'] = data
+
+        return super(
+            CustomerRatingListInline, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
     
 
 class CustomerRatingAdmin(admin.ModelAdmin):
@@ -883,6 +1068,22 @@ class CustomerRatingAdmin(admin.ModelAdmin):
     inlines = [CustomerRatingListInline]
     actions = [export_all_to_excel , export_to_excel]
 
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'Customer':
+            data = data_filter_user_wise(request , OpenAccount)
+            kwargs['queryset'] = data
+
+        return super(
+            CustomerRatingAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
+
+    def get_queryset(self, request):
+        qs = super(CustomerRatingAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , CustomerRating)
+        return data
+
     def save_model(self,  request, obj, form, change):
         if change:
             super(CustomerRatingAdmin, self).save_model(request, obj, form, change)
@@ -891,6 +1092,18 @@ class CustomerRatingAdmin(admin.ModelAdmin):
             if set_com_user == True:
                 super(CustomerRatingAdmin, self).save_model(request, obj, form, change)
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
 custom_admin_site.register(CustomerRating , CustomerRatingAdmin)
 
 class DestinationAdmin(admin.ModelAdmin):
@@ -901,6 +1114,7 @@ class DestinationAdmin(admin.ModelAdmin):
     search_fields = ['name' , 'short_name' , 'address']
     actions = [export_all_to_excel , export_to_excel]
 
+
 custom_admin_site.register(Destination , DestinationAdmin)
 
 
@@ -908,17 +1122,51 @@ custom_admin_site.register(Destination , DestinationAdmin)
 
 class BrancheAdmin(admin.ModelAdmin):
     fields = (
-        ('Branche_Name' , 'Branche_Code'),
-        ('Branch_Company' ,  'Loaction'),
+        ('Branch_Company' ,  'Branche_Name') ,
+        ('Branche_Code' , 'Loaction'),
         ('Branche_Address'),
     )
 
 
-    list_display = ('Branche_Name' , 'Branche_Code' , 'Loaction' , 'date')
-    list_filter = ('Branche_Name' , 'Branche_Code' , 'Loaction' , 'date')
-    list_editable = ('Loaction',)
+    list_display = ( 'Branche_Name' , 'Branche_Code' , 'Branch_Company' , 'Loaction' , 'date')
+
     search_fields = ('Branche_Name' , 'Branche_Code' , 'Loaction__name')
     actions = [export_all_to_excel , export_to_excel]
+
+    # def save_model(self,  request, obj, form, change):
+    #     if change:
+    #         super(BrancheAdmin, self).save_model(request, obj, form, change)
+    #     else:
+    #         set_com_user =  branch_company_save(request, obj, form, change)
+    #         if set_com_user == True:
+    #             super(BrancheAdmin, self).save_model(request, obj, form, change)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'Branch_Company':
+            data = data_filter_user_wise(request , Company)
+            kwargs['queryset'] = data
+
+        return super(
+            BrancheAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+    def get_queryset(self, request):
+        qs = super(BrancheAdmin, self).get_queryset(request)
+        data = data_filter_branch_data(request)
+        return data
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
 
 custom_admin_site.register(Branche , BrancheAdmin)
 
@@ -931,6 +1179,8 @@ class CityAdmin(admin.ModelAdmin):
     list_filter = ('name' , 'short_name' , 'date')
     search_fields = ('name' , 'short_name' , 'address')
     actions = [export_all_to_excel , export_to_excel]
+
+    
 
 custom_admin_site.register(City , CityAdmin)
 
@@ -1106,7 +1356,7 @@ class ShipmentAdmin(admin.ModelAdmin):
             
     
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == 'customer' or  db_field.name == 'purchase_account' or  db_field.name == 'Third_Party_Courier' or  db_field.name == 'customer':
+        if db_field.name == 'customer' or  db_field.name == 'purchase_account' or  db_field.name == 'Third_Party_Courier' or  db_field.name == 'sale_account':
             data = data_filter_user_wise(request , OpenAccount)
             kwargs['queryset'] = data
 
@@ -1119,6 +1369,17 @@ class ShipmentAdmin(admin.ModelAdmin):
         ).formfield_for_foreignkey(db_field, request, **kwargs)
 
     
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
     
 
     class Media:
@@ -1134,7 +1395,7 @@ class EmployeeAdmin(admin.ModelAdmin):
     fields = (('user' , 'branche') , ('name' , 'department','designation') , ('cnic' , 'Email_address') , ('phone_number' , 'phone_number2') ,('date_of_joining' , 'date_of_release') ,('duty_timing_in' , 'duty_timing_out' ) , ('Photo') , ('status' , 'Data_Access' , 'Dashboard_lock' , 'Report_lock'))
     list_display = ('name' , 'user' , 'cnic', 'department' , 'designation' , 'phone_number' , 'status' , 'photo')
     list_editable = ('status',)
-    list_filter = ('name' , 'department__department_name' , 'designation__designation_name' , ('branche' , admin.RelatedOnlyFieldListFilter) , 'phone_number' , 'status')
+    list_filter = ('name' , ('department',  admin.RelatedOnlyFieldListFilter) , 'designation__designation_name' , ('branche' , admin.RelatedOnlyFieldListFilter) , 'phone_number' , 'status')
     search_fields = ('department__department_name' , 'designation__designation_name' , 'phone_number' , 'user__username' , 'name')
     # autocomplete_fields = ['user' ,'department','designation']
     actions = [export_all_to_excel , export_to_excel]
@@ -1144,7 +1405,10 @@ class EmployeeAdmin(admin.ModelAdmin):
             data = data_filter_branch_data(request)
             kwargs['queryset'] = data
  
-            
+        if db_field.name == 'department':
+            data = data_filter_user_wise(request , Department)
+            kwargs['queryset'] = data
+
         return super(
             EmployeeAdmin, self
         ).formfield_for_foreignkey(db_field, request, **kwargs)
@@ -1159,7 +1423,18 @@ class EmployeeAdmin(admin.ModelAdmin):
     class Meta:
         model = Employee
 
-  
+    
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
     
 custom_admin_site.register(Employee , EmployeeAdmin)
 
@@ -1168,11 +1443,37 @@ custom_admin_site.register(Designation)
 
 
 class DepartmentAdmin(admin.ModelAdmin):
-    fields = ('unit' , 'department_name')
+    fields = ('department_name' ,)
     list_display = ('department_name' , 'unit' , 'branche' , 'date')
-    list_filter = ('unit' , 'branche' , 'date')
-    list_editable = ('branche' ,  'unit')
+    list_filter = ('unit' , ('branche' , admin.RelatedOnlyFieldListFilter) , 'date')
     search_fields = ('department_name', )
+
+    def get_queryset(self, request):
+        qs = super(DepartmentAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , Department)
+  
+        return data
+
+    def save_model(self,  request, obj, form, change):
+        if change:
+            super(DepartmentAdmin, self).save_model(request, obj, form, change)
+        else:
+            set_com_user =  user_branch_save(request, obj, form, change)
+            if set_com_user == True:
+                super(DepartmentAdmin, self).save_model(request, obj, form, change)
+
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
 
 custom_admin_site.register(Department , DepartmentAdmin)
 
@@ -1265,6 +1566,21 @@ class ManifestAdmin(admin.ModelAdmin):
                 request, form_url, context
         )
 
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
+
+
 custom_admin_site.register(Manifest , ManifestAdmin)
 
 
@@ -1302,6 +1618,17 @@ class BankBookAdmin(admin.ModelAdmin):
         data = data_filter_user_wise(request , BankBook)
         return data
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
 
     def change_view(self, request, object_id: str, form_url='' , extra_context=None):
         if request.user.has_perm('app.change_bankbook'):
@@ -1319,8 +1646,6 @@ class BankBookAdmin(admin.ModelAdmin):
             
             get_all_voucher_trans = BankVoucherTransaction.objects.filter(voucher=get_voucher)
 
-        
-            All_Account = OpenAccount.objects.filter(Status="Active")
             voucher_method = VOUCHER_METHOD
             voucher_id = get_voucher.Bank_Voucher_code
         
@@ -1367,6 +1692,7 @@ class BankBookAdmin(admin.ModelAdmin):
             messages.error(request , 'Voucher Add Not Allow')
             return redirect(f'/app/bankbook/')
 
+    
  
 custom_admin_site.register(BankBook , BankBookAdmin)
 
@@ -1407,6 +1733,17 @@ class CashBookAdmin(admin.ModelAdmin):
         data = data_filter_user_wise(request , CashBook)
         return data
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
 
     def change_view(self, request, object_id: str, form_url='' , extra_context=None):
         if request.user.has_perm('app.change_cashbook'):
@@ -1423,9 +1760,6 @@ class CashBookAdmin(admin.ModelAdmin):
 
             get_all_voucher_trans = CashVoucherTransaction.objects.filter(voucher=get_voucher)
 
-
-        
-            All_Account = OpenAccount.objects.filter(Status="Active")
             voucher_method = VOUCHER_METHOD
             voucher_id = get_voucher.cash_Voucher_code
         
@@ -1485,10 +1819,29 @@ class UnitListProductMasterInline(admin.TabularInline):
     extra = 0
     model = UnitListProductMaster
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'unit':
+            data = data_filter_user_wise(request , CompanyUnits)
+            kwargs['queryset'] = data
+        return super(
+            UnitListProductMasterInline, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
+
 class DepartmentListProductMasterInline(admin.TabularInline):
     fields = ('department' ,)
     extra = 0
     model = DepartmentListProductMaster
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'department':
+            data = data_filter_user_wise(request , Department)
+            kwargs['queryset'] = data
+        return super(
+            DepartmentListProductMasterInline, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
 
 
 
@@ -1505,14 +1858,51 @@ class CategoryAdmin(admin.ModelAdmin):
     change_list_template = 'admin/product_master_ui.html'
 
 
+    def get_queryset(self, request):
+        qs = super(CategoryAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , Category)
+        return data
+    
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'Control_Account':
+            data = data_filter_user_wise(request , Category)
+            kwargs['queryset'] = data
+
+        return super(
+            CategoryAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
+
     def save_model(self,  request, obj, form, change):
         if change:
             super(CategoryAdmin, self).save_model(request, obj, form, change)
         else:
             set_com_user =  user_branch_save(request, obj, form, change)
+
+            if obj.Control_Account:
+                category_obj =  data_filter_user_wise(request , Category , Control_Account=obj.Control_Account ).count()
+                count_prodMaster_obj = data_filter_user_wise(request , ProductMaster , category=obj.Control_Account).count()
+                obj.Code = settings.self_code_gen(obj.Control_Account.Code , category_obj+count_prodMaster_obj)
+            else:
+                category_obj = data_filter_user_wise(request , Category , Control_Account=None).count()
+                obj.Code =  settings.self_code_gen("PM-" , category_obj)
+
             if set_com_user == True:
                 super(CategoryAdmin, self).save_model(request, obj, form, change)
 
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
     
     
     def changelist_view(self, request, extra_context=None):
@@ -1527,7 +1917,7 @@ class CategoryAdmin(admin.ModelAdmin):
         all_unit = data_filter_user_wise(request , CompanyUnits)
         all_deparment = data_filter_user_wise(request , Department)
         all_uom = data_filter_user_wise(request, Units)
-        all_currency = data_filter_user_wise(request , CurrencyList)
+        all_currency = CurrencyList.objects.all()
         get_all_accounts = data_filter_user_wise(request , OpenAccount , Status="Active")
 
         get_query = request.GET.get('e')
@@ -1589,19 +1979,41 @@ class ProductMasterAdmin(admin.ModelAdmin):
         qs = super(ProductMasterAdmin, self).get_queryset(request)
         data = data_filter_user_wise(request , ProductMaster)
         return data
+    
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == 'PriceUOM':
-            filtered_qs1=Units.objects.filter(unit_type='Primary UOM')
+        
+        if db_field.name == 'category':
+            data = data_filter_user_wise(request , Category)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'purchase_party':
+            data = data_filter_user_wise(request , OpenAccount , Status="Active")
+            kwargs['queryset'] = data
+
+        
+        if db_field.name == 'pri_uom':
+            filtered_qs1= data_filter_user_wise(request , Units , unit_type='Primary UOM')
             kwargs['queryset'] = filtered_qs1 
                
-        if db_field.name == 'SecUOM':
-            filtered_qs2=Units.objects.filter(unit_type='Secondary UOM')
+        if db_field.name == 'sec_uom':
+            filtered_qs2= data_filter_user_wise(request , Units , unit_type='Secondary UOM')
             kwargs['queryset'] = filtered_qs2
 
-        if db_field.name == 'TerritoryUOM':
-            filtered_qs3=Units.objects.filter(unit_type='Territory UOM')
+        if db_field.name == 'territory_uom':
+            filtered_qs3= data_filter_user_wise(request , Units , unit_type='Territory UOM')
             kwargs['queryset'] = filtered_qs3
 
         return super(
@@ -1614,6 +2026,11 @@ class ProductMasterAdmin(admin.ModelAdmin):
             super(ProductMasterAdmin, self).save_model(request, obj, form, change)
         else:
             set_com_user =  user_branch_save(request, obj, form, change)
+
+            count_cate_obj = data_filter_user_wise(request, Category , Control_Account=obj.category).count()
+            count_prodMaster_obj = data_filter_user_wise(request,  ProductMaster , category=obj.category).count()
+            obj.Code = settings.self_code_gen(obj.category.Code , count_cate_obj+count_prodMaster_obj)
+
             if set_com_user == True:
                 super(ProductMasterAdmin, self).save_model(request, obj, form, change)
 
@@ -1625,7 +2042,7 @@ custom_admin_site.register(ProductMaster , ProductMasterAdmin)
 class PurchaseInvoiceAdmin(admin.ModelAdmin):
 
     list_display = ('Voucher_Number' , 'INVOICE_PRINT' , 'Party' , 'branche' , 'user' , 'Invoice_Amount' , 'invoice_date' , 'invoice_due_date' , 'INVOICE_TYPE' )
-    list_filter = ('Voucher_Number' , 'Party' ,  'Invoice_Type' , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
+    list_filter = ('Voucher_Number' ,  ('Party' , admin.RelatedOnlyFieldListFilter) ,  'Invoice_Type' , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
     search_fields = ('Voucher_Number' , 'Party__Account_Name' , 'Invoice_Type' )
 
     add_form_template = 'admin/purchase_invoice.html'
@@ -1637,11 +2054,21 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         data = data_filter_user_wise(request , PurchaseInvoice)
         return data
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
     def add_view(self, request, form_url='', extra_context=None):
 
       
-
-
         all_stores =  data_filter_user_wise(request , CompanyUnits )
         # all_product = data_filter_user_wise(request , ProductMaster)
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Vendor" , Status="Active")
@@ -1725,7 +2152,7 @@ custom_action_with_modal.short_description = 'Apply Bulk Action'
 def custom_action_form_view(request, selected_ids):
     if request.user.has_perm('app.change_saleinvoice'):
 
-        queryset = SaleInvoice.objects.filter(id__in=selected_ids.split(','))
+        queryset = data_filter_user_wise(request , SaleInvoice , id__in=selected_ids.split(','))
 
         if request.method == "POST":
             selected_courier = request.POST.get('selected_courier')
@@ -1823,7 +2250,7 @@ custom_action_with_modal_label.short_description = 'Print Address Label'
 class SaleInvoiceAdmin(admin.ModelAdmin):
 
     list_display = ('Voucher_Number', 'INVOICE_PRINT' , 'Info' , 'Party'  , 'Status' , 'DELIVERY_RIDER' , 'Api_Sp_Type' ,  'TPL_Parcel_Status' , 'API_TRACKING_NO'  , 'branche' , 'user' , 'Invoice_Amount' , 'invoice_date' , 'invoice_due_date' , 'INVOICE_TYPE')
-    list_filter = ('Party' , 'DELIVERY_RIDER' , 'destination' ,  'Status', 'Invoice_Type' , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
+    list_filter = (('Party' , admin.RelatedOnlyFieldListFilter) , 'DELIVERY_RIDER' , 'destination' ,  'Status', 'Invoice_Type' , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
     search_fields = ('Voucher_Number' , 'Party__Account_Name' , 'Invoice_Type' , 'Api_Tracking_No' )
     list_editable = ("DELIVERY_RIDER", "Api_Sp_Type")
     autocomplete_fields = ("destination" ,)
@@ -1838,6 +2265,18 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
         data = data_filter_user_wise(request , SaleInvoice)
         return data
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
     def get_urls(self):
         urls = super().get_urls()
         custom_urls = [
@@ -1937,6 +2376,37 @@ class CompanyUnitsAdmin(admin.ModelAdmin):
     search_fields = ('unit_name' , 'id' , 'branche__Branche_Name' , 'Unit_Address')
     readonly_fields = ('id' ,)
 
+
+    def get_queryset(self, request):
+        qs = super(CompanyUnitsAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , CompanyUnits)
+        return data
+    
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'branche':
+            data = data_filter_branch_data(request)
+            kwargs['queryset'] = data
+
+        return super(
+            CompanyUnitsAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
+    
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
+
     # def save_model(self,  request, obj, form, change):
     #     if change:
     #         super(CompanyUnitsAdmin, self).save_model(request, obj, form, change)
@@ -1958,6 +2428,25 @@ class UnitsAdmin(admin.ModelAdmin):
     search_fields = ('unit_value' , 'id' , 'branche__Branche_Name' , 'unit_type')
     readonly_fields = ('id' ,)
 
+
+    def get_queryset(self, request):
+        qs = super(UnitsAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , Units)
+        return data
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
+
     def save_model(self,  request, obj, form, change):
         if change:
             super(UnitsAdmin, self).save_model(request, obj, form, change)
@@ -1971,31 +2460,149 @@ custom_admin_site.register(Units , UnitsAdmin)
 
 
 class  StockLadgerAdmin(admin.ModelAdmin):
-    list_display = ('Store','item','branche','user','voucher_type','Stock_in','Stock_out','date')
-    list_filter = ('Store','item','branche','user','voucher_type','date')
-    search_fields = ('Store__unit_name','item__item_name','branche__Branche_Name','user__username','voucher_type','date')
+    list_display = ('Store', 'department' , 'item','branche','user','voucher_type','Stock_in','Stock_out','date')
+    list_filter = ( ('Store' , admin.RelatedOnlyFieldListFilter), ('department' , admin.RelatedOnlyFieldListFilter), ('item'  , admin.RelatedOnlyFieldListFilter), 'branche','user','voucher_type','date')
+    search_fields = ('Store__unit_name', 'department__department_name', 'item__item_name','branche__Branche_Name','user__username','voucher_type','date')
 
     def get_queryset(self, request):
         qs = super(StockLadgerAdmin, self).get_queryset(request)
         data = data_filter_user_wise(request , StockLadger)
         return data
+    
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'Store':
+            data = data_filter_user_wise(request , CompanyUnits)
+            kwargs['queryset'] = data
+        
+        if db_field.name == 'department':
+            data = data_filter_user_wise(request , Department)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'item':
+            data = data_filter_user_wise(request , ProductMaster)
+            kwargs['queryset'] = data
+
+        return super(
+            StockLadgerAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+    def has_add_permission(self, request):
+        if request.user.is_superuser:
+            return True
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if request.user.is_superuser:
+            return True
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
 
 custom_admin_site.register(StockLadger , StockLadgerAdmin)
 
 
 class AdjustmentInvoiceInline(admin.ModelAdmin):
-    list_display = ('party_of_adjustment' , 'voucher_type' , 'date' , 'adjust_type' ,'Net_total' ,'Pay_Amount', 'Balance', )
+    list_display = ('voucher_number' , 'party_of_adjustment' , 'voucher_type' , 'date' , 'adjust_type' ,'Net_total' ,'Pay_Amount', 'Balance', )
+    list_filter = (('party_of_adjustment' , admin.RelatedOnlyFieldListFilter) , 'voucher_type', 'adjust_type' , ("date" , DateRangeFilter))
+    search_fields = ('voucher_number' , 'party_of_adjustment__Account_Name' , 'voucher_type' , 'adjust_type')
+
+
+    def get_queryset(self, request):
+        qs = super(AdjustmentInvoiceInline, self).get_queryset(request)
+        data = data_filter_user_wise(request , AdjustmentInvoice)
+        return data
+    
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'party_voucher_for_bank':
+            data = data_filter_user_wise(request , BankVoucherTransaction)
+            kwargs['queryset'] = data
+        
+        if db_field.name == 'party_voucher_for_cash':
+            data = data_filter_user_wise(request , CashVoucherTransaction)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'party_of_adjustment' or db_field.name == 'income_tax_Ac' or db_field.name == 'short_payment_Ac' or db_field.name == 'excess_payment_Ac' :
+            data = data_filter_user_wise(request , OpenAccount , Status="Active")
+            kwargs['queryset'] = data
+
+        return super(
+            AdjustmentInvoiceInline, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
+
+    
+    def has_add_permission(self, request):
+        if request.user.is_superuser:
+            return True
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if request.user.is_superuser:
+            return True
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+
+
 
 custom_admin_site.register(AdjustmentInvoice , AdjustmentInvoiceInline)
 
-custom_admin_site.register(AdjustmentDetail)
 
-# class BankVoucherTransactionAdmin(admin.ModelAdmin):
-#     list_display = ('voucher','account','amount_in_humnaize','description','ChequeNo','ChequeDate','Method', 'branche' , 'user','date')
-#     list_filter =  (('account' , admin.RelatedOnlyFieldListFilter), 'Method', ('branche' , admin.RelatedOnlyFieldListFilter) , ('user' , admin.RelatedOnlyFieldListFilter) , ('date' , DateRangeFilter) , ('ChequeDate', DateRangeFilter))
-#     search_fields =  ('voucher__Bank_Voucher_code','account__Acscount_Name','description','ChequeNo',)
+class AdjustmentDetailAdmin(admin.ModelAdmin):
+    list_display = ('adjustment' , 'purchase_invoice' , 'sales_invoice' , 'adjustment_invoice' , 'shipment_invoice' , 'adjust_amount')
+    list_filter = (('adjustment' , admin.RelatedOnlyFieldListFilter) ,)
+    search_fields = ('adjustment__voucher_number' , 'adjustment__party_of_adjustment__Account_Name' , 'adjustment__voucher_type' , 'adjustment__adjust_type')
 
-# custom_admin_site.register(BankVoucherTransaction , BankVoucherTransactionAdmin)
+
+    
+    def get_queryset(self, request):
+        qs = super(AdjustmentDetailAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , AdjustmentDetail)
+        return data
+    
+
+    def has_add_permission(self, request):
+        if request.user.is_superuser:
+            return True
+        return False
+    
+    def has_change_permission(self, request, obj=None):
+        if request.user.is_superuser:
+            return True
+        return False
+    
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
+
+custom_admin_site.register(AdjustmentDetail , AdjustmentDetailAdmin)
+
+
 
 class POSSessionAdmin(admin.ModelAdmin):
     list_display = ("session_code" , "user" , "branche" , "start_date" , "end_date" , "created_at" , "Total_invoices" , "opening_cash", "TOtal_Sales" , "TOtal_Sales_return" , "Total_Closing")
@@ -2007,10 +2614,70 @@ class POSSessionAdmin(admin.ModelAdmin):
         data = data_filter_user_wise(request , POSSession)
         return data
 
+    def has_add_permission(self, request):
+        if request.user.is_superuser:
+            return True
+        return False
+    
+    def has_change_permission(self, request, obj=None):
+        if request.user.is_superuser:
+            return True
+        return False
+    
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+
 custom_admin_site.register(POSSession , POSSessionAdmin)
 
 class POSInvoiceItemAdmin(admin.ModelAdmin):
+    list_display = ("product"  , 'store' , 'quantity' , 'unit_price' , 'Total_Gross_Amount' , 'discount_amount' , 'Total_Val_Excl_Sale_Tax_num' , 'Total_Sale_tax_Amount_num' , 'Total_Net_total_num' , 'create_at')
     search_fields = ("product__item_name" , "product__Code")
+    readonly_fields = ('user' , 'branche')
+
+    def get_queryset(self, request):
+        qs = super(POSInvoiceItemAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , POSInvoiceItem)
+        return data
+    
+    
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'invoice':
+            data = data_filter_user_wise(request , POSInvoice)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'store':
+            data = data_filter_user_wise(request , CompanyUnits)
+            kwargs['queryset'] = data
+
+
+        if db_field.name == 'product':
+            data = data_filter_user_wise(request , ProductMaster)
+            kwargs['queryset'] = data
+
+        return super(
+            POSInvoiceItemAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
     # autocomplete_fields = ("product" , )
 
 custom_admin_site.register(POSInvoiceItem , POSInvoiceItemAdmin)
@@ -2023,6 +2690,21 @@ class POSInvoiceItemInline(admin.TabularInline):
     extra = 0
     readonly_fields = ('create_at' ,)
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'store':
+            data = data_filter_user_wise(request , CompanyUnits)
+            kwargs['queryset'] = data
+
+
+        if db_field.name == 'product' :
+            data = data_filter_user_wise(request , ProductMaster)
+            kwargs['queryset'] = data
+
+        return super(
+            POSInvoiceItemInline, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
 
 class POSInvoiceAdmin(admin.ModelAdmin):
 
@@ -2047,6 +2729,7 @@ class POSInvoiceAdmin(admin.ModelAdmin):
         "invoice_number",
         "invoice_type",
         "customer",
+        'print_receipt',
         "sum_of_gross",
         "sum_of_total_discount",
         "sum_of_tax",
@@ -2066,13 +2749,14 @@ class POSInvoiceAdmin(admin.ModelAdmin):
         "payment_method",
         "status",
         "invoice_date",
-        "branche",
-        "customer",       # FK
-        "Pos_Sale_Ac",
-        "Pos_Cash_Ac",
-        "Pos_Bank_Ac",
-        "user",           # FK
-        "session",        # FK
+        ("branche",admin.RelatedOnlyFieldListFilter), 
+        ("customer" , admin.RelatedOnlyFieldListFilter),       # FK
+        ("Pos_Sale_Ac" , admin.RelatedOnlyFieldListFilter ),
+        ("Pos_Cash_Ac",  admin.RelatedOnlyFieldListFilter ),
+        ("Pos_Bank_Ac",  admin.RelatedOnlyFieldListFilter ),
+        ("user", admin.RelatedOnlyFieldListFilter ),         # FK
+        ("session", admin.RelatedOnlyFieldListFilter ),        # FK
+        ('invoice_date' , DateRangeFilter),
     )
 
     # -----------------------
@@ -2100,12 +2784,39 @@ class POSInvoiceAdmin(admin.ModelAdmin):
         qs = super(POSInvoiceAdmin, self).get_queryset(request)
         data = data_filter_user_wise(request , POSInvoice)
         return data
+    
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'session':
+            data = data_filter_user_wise(request , POSSession)
+            kwargs['queryset'] = data
+
+
+        if db_field.name == 'customer' or db_field.name == 'Pos_Sale_Ac' or db_field.name == 'Pos_Bank_Ac' or db_field.name == 'Pos_Cash_Ac' :
+            data = data_filter_user_wise(request , OpenAccount , Status="Active")
+            kwargs['queryset'] = data
+
+        return super(
+            POSInvoiceAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
 
 custom_admin_site.register(POSInvoice , POSInvoiceAdmin)
-
-
-
 
 
 
@@ -2129,6 +2840,8 @@ class CourierServiceProviderAdmin(admin.ModelAdmin):
     readonly_fields = ('get_origin_code' ,)
     actions = [export_all_to_excel , export_to_excel]
 
+   
+    
 
 custom_admin_site.register(CourierServiceProvider , CourierServiceProviderAdmin)
 
@@ -2142,6 +2855,8 @@ class ThirdPartyTrackingAdmin(admin.ModelAdmin):
     list_filter = (('parcel__DELIVERY_RIDER' , admin.RelatedOnlyFieldListFilter) ,'status' , ('date' , DateRangeFilter))
     search_fields = ('parcel__Voucher_Number' , 'status' , 'status_date' , 'date')
     actions = [export_all_to_excel , export_to_excel]
+
+    
 
 custom_admin_site.register(ThirdPartyTracking , ThirdPartyTrackingAdmin)
 
@@ -2165,6 +2880,20 @@ class JournalVoucherEntryInline(admin.TabularInline):
     autocomplete_fields = ["party",]
     show_change_link = True
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'voucher':
+            data = data_filter_user_wise(request , JournalVoucher)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'party':
+            data = data_filter_user_wise(request , OpenAccount , Status="Active")
+            kwargs['queryset'] = data
+
+        return super(
+            JournalVoucherEntryInline, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
 
 # =========================
 # Journal Voucher Admin
@@ -2182,8 +2911,8 @@ class JournalVoucherAdmin(admin.ModelAdmin):
 
     list_filter = (
         "date",
-        "branche",
-        "user",
+        ("branche" , admin.RelatedOnlyFieldListFilter ),
+        ("user", admin.RelatedOnlyFieldListFilter),
     )
 
     search_fields = (
@@ -2224,6 +2953,18 @@ class JournalVoucherAdmin(admin.ModelAdmin):
         return data
     
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+
 custom_admin_site.register(JournalVoucher , JournalVoucherAdmin)
 # =========================
 # Journal Voucher Entry Admin
@@ -2243,8 +2984,8 @@ class JournalVoucherEntryAdmin(admin.ModelAdmin):
 
     list_filter = (
         "date",
-        "branche",
-        "user",
+        ("branche", admin.RelatedOnlyFieldListFilter),
+        ("user", admin.RelatedOnlyFieldListFilter),
     )
 
     search_fields = (
@@ -2278,6 +3019,23 @@ class JournalVoucherEntryAdmin(admin.ModelAdmin):
     date_hierarchy = "date"
     ordering = ("-date",)
 
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'voucher':
+            data = data_filter_user_wise(request , JournalVoucher)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'party':
+            data = data_filter_user_wise(request , OpenAccount , Status="Active")
+            kwargs['queryset'] = data
+
+        return super(
+            JournalVoucherEntryAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+
     def save_model(self,  request, obj, form, change):
         if change:
             super(JournalVoucherEntryAdmin, self).save_model(request, obj, form, change)
@@ -2292,8 +3050,212 @@ class JournalVoucherEntryAdmin(admin.ModelAdmin):
         data = data_filter_user_wise(request , JournalVoucherEntry)
         return data
 
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
 custom_admin_site.register(JournalVoucherEntry , JournalVoucherEntryAdmin)
 
+
+
+
+class MachineMasterAdmin(admin.ModelAdmin):
+    fields = (('name' , 'Code') , 'description')
+    list_display = ('name' , 'Code' , 'description' , 'created_at' , 'branche' , 'user')
+    search_fields = ('name' , 'Code' , 'description')
+    readonly_fields = ('Code' , 'user' , 'branche')
+    actions = [export_all_to_excel , export_to_excel]
+
+    def save_model(self,  request, obj, form, change):
+        if change:
+            super(MachineMasterAdmin, self).save_model(request, obj, form, change)
+        else:
+            set_com_user = user_branch_save(request, obj, form, change)
+            if set_com_user == True:
+                super(MachineMasterAdmin, self).save_model(request, obj, form, change) 
+
+
+    def get_queryset(self, request):
+        qs = super(MachineMasterAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , MachineMaster)
+        return data
+    
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+
+custom_admin_site.register(MachineMaster , MachineMasterAdmin)
+
+
+class InternalChallanLineItemInline(admin.TabularInline):
+    model = InternalChallanLineItem
+    extra = 1
+    fields = ('product' , 'product_description' , 'machine_no', 'lot_no', 'quantity_1', 'UOM_1', 'quantity_2', 'UOM_2', 'created_at',)
+    autocomplete_fields = ("product" ,)
+    readonly_fields = ('user' , 'branche' , 'created_at')
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'product':
+            data = data_filter_user_wise(request , ProductMaster)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'machine_no':
+            data = data_filter_user_wise(request , MachineMaster)
+            kwargs['queryset'] = data
+        
+        if db_field.name == 'UOM_1' or db_field.name == 'UOM_2':
+            data = data_filter_user_wise(request , Units)
+            kwargs['queryset'] = data
+        
+        if db_field.name == 'challan':
+            data = data_filter_user_wise(request , InternalChallan)
+            kwargs['queryset'] = data
+
+        return super(
+            InternalChallanLineItemInline, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self,  request, obj, form, change):
+        if change:
+            super(InternalChallanLineItemInline, self).save_model(request, obj, form, change)
+        else:
+            set_com_user = user_branch_save(request, obj, form, change)
+            if set_com_user == True:
+                super(InternalChallanLineItemInline, self).save_model(request, obj, form, change)
+
+class InternalChallanAdmin(admin.ModelAdmin):
+    list_display = ('Code' , 'date' , 'department' , 'Store' , 'transfer_type' , 'branche' , 'user' , 'created_at' , 'voucher_type' , 'export_option')
+    list_filter = (('department' , admin.RelatedOnlyFieldListFilter) , ('Store' , admin.RelatedOnlyFieldListFilter) , 'Voucher' , 'transfer_type' , ('date' , DateRangeFilter) )
+    search_fields = ('Code' , 'Refrance_No' , 'comment' ,)
+    readonly_fields = ('Code' , 'branche' , 'user'  )
+    actions = [export_all_to_excel , export_to_excel]
+    inlines = [InternalChallanLineItemInline]
+
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'department':
+            data = data_filter_user_wise(request , Department)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'Store':
+            data = data_filter_user_wise(request , CompanyUnits)
+            kwargs['queryset'] = data
+
+        return super(
+            InternalChallanAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+    
+
+    def save_model(self,  request, obj, form, change):
+        if change:
+            super(InternalChallanAdmin, self).save_model(request, obj, form, change)
+        else:
+            set_com_user = user_branch_save(request, obj, form, change)
+            if set_com_user == True:
+                super(InternalChallanAdmin, self).save_model(request, obj, form, change)
+
+    def get_queryset(self, request):
+        qs = super(InternalChallanAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , InternalChallan)
+        return data
+    
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+    
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+    
+    add_form_template = 'admin/internal_challan.html'
+
+    def add_view(self, request, form_url='', extra_context=None):
+
+      
+        all_stores =  data_filter_user_wise(request , CompanyUnits )
+        all_departments =  data_filter_user_wise(request , Department )
+        all_products =  data_filter_user_wise(request , ProductMaster )
+        all_machines =  data_filter_user_wise(request , MachineMaster )
+    
+        get_challan_type = request.GET.get("challan_type" , '')
+        if get_challan_type == "Delivery":
+            challan_number =  settings.modal_code_gen("IDC" , InternalChallan)
+        elif get_challan_type == "Receive":
+            challan_number =  settings.modal_code_gen("IRC" , InternalChallan)
+        else:
+            raise Http404
+        
+        trans_type = TRANS_TYPE
+
+        extra_context = {
+            "all_stores":all_stores,
+            "all_departments":all_departments,
+            'all_products':all_products,
+            'all_machines':all_machines,
+            "challan_number":challan_number,
+            'get_challan_type':get_challan_type,
+            'trans_type':trans_type
+           
+        }
+        return super(InternalChallanAdmin , self).add_view(request, form_url, extra_context)
+    
+    change_form_template = 'admin/internal_challan_update.html'
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        try:
+            challan = data_filter_user_wise(request, InternalChallan , id=object_id).get(id=object_id)
+        except InternalChallan.DoesNotExist:
+            return super().change_view(request, object_id, form_url, extra_context)
+        
+        # Get all the data for the form
+        all_stores = data_filter_user_wise(request, CompanyUnits)
+        all_departments = data_filter_user_wise(request, Department)
+        all_products = data_filter_user_wise(request, ProductMaster)
+        all_machines = data_filter_user_wise(request, MachineMaster)
+        line_items = data_filter_user_wise(request, InternalChallanLineItem).filter(challan=challan)
+        trans_type = TRANS_TYPE
+        
+        extra_context = {
+            "all_stores": all_stores,
+            "all_departments": all_departments,
+            'all_products': all_products,
+            'all_machines': all_machines,
+            "challan_number": challan.Code,
+            'get_challan_type': challan.Voucher,
+            'trans_type': trans_type,
+            'challan': challan,
+            'line_items': line_items,
+
+        }
+        
+        return super(InternalChallanAdmin, self).change_view(request, object_id, form_url, extra_context)
+    
+custom_admin_site.register(InternalChallan , InternalChallanAdmin)
+
+custom_admin_site.register(InternalChallanLineItem)
 
 
 try:
@@ -2301,7 +3263,7 @@ try:
 except:
     com = None
 
-version = "v9.1"
+version = "v10.1"
 
 if com:
     custom_admin_site.site_header = com.Company_Name

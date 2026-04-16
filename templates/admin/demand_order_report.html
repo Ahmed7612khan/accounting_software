@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+    {% load static %}
     {% load humanize %}
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <link rel="stylesheet"  href="{% static 'admin/css/vendor/select2/select2.css' %}">
     <title>Demand Order Report</title>
     <style>
         * {
@@ -239,11 +241,14 @@
         }
         
         .demand-order-value {
-            min-width: 50px;
             text-align: center;
             font-weight: 600;
             font-size: 14px;
             color: #2d3748;
+            height: 34px;
+            width: 101px;
+            border-radius: 4px;
+            border: 1px solid #c6c6c6;
         }
         
         .demand-order-btn {
@@ -563,17 +568,7 @@
                     <input type="text" name="item_name_filter" value="{{ item_name_filter }}" placeholder="Enter item name...">
                 </div>
                 
-                <div class="filter-group">
-                    <label>Branch</label>
-                    <select name="branch_filter" id="branchFilter">
-                        <option value="">All Branches</option>
-                        {% for branch in branches %}
-                        <option value="{{ branch.id }}" {% if selected_branch_id == branch.id|stringformat:"s" %}selected{% endif %}>
-                            {{ branch.Branche_Name }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
+                
                 
                 <div class="filter-group">
                     <label>Store</label>
@@ -650,7 +645,9 @@
                             <td>
                                 <div class="demand-order-cell">
                                     <button class="demand-order-btn btn-dec" data-action="dec">−</button>
-                                    <span class="demand-order-value" data-field="demand_order">{{ product.demand_order }}</span>
+
+                                    <input class="demand-order-value" data-field="demand_order" type="number"  min="0" value="{{ product.demand_order }}">
+
                                     <button class="demand-order-btn btn-inc" data-action="inc">+</button>
                                     <span class="save-indicator">✓</span>
                                 </div>
@@ -692,7 +689,15 @@
         </div>
     </div>
 
+      <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
     <script>
+
+        $("select").select2({
+            width: '100%',
+
+        });
         // Show/hide loading overlay
         function showLoading() {
             document.getElementById('loadingOverlay').style.display = 'flex';
@@ -716,6 +721,8 @@
         // Handle increment/decrement buttons
         document.addEventListener('DOMContentLoaded', function() {
             const buttons = document.querySelectorAll('.demand-order-btn');
+            const inp_val  = document.querySelectorAll('.demand-order-value');
+         
             
             async function updateDemandOrder(productId, newValue) {
                 const row = document.querySelector(`tr[data-product-id="${productId}"]`);
@@ -755,26 +762,44 @@
             buttons.forEach(button => {
                 button.addEventListener('click', function(e) {
                     e.preventDefault();
+                    update_qty(this);
+                });
+            });
+
+
+            inp_val.forEach(Input => {
+                Input.addEventListener('change', function(e) {
+                    // e.preventDefault();
                     const row = this.closest('tr');
                     const productId = row.dataset.productId;
-                    const valueSpan = row.querySelector('.demand-order-value');
-                    let currentValue = parseInt(valueSpan.textContent) || 0;
-                    const action = this.dataset.action;
-                    
-                    let newValue;
-                    if (action === 'inc') {
-                        newValue = currentValue + 1;
-                    } else {
-                        newValue = Math.max(0, currentValue - 1);
-                    }
-                    
-                    if (newValue !== currentValue) {
-                        valueSpan.textContent = newValue;
-                        updateDemandOrder(productId, newValue);
-                    }
+                    const valueSpan = row.querySelector('.demand-order-value').value;
+                    updateDemandOrder(productId, valueSpan);
+
                 });
             });
             
+
+            function update_qty(this_row){
+                 const row = this_row.closest('tr');
+                const productId = row.dataset.productId;
+                const valueSpan = row.querySelector('.demand-order-value');
+                let currentValue = parseInt(valueSpan.value) || 0;
+                const action = this_row.dataset.action;
+                
+                
+                let newValue;
+                if (action === 'inc') {
+                    newValue = currentValue + 1;
+                } else {
+                    newValue = Math.max(0, currentValue - 1);
+                }
+               
+                
+                if (newValue !== currentValue) {
+                    valueSpan.value = newValue;
+                    updateDemandOrder(productId, newValue);
+                }
+            }
             // Handle branch filter change to load stores
             const branchFilter = document.getElementById('branchFilter');
             const storeFilter = document.getElementById('storeFilter');

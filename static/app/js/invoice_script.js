@@ -127,7 +127,7 @@ function deleteForm(length) {
       var sale_tax_amo_num =  Number((excl_amo_num * parseFloat(sale_tax_per)) / 100)
       var sale_tax_amo = $('#apend_container #sale_tax_amo_id_' + row_id + '').val(formatNumberValue(`${sale_tax_amo_num.toFixed(2)}`))
 
-      var row_net_total_amo = excl_amo_num - sale_tax_amo_num
+      var row_net_total_amo = excl_amo_num + sale_tax_amo_num
       var row_net_total = $('#apend_container #net_total_id_' + row_id + '').val(formatNumberValue(`${row_net_total_amo.toFixed(2)}`))
       
 

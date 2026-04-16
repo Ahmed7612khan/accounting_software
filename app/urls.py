@@ -16,6 +16,12 @@ urlpatterns = [
     path('saleinvoice_add/', views.saleinvoice_add , name="purchaseinvoice_add"),
     path('saleinvoice_update/<int:id>/', views.saleinvoice_update , name="purchaseinvoice_update"),
 
+    path('internal_challan_add/', views.internal_challan_add , name="internal_challan_add"),
+    path('internal_challan_update/<int:pk>/', views.internal_challan_update, name="internal_challan_update"),
+
+    path('internal_challan_print/<int:pk>/', views.internal_challan_print, name="internal_challan_print"),
+    path('internal_challan_export_excel/<int:pk>/', views.internal_challan_export_excel, name="internal_challan_export_excel"),
+
     path('shipment_add/', views.shipment_add , name="shipment_add"),
     path('shipment_add_complete/', views.shipment_add_complete , name="shipment_add_complete"),
 

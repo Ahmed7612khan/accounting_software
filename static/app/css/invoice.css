@@ -19,6 +19,10 @@ input[type=number] {
     width: 277px !important;
 }
 
+.product_desc_inp {
+    width: 200px !important;
+}
+
 
 label {
     display: inline-block;
