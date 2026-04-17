@@ -131,4 +131,24 @@ urlpatterns = [
 
 
 
+    path(
+        'reports/department-stock-ledger/',
+        views.department_stock_ledger_report,
+        name='department_stock_ledger_report',
+    ),
+
+    # ── Export endpoints ─────────────────────────────────────────────────────
+    path(
+        'reports/department-stock-ledger/export/excel/',
+        views.department_stock_ledger_export_excel,
+        name='department_stock_ledger_export_excel',
+    ),
+    path(
+        'reports/department-stock-ledger/export/pdf/',
+        views.department_stock_ledger_export_pdf,
+        name='department_stock_ledger_export_pdf',
+    ),
+
+
+
 ]

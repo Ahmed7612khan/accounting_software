@@ -1,0 +1,438 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet"  href="{% static 'admin/css/vendor/select2/select2.css' %}">
+<title>Department Stock Ledger Report</title>
+<style>
+  /* ── Reset & Base ──────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #f0f4f8;
+    color: #222;
+    font-size: 13px;
+  }
+
+  /* ── Page wrapper ───────────────────────────────────────────────────── */
+  .page-wrap { max-width: 1400px; margin: 0 auto; padding: 18px 16px 40px; }
+
+  /* ── Company / Page Header ──────────────────────────────────────────── */
+  .report-header {
+    background: linear-gradient(135deg, {{web_color}} 0%, {{web_color}} 100%);
+    border-radius: 10px 10px 0 0;
+    padding: 18px 24px 14px;
+    color: {{text_color}};
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .report-header .company-info h2 { font-size: 18px; font-weight: 700; letter-spacing: .5px; }
+  .report-header .company-info p  { font-size: 11px; opacity: .85; margin-top: 3px; }
+  .report-header .report-meta     { text-align: right; font-size: 11px; opacity: .85; line-height: 1.6; }
+  .report-title-bar {
+    background: #000000;
+    color: #fff;
+    text-align: center;
+    padding: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* ── Filter Card ────────────────────────────────────────────────────── */
+  .filter-card {
+    background: #fff;
+    border: 1px solid #dde4ef;
+    border-top: none;
+    padding: 16px 20px;
+  }
+  .filter-card h5 {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1F4E79;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    letter-spacing: .5px;
+  }
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px 14px;
+  }
+  .filter-group label {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    color: #555;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .filter-group select,
+  .filter-group input[type="date"] {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #c8d6e5;
+    border-radius: 5px;
+    font-size: 12px;
+    background: #f8fafc;
+    color: #333;
+    outline: none;
+    transition: border-color .2s;
+        height: 37px;
+  }
+  .filter-group select:focus,
+  .filter-group input[type="date"]:focus { border-color: #2E75B6; }
+
+  .filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 16px;
+    border-radius: 5px;
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity .2s, transform .1s;
+  }
+  .btn:hover { opacity: .88; transform: translateY(-1px); }
+  .btn-primary   { background: {{web_color}}; color: {{text_color}}; }
+  .btn-secondary { background: #6c757d; color: #fff; }
+  .btn-success   { background: #1e7e34; color: #fff; }
+  .btn-danger    { background: #c0392b; color: #fff; }
+
+  /* ── Stats bar ──────────────────────────────────────────────────────── */
+  .stats-bar {
+    background: #fff;
+    border: 1px solid #dde4ef;
+    border-top: none;
+    padding: 10px 20px;
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .stat-item { display: flex; flex-direction: column; }
+  .stat-label { font-size: 10px; color: #888; text-transform: uppercase; font-weight: 600; }
+  .stat-value { font-size: 14px; font-weight: 700; color: #1F4E79; }
+  .stat-value.in  { color: #1e7e34; }
+  .stat-value.out { color: #c0392b; }
+
+  /* ── Active filter tags ─────────────────────────────────────────────── */
+  .filter-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 20px; background: #f8fafc; border: 1px solid #dde4ef; border-top: none; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #d6e4f0; color: #1F4E79;
+    padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  }
+  .tag-label { color: #888; font-weight: 400; }
+
+  /* ── Table ──────────────────────────────────────────────────────────── */
+  .table-wrap {
+    background: #fff;
+    border: 1px solid #dde4ef;
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr th {
+    background: {{web_color}};
+    color: {{text_color}};
+    padding: 9px 12px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    white-space: nowrap;
+  }
+  thead tr th:first-child { border-radius: 0; }
+  tbody tr { border-bottom: 1px solid #eef2f7; transition: background .15s; }
+  tbody tr:nth-child(even) { background: #f5f9ff; }
+  tbody tr:hover { background: #e8f1fb; }
+  tbody td {
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #333;
+    vertical-align: middle;
+  }
+  td.center { text-align: center; }
+  td.right  { text-align: right; }
+  td.num    { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  td.in-val { color: #1e7e34; font-weight: 700; }
+  td.out-val{ color: #c0392b; font-weight: 700; }
+  td.num-zero { color: #bbb; font-weight: 400; }
+
+  /* ── Footer totals row ──────────────────────────────────────────────── */
+  tfoot tr { background: #e2efda !important; }
+  tfoot td {
+    padding: 9px 12px;
+    font-weight: 700;
+    font-size: 12px;
+    border-top: 2px solid #1e7e34;
+  }
+
+  /* ── Pagination ─────────────────────────────────────────────────────── */
+  .pagination-wrap {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 20px;
+    background: #f8fafc;
+    border: 1px solid #dde4ef;
+    border-top: none;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .page-info { font-size: 12px; color: #666; }
+  .page-links { display: flex; gap: 4px; flex-wrap: wrap; }
+  .page-links a, .page-links span {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid #c8d6e5;
+    color: #2E75B6;
+    background: #fff;
+    transition: background .15s;
+  }
+  .page-links a:hover { background: #e8f1fb; }
+  .page-links span.current { background: #2E75B6; color: #fff; border-color: #2E75B6; }
+  .page-links span.disabled { color: #bbb; cursor: default; }
+
+  /* ── No data ────────────────────────────────────────────────────────── */
+  .no-data { text-align: center; padding: 40px 20px; color: #aaa; font-size: 14px; }
+  .no-data i { font-size: 40px; display: block; margin-bottom: 8px; }
+
+  @media (max-width: 640px) {
+    .report-header { flex-direction: column; gap: 8px; }
+    .report-header .report-meta { text-align: left; }
+    .filter-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ── Header ──────────────────────────────────────────────────────── -->
+  <div class="report-header">
+    <div class="company-info">
+      <h2>{{ company.Company_Name|default:"Company" }}</h2>
+      {% if company %}
+        <p>
+          {% if company.address %}{{ company.address }}{% endif %}
+          {% if company.contact_phone %} &nbsp;|&nbsp; Tel: {{ company.contact_phone }}{% endif %}
+          {% if company.email %} &nbsp;|&nbsp; {{ company.email }}{% endif %}
+        </p>
+      {% endif %}
+    </div>
+    <div class="report-meta">
+      <div>Date: {{ today|date:"d-M-Y" }}</div>
+      <div>Total Records: {{ total_records }}</div>
+    </div>
+  </div>
+
+  <div class="report-title-bar">Department Stock Ledger Report</div>
+
+  <!-- ── Filters ─────────────────────────────────────────────────────── -->
+  <div class="filter-card">
+    <h5>&#9881; Filters</h5>
+    <form method="GET" action="">
+      <div class="filter-grid">
+
+
+        <div class="filter-group">
+           <label>Reports Panel</label>
+            {% include 'admin/filter_select.html' %}
+        </div>
+
+
+
+        <div class="filter-group">
+          <label>Department</label>
+          <select name="department">
+            <option value="">-- All --</option>
+            {% for dept in departments %}
+              <option value="{{ dept.id }}" {% if filters.department == dept.id|stringformat:"s" %}selected{% endif %}>
+                {{ dept.department_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label>Store</label>
+          <select name="store">
+            <option value="">-- All --</option>
+            {% for s in stores %}
+              <option value="{{ s.id }}" {% if filters.store == s.id|stringformat:"s" %}selected{% endif %}>
+                {{ s.unit_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label>Product</label>
+          <select name="product">
+            <option value="">-- All --</option>
+            {% for p in products %}
+              <option value="{{ p.id }}" {% if filters.product == p.id|stringformat:"s" %}selected{% endif %}>
+                {{ p.item_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label>Date From</label>
+          <input type="date" name="date_from"
+                 value="{% if filters.date_from %}{{ filters.date_from|date:'Y-m-d' }}{% endif %}">
+        </div>
+
+        <div class="filter-group">
+          <label>Date To</label>
+          <input type="date" name="date_to"
+                 value="{% if filters.date_to %}{{ filters.date_to|date:'Y-m-d' }}{% endif %}">
+        </div>
+
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-primary">&#128269; Apply Filter</button>
+        <a href="?" class="btn btn-secondary">&#10005; Clear</a>
+        <a href="{% url 'department_stock_ledger_export_excel' %}?{{ request.GET.urlencode }}"
+           class="btn btn-success">&#128190; Export Excel</a>
+        <a href="{% url 'department_stock_ledger_export_pdf' %}?{{ request.GET.urlencode }}"
+           class="btn btn-danger">&#128196; Export PDF</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- ── Active Filter Tags ──────────────────────────────────────────── -->
+  {% with has_filter=False %}
+  <div class="filter-tags">
+    {% for dept in departments %}{% if filters.department == dept.id|stringformat:"s" %}
+      <span class="tag"><span class="tag-label">Dept:</span> {{ dept.department_name }}</span>
+    {% endif %}{% endfor %}
+    {% for s in stores %}{% if filters.store == s.id|stringformat:"s" %}
+      <span class="tag"><span class="tag-label">Store:</span> {{ s.unit_name }}</span>
+    {% endif %}{% endfor %}
+    {% for p in products %}{% if filters.product == p.id|stringformat:"s" %}
+      <span class="tag"><span class="tag-label">Product:</span> {{ p.item_name }}</span>
+    {% endif %}{% endfor %}
+    {% if filters.date_from %}
+      <span class="tag"><span class="tag-label">From:</span> {{ filters.date_from|date:"d-M-Y" }}</span>
+    {% endif %}
+    {% if filters.date_to %}
+      <span class="tag"><span class="tag-label">To:</span> {{ filters.date_to|date:"d-M-Y" }}</span>
+    {% endif %}
+  </div>
+  {% endwith %}
+
+  <!-- ── Stats bar ───────────────────────────────────────────────────── -->
+  <div class="stats-bar">
+    <div class="stat-item">
+      <span class="stat-label">Total Records</span>
+      <span class="stat-value">{{ total_records }}</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">Total Stock In</span>
+      <span class="stat-value in">{{ totals.total_in|floatformat:2 }}</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">Total Stock Out</span>
+      <span class="stat-value out">{{ totals.total_out|floatformat:2 }}</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">Page</span>
+      <span class="stat-value">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    </div>
+  </div>
+
+  <!-- ── Pagination (top) ────────────────────────────────────────────── -->
+  {% include "admin/_pagination.html" %}
+
+  <!-- ── Table ───────────────────────────────────────────────────────── -->
+  <div class="table-wrap">
+    {% if page_obj.object_list %}
+    <table>
+      <thead>
+        <tr>
+          <th style="width:50px">#</th>
+          <th>Department</th>
+          <th>Store</th>
+          <th>Item</th>
+          <th>Description</th>
+          <th style="width:110px">Stock In</th>
+          <th style="width:110px">Stock Out</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in page_obj %}
+        <tr>
+          <td class="center">{{ forloop.counter|add:page_obj.start_index|add:"-1" }}</td>
+          <td>{{ entry.department.department_name|default:"—" }}</td>
+          <td>{{ entry.Store.unit_name|default:"—" }}</td>
+          <td><strong>{{ entry.item.item_name|default:"—" }}</strong></td>
+          <td>{{ entry.description|default:"—" }}</td>
+          <td class="num {% if entry.Stock_In > 0 %}in-val{% else %}num-zero{% endif %}">
+            {{ entry.Stock_In|floatformat:2 }}
+          </td>
+          <td class="num {% if entry.Stock_Out > 0 %}out-val{% else %}num-zero{% endif %}">
+            {{ entry.Stock_Out|floatformat:2 }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="5" class="center">TOTAL (All Records)</td>
+          <td class="num in-val">{{ totals.total_in|floatformat:2 }}</td>
+          <td class="num out-val">{{ totals.total_out|floatformat:2 }}</td>
+        </tr>
+      </tfoot>
+    </table>
+    {% else %}
+    <div class="no-data">
+      <i>&#128230;</i>
+      No records found for the selected filters.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ── Pagination (bottom) ─────────────────────────────────────────── -->
+  {% include "admin/_pagination.html" %}
+
+</div><!-- end .page-wrap -->
+
+
+  <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+
+<script>
+
+$("select").select2({
+
+});
+
+</script>
+
+
+</body>
+</html>

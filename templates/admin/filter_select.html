@@ -74,6 +74,9 @@
 
     <option {% if request.path == '/api/stock-report/' %} selected {% endif %}  value="/api/stock-report/">Store Wise Stock Reports</option>
     
+    <option {% if request.path == '/api/reports/department-stock-ledger/' %} selected {% endif %}  value="/api/reports/department-stock-ledger/">Depart Stock Ledger Reports</option>
+
+
     <option {% if request.path == '/api/demand-order-report/' %} selected {% endif %}  value="/api/demand-order-report/">Demand Order Reports</option>
 
     <option {% if request.path == '/api/reports/profit-loss/' %} selected {% endif %}  value="/api/reports/profit-loss/">Profit and Loss Report</option>

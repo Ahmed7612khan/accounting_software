@@ -5796,9 +5796,14 @@ class InternalChallanLineItem(models.Model):
         if self.challan.Voucher == "Delivery":
             stock_In = 0
             stock_out = self.quantity_1
+            depart_stock_in = self.quantity_1
+            depart_stock_out = 0
+
         elif self.challan.Voucher == "Receive":
             stock_In = self.quantity_1 
             stock_out = 0
+            depart_stock_in = 0
+            depart_stock_out = self.quantity_1
         else:
             raise ValueError("Error In Challan Type")
         
@@ -5818,3 +5823,50 @@ class InternalChallanLineItem(models.Model):
                 'date':self.created_at,
             }
         )
+
+
+        DepartmentStockLadger.objects.update_or_create(
+            voucher_type=challan_item_ct,
+            voucher_id=self.id,
+            defaults={
+                'user':self.challan.user,
+                'branche':self.challan.branche,
+                'department':self.challan.department,
+                'Store':self.challan.Store,
+                'item':self.product,
+                'voucher_type':challan_item_ct,
+                'voucher_id':self.id,
+                'Stock_In':depart_stock_in,
+                'Stock_Out':depart_stock_out,
+                'date':self.created_at,
+            }
+        )
+
+    
+
+class DepartmentStockLadger(models.Model):
+    user = models.ForeignKey(User , on_delete=models.SET_NULL , default=None , blank=True , null=True)
+    branche = models.ForeignKey(Branche , on_delete=models.SET_DEFAULT , default=None , blank=True , null=True , verbose_name="Branch")
+    department = models.ForeignKey(Department , on_delete=models.SET_NULL , default=None , blank=True , null=True)
+    Store = models.ForeignKey(CompanyUnits , on_delete=models.SET_NULL , default=None , blank=True , null=True)
+    item = models.ForeignKey(ProductMaster , on_delete=models.CASCADE)
+    voucher_type = models.ForeignKey(ContentType , on_delete=models.SET_NULL , default=None , blank=True , null=True)
+    voucher_id = models.PositiveIntegerField()
+    voucher = GenericForeignKey('voucher_type', 'voucher_id')
+    description = models.CharField(max_length=255 , default='' , blank=True , null=True)
+    Stock_In = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    Stock_Out = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    date = models.DateField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True) 
+
+
+    def Stock_in(self):
+        return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_up"> Stock In {self.Stock_In} <i style="margin-left:4px;" class="fa fa-arrow-up" aria-hidden="true"></i></div>') 
+    
+    def Stock_out(self):
+        return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_down"> Stock Out {self.Stock_Out} <i style="margin-left:4px;" class="fa fa-arrow-down" aria-hidden="true"></i> </div>')
+        
+
+    def __str__(self):
+        return f"{self.item.item_name}: Stock In {self.Stock_In}, Stock Out {self.Stock_Out}"

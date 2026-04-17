@@ -2511,6 +2511,60 @@ class  StockLadgerAdmin(admin.ModelAdmin):
 custom_admin_site.register(StockLadger , StockLadgerAdmin)
 
 
+
+
+class  DepartmentStockLadgerAdmin(admin.ModelAdmin):
+    list_display = ('department' , 'Store',  'item','branche','user','voucher_type','Stock_in','Stock_out','date')
+    list_filter = (('department' , admin.RelatedOnlyFieldListFilter), ('Store' , admin.RelatedOnlyFieldListFilter), ('item'  , admin.RelatedOnlyFieldListFilter), 'branche','user','voucher_type','date')
+    search_fields = ('Store__unit_name', 'department__department_name', 'item__item_name','branche__Branche_Name','user__username','voucher_type','date')
+
+    def get_queryset(self, request):
+        qs = super(DepartmentStockLadgerAdmin, self).get_queryset(request)
+        data = data_filter_user_wise(request , DepartmentStockLadger)
+        return data
+    
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        
+        if db_field.name == 'Store':
+            data = data_filter_user_wise(request , CompanyUnits)
+            kwargs['queryset'] = data
+        
+        if db_field.name == 'department':
+            data = data_filter_user_wise(request , Department)
+            kwargs['queryset'] = data
+
+        if db_field.name == 'item':
+            data = data_filter_user_wise(request , ProductMaster)
+            kwargs['queryset'] = data
+
+        return super(
+            DepartmentStockLadgerAdmin, self
+        ).formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+    def has_add_permission(self, request):
+        if request.user.is_superuser:
+            return True
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if request.user.is_superuser:
+            return True
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self , request , obj)
+ 
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self , request , obj)
+
+custom_admin_site.register(DepartmentStockLadger , DepartmentStockLadgerAdmin)
+
+
 class AdjustmentInvoiceInline(admin.ModelAdmin):
     list_display = ('voucher_number' , 'party_of_adjustment' , 'voucher_type' , 'date' , 'adjust_type' ,'Net_total' ,'Pay_Amount', 'Balance', )
     list_filter = (('party_of_adjustment' , admin.RelatedOnlyFieldListFilter) , 'voucher_type', 'adjust_type' , ("date" , DateRangeFilter))

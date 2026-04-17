@@ -6914,3 +6914,478 @@ def stock_ledger_export_pdf(request):
 
 
 
+
+
+# ── Optional export libs ────────────────────────────────────────────────────
+try:
+    import openpyxl
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
+    OPENPYXL_AVAILABLE = True
+except ImportError:
+    OPENPYXL_AVAILABLE = False
+
+try:
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib import colors
+    from reportlab.lib.units import cm
+    from reportlab.platypus import (
+        SimpleDocTemplate, Table, TableStyle, Paragraph,
+        Spacer, HRFlowable,
+    )
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+    REPORTLAB_AVAILABLE = True
+except ImportError:
+    REPORTLAB_AVAILABLE = False
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# HELPERS
+# ════════════════════════════════════════════════════════════════════════════
+
+def _get_company(request):
+    """Return Company linked to the logged-in user's branch, or first company."""
+    try:
+        emp = Employee.objects.select_related('branche__Branch_Company').get(user=request.user)
+        return emp.branche.Branch_Company if emp.branche else None
+    except Exception:
+        return Company.objects.first()
+
+
+def _build_queryset(request, filters: dict):
+    """
+    Apply data_filter_user_wise then additional filters.
+    Returns an optimised queryset with select_related.
+    """
+    qs = data_filter_user_wise(request, DepartmentStockLadger)
+    qs = qs.select_related('department', 'Store', 'item', 'branche')
+
+    if filters.get('department'):
+        qs = qs.filter(department_id=filters['department'])
+    if filters.get('store'):
+        qs = qs.filter(Store_id=filters['store'])
+    if filters.get('product'):
+        qs = qs.filter(item_id=filters['product'])
+    if filters.get('date_from'):
+        qs = qs.filter(date__gte=filters['date_from'])
+    if filters.get('date_to'):
+        qs = qs.filter(date__lte=filters['date_to'])
+
+    return qs.order_by('date', 'id')
+
+
+def _parse_filters(request):
+    """Parse GET params and return a clean dict."""
+    def _date(val):
+        try:
+            return datetime.strptime(val, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            return None
+
+    return {
+        'department': request.GET.get('department') or None,
+        'store':      request.GET.get('store')      or None,
+        'product':    request.GET.get('product')    or None,
+        'date_from':  _date(request.GET.get('date_from')),
+        'date_to':    _date(request.GET.get('date_to')),
+    }
+
+
+def _totals(qs):
+    agg = qs.aggregate(
+        total_in=Sum('Stock_In'),
+        total_out=Sum('Stock_Out'),
+    )
+    return {
+        'total_in':  agg['total_in']  or 0,
+        'total_out': agg['total_out'] or 0,
+    }
+
+
+def _filter_dropdowns(request):
+    """Dropdown data scoped with data_filter_user_wise."""
+    departments = data_filter_user_wise(request, Department).order_by('department_name')
+    stores      = data_filter_user_wise(request, CompanyUnits).order_by('unit_name')
+    products    = data_filter_user_wise(request, ProductMaster).order_by('item_name')
+    return departments, stores, products
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# MAIN REPORT VIEW
+# ════════════════════════════════════════════════════════════════════════════
+
+@login_required
+def department_stock_ledger_report(request):
+    filters      = _parse_filters(request)
+    qs           = _build_queryset(request, filters)
+    totals       = _totals(qs)           # totals over ALL records (not just page)
+    company      = _get_company(request)
+
+    departments, stores, products = _filter_dropdowns(request)
+
+    # ── Pagination (100 per page) ────────────────────────────────────────
+    paginator   = Paginator(qs, 100)
+    page_number = request.GET.get('page', 1)
+    page_obj    = paginator.get_page(page_number)
+
+    context = {
+        'page_obj':    page_obj,
+        'filters':     filters,
+        'totals':      totals,
+        'company':     company,
+        'departments': departments,
+        'stores':      stores,
+        'products':    products,
+        'total_records': qs.count(),
+        'today':       date.today(),
+    }
+    return render(request, 'admin/department_stock_ledger.html', context)
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# EXCEL EXPORT
+# ════════════════════════════════════════════════════════════════════════════
+
+@login_required
+def department_stock_ledger_export_excel(request):
+    if not OPENPYXL_AVAILABLE:
+        return HttpResponse("openpyxl not installed.", status=500)
+
+    filters = _parse_filters(request)
+    qs      = _build_queryset(request, filters)
+    totals  = _totals(qs)
+    company = _get_company(request)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Dept Stock Ledger"
+
+    web_color = company.Color.replace('#' , '').upper()
+    web_text = company.Text_Color.replace('#' , '').upper()
+    # ── Styles ───────────────────────────────────────────────────────────
+    header_fill   = PatternFill("solid", fgColor=f"{web_color}")
+    sub_fill      = PatternFill("solid", fgColor=f"{web_color}")
+    filter_fill   = PatternFill("solid", fgColor="D6E4F0")
+    total_fill    = PatternFill("solid", fgColor="E2EFDA")
+    white_font    = Font(color=f"{web_text}", bold=True, size=11)
+    bold_font     = Font(bold=True, size=10)
+    normal_font   = Font(size=10)
+    center        = Alignment(horizontal='center', vertical='center', wrap_text=True)
+    left          = Alignment(horizontal='left',   vertical='center', wrap_text=True)
+    thin          = Side(style='thin', color='BFBFBF')
+    thin_border   = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    COLS = ['A','B','C','D','E','F','G']
+    col_widths = [6, 22, 22, 30, 28, 14, 14]
+
+    for i, w in enumerate(col_widths):
+        ws.column_dimensions[COLS[i]].width = w
+
+    row = 1
+
+    # ── Company header ───────────────────────────────────────────────────
+    ws.merge_cells(f'A{row}:G{row}')
+    c = ws[f'A{row}']
+    c.value       = company.Company_Name if company else "Company"
+    c.font        = Font(color=f"{web_text}", bold=True, size=14)
+    c.fill        = header_fill
+    c.alignment   = center
+    ws.row_dimensions[row].height = 28
+    row += 1
+
+    ws.merge_cells(f'A{row}:G{row}')
+    c = ws[f'A{row}']
+    addr_parts = []
+    if company:
+        if company.address:    addr_parts.append(company.address)
+        if company.contact_phone: addr_parts.append(f"Tel: {company.contact_phone}")
+        if company.email:      addr_parts.append(company.email)
+    c.value     = "  |  ".join(addr_parts)
+    c.font      = Font(color=f"{web_text}", size=9)
+    c.fill      = header_fill
+    c.alignment = center
+    row += 1
+
+    # ── Report title ─────────────────────────────────────────────────────
+    ws.merge_cells(f'A{row}:G{row}')
+    c = ws[f'A{row}']
+    c.value     = "DEPARTMENT STOCK LEDGER REPORT"
+    c.font      = Font(color=f"{web_text}", bold=True, size=12)
+    c.fill      = sub_fill
+    c.alignment = center
+    ws.row_dimensions[row].height = 22
+    row += 1
+
+    # ── Filter info ──────────────────────────────────────────────────────
+    filter_labels = {
+        'Department': filters['department'],
+        'Store':      filters['store'],
+        'Product':    filters['product'],
+        'Date From':  filters['date_from'],
+        'Date To':    filters['date_to'],
+    }
+    filter_str_parts = []
+    for k, v in filter_labels.items():
+        if v:
+            if k == 'Department':
+                try:
+                    v = Department.objects.get(pk=v).department_name
+                except: pass
+            elif k == 'Store':
+                try:
+                    v = CompanyUnits.objects.get(pk=v).unit_name
+                except: pass
+            elif k == 'Product':
+                try:
+                    v = ProductMaster.objects.get(pk=v).item_name
+                except: pass
+            filter_str_parts.append(f"{k}: {v}")
+
+    ws.merge_cells(f'A{row}:G{row}')
+    c = ws[f'A{row}']
+    c.value     = "Filters: " + ("  |  ".join(filter_str_parts) if filter_str_parts else "None")
+    c.font      = Font(size=9, italic=True)
+    c.fill      = filter_fill
+    c.alignment = left
+    row += 1
+
+    ws.merge_cells(f'A{row}:G{row}')
+    c = ws[f'A{row}']
+    c.value     = f"Generated: {datetime.now().strftime('%d-%b-%Y  %H:%M')}   |   Total Records: {qs.count()}"
+    c.font      = Font(size=9, italic=True)
+    c.fill      = filter_fill
+    c.alignment = left
+    row += 1
+
+    # ── Column headers ───────────────────────────────────────────────────
+    headers = ['#', 'Department', 'Store', 'Item', 'Description', 'Stock In', 'Stock Out']
+    for col_idx, h in enumerate(headers, 1):
+        cell = ws.cell(row=row, column=col_idx, value=h)
+        cell.font      = white_font
+        cell.fill      = sub_fill
+        cell.alignment = center
+        cell.border    = thin_border
+    ws.row_dimensions[row].height = 20
+    row += 1
+
+    # ── Data rows ────────────────────────────────────────────────────────
+    for i, entry in enumerate(qs, 1):
+        row_data = [
+            i,
+            entry.department.department_name if entry.department else '',
+            entry.Store.unit_name            if entry.Store      else '',
+            entry.item.item_name             if entry.item       else '',
+            entry.description                or '',
+            float(entry.Stock_In),
+            float(entry.Stock_Out),
+        ]
+        fill = PatternFill("solid", fgColor="FFFFFF") if i % 2 == 0 else PatternFill("solid", fgColor="F5F9FF")
+        for col_idx, val in enumerate(row_data, 1):
+            cell = ws.cell(row=row, column=col_idx, value=val)
+            cell.font      = normal_font
+            cell.fill      = fill
+            cell.alignment = center if col_idx in (1, 6, 7) else left
+            cell.border    = thin_border
+        row += 1
+
+    # ── Footer totals ────────────────────────────────────────────────────
+    for col_idx in range(1, 6):
+        cell = ws.cell(row=row, column=col_idx, value="TOTAL" if col_idx == 4 else '')
+        cell.font      = bold_font
+        cell.fill      = total_fill
+        cell.alignment = center
+        cell.border    = thin_border
+
+    cell_in = ws.cell(row=row, column=6, value=float(totals['total_in']))
+    cell_in.font = Font(bold=True, size=10)
+    cell_in.fill = total_fill
+    cell_in.alignment = center
+    cell_in.border = thin_border
+
+    cell_out = ws.cell(row=row, column=7, value=float(totals['total_out']))
+    cell_out.font = Font(bold=True, size=10)
+    cell_out.fill = total_fill
+    cell_out.alignment = center
+    cell_out.border = thin_border
+
+    # ── Stream ──────────────────────────────────────────────────────────
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = 'attachment; filename="dept_stock_ledger.xlsx"'
+    wb.save(response)
+    return response
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# PDF EXPORT
+# ════════════════════════════════════════════════════════════════════════════
+
+@login_required
+def department_stock_ledger_export_pdf(request):
+    if not REPORTLAB_AVAILABLE:
+        return HttpResponse("reportlab not installed.", status=500)
+
+    filters = _parse_filters(request)
+    qs      = _build_queryset(request, filters)
+    totals  = _totals(qs)
+    company = _get_company(request)
+
+    web_color = company.Color
+    web_text = company.Text_Color
+
+    buffer  = io.BytesIO()
+    doc     = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        rightMargin=1.2*cm, leftMargin=1.2*cm,
+        topMargin=1.2*cm, bottomMargin=1.2*cm,
+    )
+
+    styles   = getSampleStyleSheet()
+    elements = []
+
+    # ── Styles ───────────────────────────────────────────────────────────
+    title_style = ParagraphStyle(
+        'title', parent=styles['Normal'],
+        fontSize=14, fontName='Helvetica-Bold',
+        alignment=TA_CENTER, textColor=colors.HexColor(web_color),
+        spaceAfter=2,
+    )
+    sub_style = ParagraphStyle(
+        'sub', parent=styles['Normal'],
+        fontSize=9, fontName='Helvetica',
+        alignment=TA_CENTER, textColor=colors.HexColor('#555555'),
+        spaceAfter=4,
+    )
+    report_title_style = ParagraphStyle(
+        'rtitle', parent=styles['Normal'],
+        fontSize=11, fontName='Helvetica-Bold',
+        alignment=TA_CENTER, textColor=colors.HexColor(web_color),
+        spaceAfter=4,
+    )
+    filter_style = ParagraphStyle(
+        'filter', parent=styles['Normal'],
+        fontSize=8, fontName='Helvetica-Oblique',
+        alignment=TA_LEFT, textColor=colors.HexColor('#444444'),
+        spaceAfter=2,
+    )
+
+    # ── Company header ───────────────────────────────────────────────────
+    elements.append(Paragraph(company.Company_Name if company else "Company", title_style))
+    addr_parts = []
+    if company:
+        if company.address:       addr_parts.append(company.address)
+        if company.contact_phone: addr_parts.append(f"Tel: {company.contact_phone}")
+        if company.email:         addr_parts.append(company.email)
+    if addr_parts:
+        elements.append(Paragraph("  |  ".join(addr_parts), sub_style))
+
+    elements.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#1F4E79')))
+    elements.append(Spacer(1, 4))
+    elements.append(Paragraph("DEPARTMENT STOCK LEDGER REPORT", report_title_style))
+    elements.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor('#2E75B6')))
+    elements.append(Spacer(1, 4))
+
+    # ── Filter info ──────────────────────────────────────────────────────
+    filter_parts = []
+    if filters['department']:
+        try:
+            name = Department.objects.get(pk=filters['department']).department_name
+            filter_parts.append(f"Department: {name}")
+        except: pass
+    if filters['store']:
+        try:
+            name = CompanyUnits.objects.get(pk=filters['store']).unit_name
+            filter_parts.append(f"Store: {name}")
+        except: pass
+    if filters['product']:
+        try:
+            name = ProductMaster.objects.get(pk=filters['product']).item_name
+            filter_parts.append(f"Product: {name}")
+        except: pass
+    if filters['date_from']:
+        filter_parts.append(f"From: {filters['date_from']}")
+    if filters['date_to']:
+        filter_parts.append(f"To: {filters['date_to']}")
+
+    elements.append(Paragraph(
+        f"<b>Filters:</b> {'  |  '.join(filter_parts) if filter_parts else 'None'}",
+        filter_style,
+    ))
+    elements.append(Paragraph(
+        f"<b>Generated:</b> {datetime.now().strftime('%d-%b-%Y  %H:%M')}   "
+        f"<b>Total Records:</b> {qs.count()}",
+        filter_style,
+    ))
+    elements.append(Spacer(1, 6))
+
+    # ── Table ────────────────────────────────────────────────────────────
+    col_widths_pdf = [1*cm, 4.5*cm, 4.5*cm, 5.5*cm, 6*cm, 2.8*cm, 2.8*cm]
+
+    table_data = [['#', 'Department', 'Store', 'Item', 'Description', 'Stock In', 'Stock Out']]
+
+    for i, entry in enumerate(qs, 1):
+        table_data.append([
+            str(i),
+            entry.department.department_name if entry.department else '',
+            entry.Store.unit_name            if entry.Store      else '',
+            entry.item.item_name             if entry.item       else '',
+            entry.description                or '',
+            f"{entry.Stock_In:,.2f}",
+            f"{entry.Stock_Out:,.2f}",
+        ])
+
+    # Footer row
+    table_data.append([
+        '', '', '', '', 'TOTAL',
+        f"{totals['total_in']:,.2f}",
+        f"{totals['total_out']:,.2f}",
+    ])
+
+    table = Table(table_data, colWidths=col_widths_pdf, repeatRows=1)
+
+    HEADER_BG  = colors.HexColor(web_color)
+    FOOTER_BG  = colors.HexColor('#E2EFDA')
+    ROW_ALT    = colors.HexColor('#F0F7FF')
+    GRID_COLOR = colors.HexColor('#BFBFBF')
+    TEXT_COLOR = colors.HexColor(web_text)
+
+    style_cmds = [
+        # Header
+        ('BACKGROUND',  (0,0), (-1,0),  HEADER_BG),
+        ('TEXTCOLOR',   (0,0), (-1,0),  TEXT_COLOR),
+        ('FONTNAME',    (0,0), (-1,0),  'Helvetica-Bold'),
+        ('FONTSIZE',    (0,0), (-1,0),  8),
+        ('ALIGN',       (0,0), (-1,0),  'CENTER'),
+        ('VALIGN',      (0,0), (-1,-1), 'MIDDLE'),
+        # Data
+        ('FONTNAME',    (0,1), (-1,-2), 'Helvetica'),
+        ('FONTSIZE',    (0,1), (-1,-2), 7.5),
+        ('ALIGN',       (0,1), (0,-1),  'CENTER'),   # # col
+        ('ALIGN',       (5,1), (6,-1),  'CENTER'),   # qty cols
+        ('ALIGN',       (1,1), (4,-1),  'LEFT'),
+        # Footer
+        ('BACKGROUND',  (0,-1), (-1,-1), FOOTER_BG),
+        ('FONTNAME',    (0,-1), (-1,-1), 'Helvetica-Bold'),
+        ('FONTSIZE',    (0,-1), (-1,-1), 8),
+        ('ALIGN',       (4,-1), (-1,-1), 'CENTER'),
+        # Grid
+        ('GRID',        (0,0), (-1,-1), 0.4, GRID_COLOR),
+        ('ROWBACKGROUNDS', (0,1), (-1,-2), [colors.white, ROW_ALT]),
+        # Padding
+        ('TOPPADDING',  (0,0), (-1,-1), 3),
+        ('BOTTOMPADDING',(0,0),(-1,-1), 3),
+        ('LEFTPADDING', (0,0), (-1,-1), 4),
+        ('RIGHTPADDING',(0,0), (-1,-1), 4),
+    ]
+    table.setStyle(TableStyle(style_cmds))
+    elements.append(table)
+
+    doc.build(elements)
+    buffer.seek(0)
+
+    response = HttpResponse(buffer, content_type='application/pdf')
+    response['Content-Disposition'] = 'attachment; filename="dept_stock_ledger.pdf"'
+    return response
