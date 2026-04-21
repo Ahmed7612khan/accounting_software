@@ -73,6 +73,7 @@
             </div>
           </div>
           <div class="invoice_resller_and_company_detail">
+
             <div class="left_side_reseller_detail">
               <div class="details">
 
@@ -107,27 +108,7 @@
                 </div>
 
 
-                <!-- <div class="invoice_number_input">
-                  <label for="">Invoice Type:</label>
-                  <select name="invoice_type" id="invoice_type_select_id" required>
-                    <option value="Purchase Invoice" selected>
-                      Purchase Invoice
-                    </option>
-                    <option value="Purchase Return Invoice">
-                      Purchase Return Invoice
-                    </option>
-                  </select>
-                </div> -->
-
-                <!-- <div class="Attachment">
-                    <label for="">Attachment</label>
-                    <input
-                      type="file"
-                      name="Attachment"
-                      id="attachment"
-                      
-                    />
-                  </div> -->
+    
 
                 <div class="account_number_input">
                   <label for="">Due Date:</label>
@@ -143,8 +124,23 @@
                 </div>
               </div>
             </div>
+
             <div class="left_side_reseller_detail">
               <div class="details">
+
+                <div class="invoice_number_input">
+                  <label for="">Tax A/C:</label>
+   
+                  <select name="tax_ac_id" id="tax_select" required>
+           
+                    {% for i in all_tax_Ac %}
+                    <option value="{{i.id}}" {% if forloop.counter == 1  %} selected {% endif %}> 
+                      {{i.Account_Name}} | {{i.Code}}
+                    </option>
+                    {% endfor %}
+                  </select>
+                </div>
+
                 <div class="sale_tax_type">
                   <label for="">Sale Tax Type</label>
                   <select class="common_select_change" name="sale_tax_type" id="sale_tax_type" required>
@@ -171,42 +167,32 @@
                   <input type="number" id="party_credits_day" name="credit_days" value="0">
                 </div>
 
-                <!-- <div class="invoice_number_input">
-                  <label for="">Gross Amount Total</label>
-                  <input type="text" value="0.0">
-                </div>
-
-                <div class="invoice_number_input">
-                  <label for="">Discount Amount Total</label>
-                  <input
-                    type="text"
-                    name="discount_amount"
-                    
-                  />
-                </div> -->
 
 
                 <div class="Terms">
                   <label for="">Terms</label>
                   <input type="number" id="party_payment_trem" name="Terms" value="0"/>
                 </div>
+                
+
+              </div>
+            </div>
+            
+
+            <div class="left_side_reseller_detail">
+              <div class="details" style="display: flex;">
+              
                 <div class="Comments">
                   <label for="">Comments</label>
                   <input type="text" name="Comments" />
                 </div>
 
 
-                <!-- <div class="account_number_input">
-                  <label for="">Sale Tax Amount Total</label>
-                  <input
-                    type="text"
-                    name="due_date"
-                    value="0.0"
-                    id="sale_tax_amount_total"
-                  />
-                </div> -->
               </div>
             </div>
+            
+        
+
           </div>
 
    
@@ -283,7 +269,7 @@
 
                       <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_1"  pattern="^\d*(\.\d{0,3})?$" data-rowid="1">
+                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_1"  pattern="^\d*(\.\d{0,3})?$" data-rowid="1" step="any">
                         </div>
                       </td>
 
@@ -297,7 +283,7 @@
                       <td>
                         <div class="qty_td">
                           <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_1"
-                            value="0"  pattern="^\d*(\.\d{0,3})?$"  data-rowid="1" />
+                            value="0"  pattern="^\d*(\.\d{0,3})?$"  data-rowid="1"  step="any"/>
                         </div>
                       </td>
 
@@ -559,7 +545,7 @@ let add_more_table = `
 
                    <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}">
+                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}"  step="any">
                         </div>
                       </td>
 
@@ -573,7 +559,7 @@ let add_more_table = `
                   <td>
                     <div class="qty_td">
                       <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_${length + 1}"
-                        value="0" pattern="^\\d*(\\.\\d{0,3})?$"   data-rowid="${length + 1}" />
+                        value="0" pattern="^\\d*(\\.\\d{0,3})?$"   data-rowid="${length + 1}"  step="any" />
                     </div>
                   </td>
 

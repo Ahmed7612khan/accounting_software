@@ -296,9 +296,9 @@
 
   /* opening balance row */
   .row-opening td {
-    background: var(--navy-pale) !important;
+    background: #868686 !important;
     font-weight: 700;
-    color: var(--text_color);
+    color: #ffffff;
     font-style: italic;
   }
   /* product total row */
@@ -631,6 +631,8 @@
                 <span class="type-badge type-pos"><i class="fa fa-cash-register"></i> POS</span>
               {% elif row.type == "Adjustment" %}
                 <span class="type-badge type-adjustment"><i class="fa fa-sliders-h"></i> Adjust</span>
+              {% elif row.type == "Depart Challan" %}
+              <span class="type-badge type-adjustment"><i class="fa fa-sliders-h"></i> Challan</span>
               {% else %}
                 <span class="type-badge type-adjustment">{{ row.type }}</span>
               {% endif %}

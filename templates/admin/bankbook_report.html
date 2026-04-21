@@ -1,0 +1,34 @@
+{% extends "admin/base_report.html" %}
+
+{% block extra_filters %}
+<div class="filter-group">
+  <label>Bank Account</label>
+  <select name="bank_account">
+    <option value="">— All Banks —</option>
+    {% for acc in bank_accounts %}
+      <option value="{{ acc.id }}" {% if selected_bank == acc.id|stringformat:"s" %}selected{% endif %}>
+        {{ acc.Account_Name }}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="filter-group">
+  <label>Voucher Code</label>
+  <input type="text"  placeholder="Code" name="voucher_code" value="{{voucher_code}}">
+</div>
+
+<div class="filter-group">
+  <label>Transaction Id</label>
+  <input type="text"  placeholder="Transaction Id" name="trans_id" value="{{trans_id}}">
+</div>
+
+{% endblock %}
+
+{% block pdf_url %}{% url 'bankbook_pdf' %}{% endblock %}
+{% block excel_url %}{% url 'bankbook_excel' %}{% endblock %}
+
+{% block voucher_code %}{{ txn.voucher.Bank_Voucher_code }}{% endblock %}
+{% block account_label %}Bank Account{% endblock %}
+
+

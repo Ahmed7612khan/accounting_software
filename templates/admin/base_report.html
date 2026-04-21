@@ -1,0 +1,500 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ report_type }} — {{ company.Company_Name|default:"Report" }}</title>
+<style>
+  :root {
+    --primary:  {{ company.Color|default:"#1a3c5e" }};
+    --text-col: {{ company.Text_Color|default:"#ffffff" }};
+    --accent:   {{ company.Color|default:"#1a3c5e" }}22; /* 13% opacity */
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #f0f2f5;
+    color: #222;
+    font-size: 13px;
+  }
+
+  /* ── Top Bar ── */
+  .top-bar {
+    background: var(--primary);
+    color: var(--text-col);
+    padding: 18px 28px 14px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+  .top-bar .company-info h1 { font-size: 20px; font-weight: 700; }
+  .top-bar .company-info p  { font-size: 11px; opacity: .85; margin-top: 3px; }
+  .top-bar .report-label    { text-align: right; }
+  .top-bar .report-label h2 { font-size: 16px; font-weight: 600; }
+  .top-bar .report-label p  { font-size: 11px; opacity: .85; }
+
+  /* ── Filter Panel ── */
+  .filter-panel {
+    background: #fff;
+    border-bottom: 3px solid var(--primary);
+    padding: 16px 28px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-end;
+        width: 280px;
+            height: fit-content;
+  }
+  .filter-panel .filter-group { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+  .filter-panel label { font-size: 11px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: .5px; }
+  .filter-panel input,
+  .filter-panel select {
+    border: 1.5px solid #ddd;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 13px;
+    outline: none;
+    transition: border .2s;
+    min-width: 150px;
+  }
+  .filter-panel input:focus,
+  .filter-panel select:focus { border-color: var(--primary); }
+  .btn {
+    padding: 8px 20px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    transition: opacity .2s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--primary); color: var(--text-col); }
+  .btn-success { background: #1e8449; color: #fff; }
+  .btn-danger  { background: #c0392b; color: #fff; }
+  .btn-excel   { background: #217346; color: #fff; }
+  .btn:hover   { opacity: .88; }
+
+  /* ── Summary Cards ── */
+  .summary-bar {
+        display: flex;
+    gap: 14px;
+    padding: 9px 0px;
+    flex-wrap: wrap;
+  }
+  .summary-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 14px 22px;
+    flex: 1;
+    min-width: 160px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    border-left: 4px solid var(--primary);
+  }
+  .summary-card .card-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 5px; }
+  .summary-card .card-value { font-size: 18px; font-weight: 700; color: var(--primary); }
+
+  /* ── Voucher Cards ── */
+  .voucher-list { 
+        display: flex;
+    flex-direction: column;
+    gap: 14px;
+   }
+
+  .voucher-card {
+    background: #fff;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,.07);
+    border: 1.5px solid var(--primary);
+  }
+
+  /* Cheque-style top strip */
+  .vc-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    background: var(--primary);
+    color: var(--text-col);
+    padding: 8px 16px;
+    gap: 14px;
+  }
+  .vc-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    text-transform: uppercase;
+  }
+  .badge-receipt { background: #1e8449; color: #fff; }
+  .badge-payment { background: #c0392b; color: #fff; }
+  .vc-header .voucher-no { font-size: 13px; font-weight: 600; }
+  .vc-header .voucher-no span { font-weight: 400; font-size: 11px; opacity: .8; }
+  .vc-date { font-size: 12px; text-align: right; }
+  .vc-date span { display: block; font-size: 10px; opacity: .8; }
+
+  /* Main body */
+  .vc-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid #eee;
+  }
+  .vc-section {
+    padding: 12px 16px;
+    border-right: 1px solid #eee;
+  }
+  .vc-section:last-child { border-right: none; }
+  .vc-section .sec-label {
+    font-size: 10px;
+    color: #999;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 3px;
+  }
+  .vc-section .sec-value {
+    font-size: 14px;
+    font-weight: 700;
+    color: #222;
+  }
+  .vc-section .sec-sub {
+    font-size: 11px;
+    color: #666;
+    margin-top: 2px;
+  }
+
+  /* Description row */
+  .vc-desc {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid #eee;
+    gap: 20px;
+    background: #fafafa;
+  }
+  .vc-desc .desc-text { font-size: 12px; color: #444; }
+  .vc-desc .cheque-info { font-size: 11px; color: #666; text-align: center; }
+  .vc-desc .cheque-info span { display: block; font-weight: 600; font-size: 12px; color: #333; }
+  .vc-amount-box {
+    text-align: center;
+    background: var(--accent);
+    border-radius: 8px;
+    padding: 6px 18px;
+    min-width: 120px;
+  }
+  .vc-amount-box .amt-label { font-size: 10px; color: #999; }
+  .vc-amount-box .amt-value { font-size: 16px; font-weight: 700; color: var(--primary); }
+
+  /* Signature row */
+  .vc-signatures {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    background: #f5f5f5;
+  }
+  .sig-box {
+    padding: 14px 16px 8px;
+    text-align: center;
+    border-right: 1px solid #e0e0e0;
+  }
+  .sig-box:last-child { border-right: none; }
+  .sig-line {
+    border-bottom: 1.5px solid #bbb;
+    height: 28px;
+    margin-bottom: 5px;
+  }
+  .sig-label { font-size: 10px; color: #888; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #999;
+        width: 700px;
+    background: #ffffff;
+  }
+  .empty-state svg { width: 64px; height: 64px; opacity: .3; margin-bottom: 14px; }
+  .empty-state p   { font-size: 16px; }
+
+  /* Print */
+  @media print {
+    .filter-panel, .btn-row { display: none !important; }
+    body { background: #fff; }
+    .top-bar { position: static; }
+    .voucher-card { break-inside: avoid; page-break-inside: avoid; }
+  }
+
+
+  .inner_contianer {
+    display: flex;
+    width: 1253px;
+    margin: 10px auto;
+        gap: 16px;
+          justify-content: center;
+}
+
+
+.form_grp_btn > a {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
+.form_grp_btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+
+@media screen and (max-width:1250px) {
+  .inner_contianer {
+    display: flex;
+    width: auto;
+  }
+}
+
+
+@media screen and (max-width:800px) {
+  .inner_contianer {
+    display: flex;
+    width: auto;
+    margin: 10px 10px;
+    gap: 16px;
+    justify-content: center;
+    flex-direction: column;
+}
+
+.filter-panel{
+
+  width: auto;
+}
+}
+
+
+</style>
+</head>
+<body>
+
+
+<div class="container">
+
+
+
+
+<!-- ── Top Bar ─────────────────────────────────────────────── -->
+<div class="top-bar">
+  <div class="company-info">
+    {% if company.logo %}
+      <img src="{{ company.logo.url }}" alt="Logo" style="height:38px; margin-bottom:6px; display:block;">
+    {% endif %}
+    <h1>{{ company.Company_Name|default:"Company Name" }}</h1>
+    <p>
+      {{ company.address|default:"" }}
+      {% if company.contact_phone %} &nbsp;|&nbsp; Tel: {{ company.contact_phone }} {% endif %}
+      {% if company.email %} &nbsp;|&nbsp; {{ company.email }} {% endif %}
+    </p>
+  </div>
+  <div class="report-label">
+    <h2>{{ report_type }}</h2>
+    {% if date_from and date_to %}
+      <p>{{ date_from }} &mdash; {{ date_to }}</p>
+    {% endif %}
+  </div>
+</div>
+
+
+<div class="inner_contianer">
+
+
+<!-- ── Filter Panel ─────────────────────────────────────────── -->
+<form method="GET" class="filter-panel">
+
+
+  <div class="filter-group">
+    <label>Reports List</label>
+    {% include 'admin/filter_select.html' %}
+  </div>
+
+  <div class="filter-group">
+    <label>Date From</label>
+    <input type="date" name="date_from" value="{{ date_from|default:'' }}">
+  </div>
+  <div class="filter-group">
+    <label>Date To</label>
+    <input type="date" name="date_to" value="{{ date_to|default:'' }}">
+  </div>
+
+  {% block extra_filters %}{% endblock %}
+
+  <div class="filter-group">
+    <label>Voucher Type</label>
+    <select name="voucher_method">
+      <option value="All" {% if voucher_method == "All" %}selected{% endif %}>All</option>
+      <option value="Receipt Voucher" {% if voucher_method == "Receipt Voucher" %}selected{% endif %}>Receipt Voucher</option>
+      <option value="Payment Voucher" {% if voucher_method == "Payment Voucher" %}selected{% endif %}>Payment Voucher</option>
+    </select>
+  </div>
+
+  <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
+    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+      <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.242 1.156a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z"/>
+    </svg>
+    Filter
+  </button>
+
+  <div class="form_grp_btn">
+
+
+    <a href="#"
+    class="btn btn-danger"
+    onclick="this.href = window.location.pathname.replace(/\/?$/, '/') + 'pdf/' + window.location.search">
+    ↓ PDF
+  </a>
+
+  <a href="#"
+    class="btn btn-excel"
+    onclick="this.href = window.location.pathname.replace(/\/?$/, '/') + 'excel/' + window.location.search">
+    ↓ Excel
+  </a>
+
+
+    </div>
+</form>
+
+<div class="body_content">
+
+
+<!-- ── Summary Cards ────────────────────────────────────────── -->
+{% if transactions %}
+<div class="summary-bar">
+  <div class="summary-card">
+    <div class="card-label">Total Vouchers</div>
+    <div class="card-value">{{ transactions|length }}</div>
+  </div>
+  <div class="summary-card" style="border-left-color:#1e8449">
+    <div class="card-label">Total Receipts</div>
+    <div class="card-value" style="color:#1e8449">
+      Rs.&nbsp;{{receipt_total}}
+    </div>
+  </div>
+  <div class="summary-card" style="border-left-color:#c0392b">
+    <div class="card-label">Total Payments</div>
+    <div class="card-value" style="color:#c0392b">{{payment_total}}</div>
+  </div>
+  <div class="summary-card">
+    <div class="card-label">Net Amount</div>
+    <div class="card-value">Rs.&nbsp;{{ total_amount }}</div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Voucher Cards ─────────────────────────────────────────── -->
+<div class="voucher-list">
+{% if transactions %}
+  {% for txn in transactions %}
+  {% with v=txn.voucher %}
+  <div class="voucher-card">
+
+    <!-- Header strip -->
+    <div class="vc-header">
+      <span class="vc-badge {% if v.Voucher_Method == 'Receipt Voucher' %}badge-receipt{% else %}badge-payment{% endif %}">
+        {% if v.Voucher_Method == "Receipt Voucher" %}RECEIPT{% else %}PAYMENT{% endif %}
+    </span>
+      <div class="voucher-no">
+        {% block voucher_code %}{{ v.cash_Voucher_code }}{% endblock %}
+        <span>Voucher No</span>
+      </div>
+      <div class="vc-date">
+        {{ v.Date|date:"d M Y" }}
+        <span>Date</span>
+      </div>
+    </div>
+
+    <!-- Account + Party -->
+    <div class="vc-body">
+      <div class="vc-section">
+        <div class="sec-label">{% block account_label %}Cash Account{% endblock %}</div>
+        <div class="sec-value">{{ v.Account.Account_Name|default:"—" }}</div>
+      </div>
+      <div class="vc-section">
+        <div class="sec-label">Party</div>
+        <div class="sec-value">{{ txn.account.Account_Name|default:"—" }}</div>
+        <div class="sec-sub">
+          {% if txn.account.Phone %}Tel: {{ txn.account.Phone }}{% endif %}
+          {% if txn.account.Address %}&nbsp;|&nbsp;{{ txn.account.Address|truncatechars:50 }}{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Description + Cheque + Amount -->
+    <div class="vc-desc">
+      <div class="desc-text">
+        <strong>Description:</strong> {{ txn.description|default:v.Description|default:"—" }}
+      </div>
+      {% if txn.ChequeNo %}
+      <div class="cheque-info">
+        Cheque No
+        <span>{{ txn.ChequeNo }}</span>
+        {{ txn.ChequeDate|date:"d M Y" }}
+      </div>
+      {% endif %}
+      <div class="vc-amount-box">
+        <div class="amt-label">Amount</div>
+        <div class="amt-value">Rs.&nbsp;{{ txn.amount }}</div>
+      </div>
+    </div>
+
+    <!-- Signatures -->
+    <div class="vc-signatures">
+      <div class="sig-box">
+        <div class="sig-line"></div>
+        <div class="sig-label">Prepared By</div>
+      </div>
+      <div class="sig-box">
+        <div class="sig-line"></div>
+        <div class="sig-label">Checked By</div>
+      </div>
+      <div class="sig-box">
+        <div class="sig-line"></div>
+        <div class="sig-label">Authorized Signature</div>
+      </div>
+    </div>
+
+  </div><!-- .voucher-card -->
+  {% endwith %}
+  {% endfor %}
+
+{% else %}
+  <div class="empty-state">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 16 16">
+      <path d="M4 0h5.5v1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h1V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2z"/>
+      <path d="M9.5 3V0l4 4H10a.5.5 0 0 1-.5-.5z"/>
+    </svg>
+    <p>Select a date range and click <strong>Filter</strong> to load vouchers.</p>
+  </div>
+{% endif %}
+</div>
+
+
+</div>
+
+</div>
+
+</div>
+
+
+</body>
+</html>

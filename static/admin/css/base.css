@@ -1592,6 +1592,31 @@ table#change-history tbody th {
 }
 
 
+.voucher_export_btn > a {
+    display: flex;
+    align-items: center;
+    padding: 5px 14px;
+    border-radius: 3px;
+}
+
+.voucher_export_btn {
+    display: flex;
+    gap: 8px;
+}
+
+a.pdf_vc_btn {
+    background: #d1283e;
+    color: white !important;
+    font-weight: bold;
+}
+
+a.excel_vc_btn {
+    background: #0d7200;
+    color: white !important;
+    font-weight: bold;
+}
+
+
 .my-btn-success {
     background: #44b500;
     color: white !important;

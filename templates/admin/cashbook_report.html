@@ -1,0 +1,26 @@
+{% extends "admin/base_report.html" %}
+
+{% block extra_filters %}
+{# No extra filters needed for Cash Book — date + type is sufficient #}
+
+<div class="filter-group">
+  <label>Voucher Code</label>
+  <input type="text"  placeholder="Code" name="voucher_code" value="{{voucher_code}}">
+</div>
+
+<div class="filter-group">
+  <label>Transaction Id</label>
+  <input type="text"  placeholder="Transaction Id" name="trans_id" value="{{trans_id}}">
+</div>
+
+
+
+
+{% endblock %}
+
+{% block pdf_url %}{% url 'cashbook_pdf' %}{% endblock %}
+{% block excel_url %}{% url 'cashbook_excel' %}{% endblock %}
+
+{% block voucher_code %}{{ txn.voucher.cash_Voucher_code }}{% endblock %}
+{% block account_label %}Cash Account{% endblock %}
+

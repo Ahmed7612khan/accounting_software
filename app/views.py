@@ -32,6 +32,7 @@ from app.cron import my_scheduled_job , my_scheduled_job_payment
 # Add these imports at the top if not already present
 from django.db.models import Sum, Q, F, Value, DecimalField, Case, When, OuterRef, Subquery
 from decimal import Decimal
+
 from django.template.loader import render_to_string
 from xhtml2pdf import pisa
 import io
@@ -40,6 +41,9 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from django.db import transaction
+
+
+
 
 def home(request):
     return render(request , 'app/index.html')
@@ -1297,13 +1301,13 @@ def adjustment_invoice_view(request, adjustment_id):
     """View to display adjustment invoice in HTML format"""
     try:
         # Get the adjustment invoice
-        adjustment = get_object_or_404(AdjustmentInvoice, id=adjustment_id)
+        adjustment = data_filter_user_wise(request, AdjustmentInvoice , id=adjustment_id).get(id=adjustment_id)
         
         # Get company details (assuming single company)
-        company = Company.objects.first()
+        company = data_filter_user_wise(request , Company).first()
         
         # Get adjustment details
-        adjustment_details = AdjustmentDetail.objects.filter(adjustment=adjustment)
+        adjustment_details = data_filter_user_wise(request , AdjustmentDetail , adjustment=adjustment)
         
         # Calculate totals
         context = {
@@ -1833,7 +1837,7 @@ def calculate_account_debit_credit(account, open_accounts, from_date=None ,  as_
 
     if with_oc: 
         total_closing_balance = total_opening_balance + total_debit - total_credit
-        return  abs(total_opening_balance),  abs(total_debit),  abs(total_credit), total_closing_balance
+        return  total_opening_balance,  total_debit,  total_credit, total_closing_balance
     else:
         balance = total_debit - total_credit
         if balance >= 0:
@@ -1842,7 +1846,6 @@ def calculate_account_debit_credit(account, open_accounts, from_date=None ,  as_
         else:
             total_debit = 0
             total_credit = abs(balance)
-
         return 0 , total_debit, total_credit, 0
 
 
@@ -1913,7 +1916,7 @@ def calculate_open_account_debit_credit(open_account=None, from_date=None, as_of
 
     if with_oc: 
         return (
-            float(abs(opening_balance)),
+            float(opening_balance),
             float(data['period_debit']),
             float(data['period_credit']),
             float(closing_balance)
@@ -2111,7 +2114,7 @@ def stock_calculate_account_debit_credit(account, open_accounts, from_date=None 
 
     if with_oc: 
         total_closing_balance = total_opening_balance + total_debit - total_credit
-        return  abs(total_opening_balance),  abs(total_debit),  abs(total_credit), total_closing_balance
+        return  float(total_opening_balance),  total_debit,  total_credit, total_closing_balance
     else:
         balance = total_debit - total_credit
         if balance >= 0:
@@ -2122,7 +2125,7 @@ def stock_calculate_account_debit_credit(account, open_accounts, from_date=None 
             total_credit = abs(balance)
 
         total_closing_balance = total_opening_balance + total_debit - total_credit
-        return abs(total_opening_balance) , total_debit, total_credit, total_closing_balance
+        return float(total_opening_balance)  , total_debit, total_credit, total_closing_balance
 
 
 
@@ -2175,13 +2178,13 @@ def stock_calculate_open_account_debit_credit(open_account=None, from_date=None,
     if create_opening_for == "All":
         total_direct_opening_bal = all_prod_balance.aggregate(total_direct_opening_bal=Coalesce(Sum('Opening_Balance'), Value(0)))
         opening_balance = (
-            total_direct_opening_bal['total_direct_opening_bal']
+            float(total_direct_opening_bal['total_direct_opening_bal'])
             + data['opening_debit']
             - data['opening_credit']
         )
     else:
         opening_balance = (
-            open_account.Opening_Balance
+            float(open_account.Opening_Balance)
             + data['opening_debit']
             - data['opening_credit']
         )
@@ -2195,14 +2198,14 @@ def stock_calculate_open_account_debit_credit(open_account=None, from_date=None,
 
     if with_oc: 
         return (
-            float(abs(opening_balance)),
+            float(opening_balance),
             float(data['period_debit']),
             float(data['period_credit']),
             float(closing_balance)
         )
     else:
         if create_opening_for == "All":
-            return float(abs(opening_balance)), float(data['period_debit']), float(data['period_credit']), float(closing_balance)
+            return float(opening_balance), float(data['period_debit']), float(data['period_credit']), float(closing_balance)
         else:
             balance = data['period_debit'] - data['period_credit']
             if balance >= 0:
@@ -2212,7 +2215,7 @@ def stock_calculate_open_account_debit_credit(open_account=None, from_date=None,
                 total_debit = 0
                 total_credit = abs(balance)
 
-            return float(abs(opening_balance)) , total_debit, total_credit, float(closing_balance)
+            return float(opening_balance) , total_debit, total_credit, float(closing_balance)
     
 
 
@@ -3507,6 +3510,7 @@ def purchaseinvoice_add(request):
                     vendor_id = request.POST.get('vendor_id')
                     due_date = request.POST.get('due_date')
                     invoice_date = request.POST.get('invoice_date')
+                    tax_ac_id = request.POST.get('tax_ac_id')
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days =  float(request.POST.get('credit_days' , 0))
@@ -3526,25 +3530,34 @@ def purchaseinvoice_add(request):
 
 
                     try:
-                        get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
+                        get_party = data_filter_user_wise(request , OpenAccount , id=vendor_id , Status="Active").get(id=vendor_id , Status="Active")
                     except:
                         messages.error(request , 'Party Not Found!')
                         return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
                     
-
                     try:
-                        get_purchase = OpenAccount.objects.get(id=purchase_ac_id , Status="Active")
+                        get_purchase = data_filter_user_wise(request , OpenAccount , id=purchase_ac_id , Status="Active").get(id=purchase_ac_id , Status="Active")
+
                     except:
                         messages.error(request , 'Purchase A/C Not Found!')
                         return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
                     
-                
+
+                    try:
+                        get_tax_acc = data_filter_user_wise(request , OpenAccount , id=tax_ac_id , Status="Active").get(id=tax_ac_id , Status="Active")
+                    except:
+                        messages.error(request , 'Tax A/C Not Found!')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                    
+
+
                     invoice_created =  PurchaseInvoice.objects.create(
                         user=request.user,
                         branche=get_user.branche,
                         Voucher_Number=invoice_number,
                         Purchase_Ac=get_purchase,
                         Party=get_party,
+                        Purchase_Tax_Ac=get_tax_acc,
                         Sale_Tax_type=sale_tax_type,
                         invoice_date=invoice_date,
                         invoice_due_date=due_date,
@@ -3610,7 +3623,8 @@ def purchaseinvoice_add(request):
                             return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
                         
             
-                    PurchaseInvoice.objects.get(id=invoice_created.id).save()
+                  
+                    data_filter_user_wise(request, PurchaseInvoice , id=invoice_created.id).get(id=invoice_created.id).save()
                     messages.success(request , 'Purchase Invoice Successfully Created')
 
                     _save = request.POST.get('_save','')
@@ -3649,7 +3663,7 @@ def purchaseinvoice_update(request , id):
                 with transaction.atomic():
 
                     try:
-                        get_invoice =  PurchaseInvoice.objects.get(id=id)
+                        get_invoice =  data_filter_user_wise(request, PurchaseInvoice , id=id).get(id=id)
                     except:
                         messages.error(request , f'Inovice {id} is Not Found')
                         return redirect(f'/app/purchaseinvoice/')
@@ -3675,6 +3689,7 @@ def purchaseinvoice_update(request , id):
                     vendor_id = request.POST.get('vendor_id')
                     due_date = request.POST.get('due_date')
                     invoice_date = request.POST.get('invoice_date')
+                    tax_ac_id = request.POST.get('tax_ac_id')
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days = request.POST.get('credit_days' , 0)
@@ -3695,18 +3710,24 @@ def purchaseinvoice_update(request , id):
 
 
                     try:
-                        get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
+                        get_party = data_filter_user_wise(request , OpenAccount , id=vendor_id , Status="Active").get(id=vendor_id , Status="Active")
                     except:
                         messages.error(request , 'Party Not Found!')
                         return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
                     
                     
                     try:
-                        get_purchase = OpenAccount.objects.get(id=purchase_ac_id , Status="Active")
+                        get_purchase = data_filter_user_wise(request , OpenAccount , id=purchase_ac_id , Status="Active").get(id=purchase_ac_id , Status="Active")
                     except:
                         messages.error(request , 'Purchase A/C Not Found!')
-                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                        return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
                     
+                    try:
+                        get_tax_acc = data_filter_user_wise(request , OpenAccount , id=tax_ac_id , Status="Active").get(id=tax_ac_id , Status="Active")
+                    except:
+                        messages.error(request , 'Tax A/C Not Found!')
+                        return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
+
 
                     if attachment:
                         fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
@@ -3714,23 +3735,25 @@ def purchaseinvoice_update(request , id):
                         attachment = f"app/attachmnt/{filename}"
                     else:
                         attachment = get_invoice.Attachment
-                
-                    invoice_created = data_filter_user_wise(request , PurchaseInvoice , id=id).update(
-                        Purchase_Ac=get_purchase,
-                        Party=get_party,
-                        Sale_Tax_type=sale_tax_type,
-                        invoice_date=invoice_date,
-                        invoice_due_date=due_date,
-                        GST=gst,
-                        Credit_days=credit_days,
-                        Terms=Terms,
-                        Comments=Comments,
-                        Attachment=attachment
-                    )
+
+
+                    get_invoice.Purchase_Ac = get_purchase
+                    get_invoice.Party = get_party
+                    get_invoice.Purchase_Tax_Ac=get_tax_acc
+                    get_invoice.Sale_Tax_type = sale_tax_type
+                    get_invoice.invoice_date = invoice_date
+                    get_invoice.invoice_due_date = due_date
+                    get_invoice.GST = gst
+                    get_invoice.Credit_days = credit_days
+                    get_invoice.Terms = Terms
+                    get_invoice.Comments = Comments
+                    get_invoice.Attachment = attachment
+
+                    get_invoice.save()
 
 
                     try:
-                        new_get_invoice =  PurchaseInvoice.objects.get(id=id)
+                        new_get_invoice =  data_filter_user_wise(request , PurchaseInvoice , id=id).get(id=id)
                     except:
                         messages.error(request , f'Inovice {id} is Not Found')
                         return redirect(f'/app/purchaseinvoice/')
@@ -3749,8 +3772,8 @@ def purchaseinvoice_update(request , id):
                     for pid , did , st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , fillvalue=None):
                         
                             try:
-                                get_item = ProductMaster.objects.get(id=pd , status="Active")
-                                get_store = CompanyUnits.objects.get(id=st)
+                                get_item = data_filter_user_wise(request, ProductMaster, id=pd , status="Active").get(id=pd , status="Active")
+                                get_store = data_filter_user_wise(request , CompanyUnits , id=st).get(id=st)
 
                                 if pid not in del_row:
                                     iqty = float("{0:.3f}".format(float(q1)))
@@ -3770,7 +3793,7 @@ def purchaseinvoice_update(request , id):
                                         items_sec_uom = None
 
                                     try:
-                                        get_old_item = PurchaseInvoiceItem.objects.get(id=pid, inovice=get_invoice)
+                                        get_old_item = data_filter_user_wise(request , PurchaseInvoiceItem , id=pid, inovice=get_invoice).get(id=pid, inovice=get_invoice)
                                     except:
                                         get_old_item = None
 
@@ -3797,7 +3820,8 @@ def purchaseinvoice_update(request , id):
                                     )
 
 
-                                    update_item.save()
+                                    # data_filter_user_wise(request , PurchaseInvoiceItem , id=pid, inovice=get_invoice,).get(id=pid,  inovice=get_invoice,).save()
+
 
                                     if create_item == True:
                                         log_action(
@@ -3819,14 +3843,14 @@ def purchaseinvoice_update(request , id):
 
                                 else:
                                     try:
-                                        get_del_item_obj = PurchaseInvoiceItem.objects.get(id=pid, inovice=get_invoice)
+                                        get_del_item_obj = data_filter_user_wise(request, PurchaseInvoiceItem , id=pid, inovice=get_invoice).get(id=pid, inovice=get_invoice)
                                         log_action(
                                             user=request.user,
                                             obj=get_del_item_obj,
                                             action_flag=DELETION,
                                             message=f"Deleted {get_del_item_obj.Product.item_name} | {get_del_item_obj.inovice.Voucher_Number}",
                                         )
-                                        PurchaseInvoiceItem.objects.filter(id=pid, inovice=get_invoice).delete()
+                                        data_filter_user_wise(request , PurchaseInvoiceItem , id=pid, inovice=get_invoice).delete()
                                     except:
                                         pass
                                     
@@ -3839,7 +3863,7 @@ def purchaseinvoice_update(request , id):
                         
                     
 
-                    PurchaseInvoice.objects.get(id=id).save()
+                    data_filter_user_wise(request, PurchaseInvoice , id=id).get(id=id).save()
 
                     _save = request.POST.get('_save','')
                     _addanother = request.POST.get('_addanother','')
@@ -3902,6 +3926,9 @@ def saleinvoice_add(request):
                     vendor_id = request.POST.get('vendor_id')
                     due_date = request.POST.get('due_date')
                     invoice_date = request.POST.get('invoice_date')
+
+                    tax_ac_id = request.POST.get('tax_ac_id')
+
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days =  float(request.POST.get('credit_days' , 0))
@@ -3925,17 +3952,24 @@ def saleinvoice_add(request):
                     sale_tax_per = request.POST.getlist('sale_tax_per')
 
 
-                    try:
-                        get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
+                    try: 
+                        get_party = data_filter_user_wise(request, OpenAccount , id=vendor_id , Status="Active").get(id=vendor_id , Status="Active")
                     except:
                         messages.error(request , 'Party Not Found!')
                         return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
                 
 
                     try:
-                        sale_ac_id = OpenAccount.objects.get(id=sale_ac_id , Status="Active")
+                        sale_ac_id = data_filter_user_wise(request, OpenAccount , id=sale_ac_id , Status="Active").get(id=sale_ac_id , Status="Active")
                     except:
                         messages.error(request , 'Sale A/C Not Found!')
+                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+
+                    
+                    try:
+                        tax_ac_id = data_filter_user_wise(request, OpenAccount , id=tax_ac_id , Status="Active").get(id=tax_ac_id , Status="Active")
+                    except:
+                        messages.error(request , 'Tax A/C Not Found!')
                         return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
                     
 
@@ -3949,7 +3983,6 @@ def saleinvoice_add(request):
                     except:
                         get_courier = None
                     
-                    
                 
                     invoice_created =  SaleInvoice.objects.create(
                         user=request.user,
@@ -3957,6 +3990,7 @@ def saleinvoice_add(request):
                         Voucher_Number=invoice_number,
                         Sale_Ac=sale_ac_id, 
                         Party=get_party,
+                        Sale_Tax_Ac=tax_ac_id,
                         DELIVERY_RIDER=get_courier,
                         Api_Sp_Type=service_type_id,
                         destination=get_destination,
@@ -3983,8 +4017,8 @@ def saleinvoice_add(request):
 
                     for st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per):
                         try:
-                            get_item = ProductMaster.objects.get(id=pd , status="Active")
-                            get_store = CompanyUnits.objects.get(id=st)
+                            get_item = data_filter_user_wise(request , ProductMaster , id=pd , status="Active").get(id=pd , status="Active")
+                            get_store = data_filter_user_wise(request, CompanyUnits , id=st).get(id=st)
                         
                             iqty = float("{0:.3f}".format(float(q1)))
                             iqty2 = float("{0:.3f}".format(float(q2)))
@@ -4031,7 +4065,8 @@ def saleinvoice_add(request):
                         
                         
                     
-                    SaleInvoice.objects.get(id=invoice_created.id).save()
+                    data_filter_user_wise(request, SaleInvoice , id=invoice_created.id).get(id=invoice_created.id).save()
+
                     messages.success(request , 'Sale Invoice Successfully Created')
 
                     _save = request.POST.get('_save','')
@@ -4073,7 +4108,7 @@ def saleinvoice_update(request , id):
                 with transaction.atomic():
 
                     try:
-                        get_invoice =  SaleInvoice.objects.get(id=id)
+                        get_invoice =  data_filter_user_wise(request , SaleInvoice , id=id).get(id=id)
                     except:
                         messages.error(request , f'Inovice {id} is Not Found')
                         return redirect(f'/app/saleinvoice/')
@@ -4099,6 +4134,9 @@ def saleinvoice_update(request , id):
                     vendor_id = request.POST.get('vendor_id')
                     due_date = request.POST.get('due_date')
                     invoice_date = request.POST.get('invoice_date')
+
+                    tax_ac_id = request.POST.get('tax_ac_id')
+
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days =  float(request.POST.get('credit_days' , 0))
@@ -4125,16 +4163,23 @@ def saleinvoice_update(request , id):
 
 
                     try:
-                        get_party = OpenAccount.objects.get(id=vendor_id , Status="Active")
+                        get_party = data_filter_user_wise(request, OpenAccount , id=vendor_id , Status="Active").get(id=vendor_id , Status="Active")
                     except:
                         messages.error(request , 'Party Not Found!')
                         return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
                     
                     try:
-                        sale_ac_id = OpenAccount.objects.get(id=sale_ac_id , Status="Active")
+                        sale_ac_id = data_filter_user_wise(request, OpenAccount , id=sale_ac_id , Status="Active").get(id=sale_ac_id , Status="Active")
                     except:
                         messages.error(request , 'Sale A/C Not Found!')
-                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+                        return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
+                    
+
+                    try:
+                        tax_ac_id = data_filter_user_wise(request, OpenAccount , id=tax_ac_id , Status="Active").get(id=tax_ac_id , Status="Active")
+                    except:
+                        messages.error(request , 'Tax A/C Not Found!')
+                        return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
                     
                     
                     if attachment:
@@ -4156,26 +4201,27 @@ def saleinvoice_update(request , id):
                         get_courier = None
 
 
-                    invoice_created = data_filter_user_wise(request , SaleInvoice , id=id).update(
-                        Sale_Ac=sale_ac_id, 
-                        Party=get_party,
-                        DELIVERY_RIDER=get_courier,
-                        Api_Sp_Type=service_type_id,
-                        destination=get_destination,
-                        Api_Tracking_No=api_cn,
-                        Sale_Tax_type=sale_tax_type,
-                        invoice_date=invoice_date,
-                        invoice_due_date=due_date,
-                        GST=gst,
-                        Credit_days=credit_days,
-                        Terms=Terms,
-                        Comments=Comments,
-                        Attachment=attachment
-                    )
+                    get_invoice.Sale_Ac = sale_ac_id
+                    get_invoice.Sale_Tax_Ac = tax_ac_id
+                    get_invoice.Party = get_party
+                    get_invoice.DELIVERY_RIDER = get_courier
+                    get_invoice.Api_Sp_Type = service_type_id
+                    get_invoice.destination = get_destination
+                    get_invoice.Api_Tracking_No = api_cn
+                    get_invoice.Sale_Tax_type = sale_tax_type
+                    get_invoice.invoice_date = invoice_date
+                    get_invoice.invoice_due_date = due_date
+                    get_invoice.GST = gst
+                    get_invoice.Credit_days = credit_days
+                    get_invoice.Terms = Terms
+                    get_invoice.Comments = Comments
+                    get_invoice.Attachment = attachment
+
+                    get_invoice.save()
 
 
                     try:
-                        new_get_invoice =  SaleInvoice.objects.get(id=id)
+                        new_get_invoice =  data_filter_user_wise(request , SaleInvoice , id=id).get(id=id)
                     except:
                         messages.error(request , f'Inovice {id} is Not Found')
                         return redirect(f'/app/saleinvoice/')
@@ -4194,8 +4240,8 @@ def saleinvoice_update(request , id):
                     for pid , did , st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , fillvalue=None):
                         
                             try:
-                                get_item = ProductMaster.objects.get(id=pd , status="Active")
-                                get_store = CompanyUnits.objects.get(id=st)
+                                get_item = data_filter_user_wise(request, ProductMaster , id=pd , status="Active").get(id=pd , status="Active")
+                                get_store = data_filter_user_wise(request, CompanyUnits , id=st).get(id=st)
 
                                 if pid not in del_row:
                                     iqty = float("{0:.3f}".format(float(q1)))
@@ -4210,7 +4256,7 @@ def saleinvoice_update(request , id):
                                         items_sec_uom = None
 
                                     try:
-                                        get_old_item = SaleInvoiceItem.objects.get(id=pid, inovice=get_invoice)
+                                        get_old_item = data_filter_user_wise(request, SaleInvoiceItem , id=pid, inovice=get_invoice).get(id=pid, inovice=get_invoice)
                                     except:
                                         get_old_item = None
 
@@ -4248,7 +4294,10 @@ def saleinvoice_update(request , id):
 
                                         )
 
-                                        update_item.save()
+                                        # update_item.save()
+
+                                        # data_filter_user_wise(request , SaleInvoiceItem , id=pid, inovice=get_invoice).get(id=pid, inovice=get_invoice).save()
+
 
                                         if create_item == True:
                                             log_action(
@@ -4276,14 +4325,14 @@ def saleinvoice_update(request , id):
 
                                 else:
                                     try:
-                                        get_del_item_obj = SaleInvoiceItem.objects.get(id=pid, inovice=get_invoice)
+                                        get_del_item_obj = data_filter_user_wise(request, SaleInvoiceItem , id=pid, inovice=get_invoice).get(id=pid, inovice=get_invoice)
                                         log_action(
                                             user=request.user,
                                             obj=get_del_item_obj,
                                             action_flag=DELETION,
                                             message=f"Deleted {get_del_item_obj.Product.item_name} | {get_del_item_obj.inovice.Voucher_Number}",
                                         )
-                                        SaleInvoiceItem.objects.filter(id=pid, inovice=get_invoice).delete()
+                                        data_filter_user_wise(request, SaleInvoiceItem , id=pid, inovice=get_invoice).delete()
                                     except:
                                         pass
                                     # StockLadger.objects.filter(voucher_id=pid).delete()
@@ -4296,7 +4345,7 @@ def saleinvoice_update(request , id):
                     
 
 
-                    SaleInvoice.objects.get(id=get_invoice.id).save()
+                    data_filter_user_wise(request , SaleInvoice , id=get_invoice.id).get(id=get_invoice.id).save()
                     messages.success(request , 'Sale Invoice Successfully Updated')
 
 
@@ -4528,18 +4577,17 @@ def internal_challan_update(request, pk):
                     # Store old values for logging
                     old_challan = data_filter_user_wise(request, InternalChallan, id=pk).get(id=pk)
 
-                    # Update Challan Header
-                    updated_count = data_filter_user_wise(request, InternalChallan, id=pk).update(
-                        user=request.user,
-                        branche=get_user.branche,
-                        transfer_type=trans_type,
-                        department=department,
-                        Store=store,
-                        Refrance_No=refrance_no,
-                        date=invoice_date,
-                        comment=Comments,
-                        Attachment=attachment
-                    )
+
+                    get_challan.transfer_type = trans_type
+                    get_challan.department = department
+                    get_challan.Store = store
+                    get_challan.Refrance_No = refrance_no
+                    get_challan.date = invoice_date
+                    get_challan.comment = Comments
+                    get_challan.Attachment = attachment
+
+                    get_challan.save()
+
 
                     # Get updated challan for logging
                     try:
@@ -4621,7 +4669,10 @@ def internal_challan_update(request, pk):
                                         }
                                     )
 
-                                    update_item.save()
+                                    # update_item.save()
+
+
+                                    # data_filter_user_wise(request , InternalChallanLineItem , id=lid, challan=get_challan).get(id=lid,  challan=get_challan).save()
 
                                     if created:
                                         log_action(
@@ -6268,6 +6319,11 @@ def _get_voucher_url(entry):
                 lambda o: getattr(o.adjustment, "Code", "—"),
                 lambda o: f"/app/stockadjustment/{o.adjustment_id}/change/",
             ),
+
+            "InternalChallanLineItem": (
+                lambda o: getattr(o.challan, "Code", "—"),
+                lambda o: f"/app/internalchallanlineitem/{o.challan.id}/change/",
+            ),
         }
 
         if model_name in model_map:
@@ -6295,6 +6351,7 @@ def _determine_type(entry):
             "SaleInvoiceItem":     "Sale",
             "POSInvoiceItem":      "POS Sale",
             "StockAdjustmentItem": "Adjustment",
+            "InternalChallanLineItem": "Depart Challan"
         }
         # Further refine by invoice type if available
         voucher = entry.voucher
@@ -6306,6 +6363,12 @@ def _determine_type(entry):
             inv_type = getattr(voucher.inovice, "Invoice_Type", "")
             if "RETURN" in inv_type.upper():
                 return "Purchase Return"
+            
+        if model_name == "InternalChallanLineItem" and voucher:
+            inv_type = getattr(voucher.challan, "Voucher", "")
+            if "Receive" in inv_type.upper():
+                return "Receive"
+            
         return type_map.get(model_name, model_name)
     except Exception:
         return "—"
@@ -7389,3 +7452,1017 @@ def department_stock_ledger_export_pdf(request):
     response = HttpResponse(buffer, content_type='application/pdf')
     response['Content-Disposition'] = 'attachment; filename="dept_stock_ledger.pdf"'
     return response
+
+
+
+
+
+
+
+# cash bank report function 
+
+
+
+import io
+from decimal import Decimal
+from django.utils.dateparse import parse_date
+
+# ReportLab
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.units import mm, cm
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+    HRFlowable, KeepTogether, PageBreak
+)
+from reportlab.platypus.flowables import HRFlowable
+from reportlab.pdfgen import canvas as rl_canvas
+
+# openpyxl
+import openpyxl
+from openpyxl.styles import (
+    Font, PatternFill, Alignment, Border, Side, numbers
+)
+from openpyxl.utils import get_column_letter
+
+
+
+
+# ---------------------------------------------------------------------------
+# Helper: hex → reportlab Color
+# ---------------------------------------------------------------------------
+
+def hex_to_rl_color(hex_color, fallback_r=0, fallback_g=0, fallback_b=0):
+    """Convert #RRGGBB hex to a ReportLab Color."""
+    try:
+        h = hex_color.lstrip('#')
+        if len(h) == 3:
+            h = ''.join(c * 2 for c in h)
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return colors.Color(r / 255, g / 255, b / 255)
+    except Exception:
+        return colors.Color(fallback_r, fallback_g, fallback_b)
+
+
+def hex_to_xlsx_argb(hex_color, fallback='FF000000'):
+    """Convert #RRGGBB to ARGB string for openpyxl."""
+    try:
+        h = hex_color.lstrip('#')
+        if len(h) == 3:
+            h = ''.join(c * 2 for c in h)
+        return 'FF' + h.upper()
+    except Exception:
+        return fallback
+
+
+# ---------------------------------------------------------------------------
+# Helper: get company from request
+# ---------------------------------------------------------------------------
+
+def get_company(request):
+    try:
+        from app.models import Employee
+        emp = Employee.objects.get(user=request.user)
+        if emp.branche and emp.branche.Branch_Company:
+            return emp.branche.Branch_Company
+    except Exception:
+        pass
+    try:
+        return Company.objects.first()
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Helper: build queryset for CashBook / BankBook report
+# ---------------------------------------------------------------------------
+
+def _build_cashbook_qs(request, date_from, date_to, voucher_method , voucher_code , tranc_id):
+    """Return filtered CashVoucherTransaction queryset."""
+    qs = data_filter_user_wise(request, CashVoucherTransaction)
+
+    if voucher_code:
+        qs = qs.filter(voucher__cash_Voucher_code=voucher_code)
+
+    if tranc_id:
+        qs = qs.filter(id=tranc_id)
+
+    if date_from:
+        qs = qs.filter(voucher__Date__gte=date_from)
+    if date_to:
+        qs = qs.filter(voucher__Date__lte=date_to)
+    if voucher_method and voucher_method != 'All':
+        qs = qs.filter(voucher__Voucher_Method=voucher_method)
+
+    return qs.select_related('voucher', 'voucher__Account', 'account').order_by('voucher__Date', 'voucher__id')
+
+
+def _build_bankbook_qs(request, date_from, date_to, voucher_method, bank_account_id , voucher_code , tranc_id):
+    """Return filtered BankVoucherTransaction queryset."""
+    qs = data_filter_user_wise(request, BankVoucherTransaction)
+    if voucher_code:
+        qs = qs.filter(voucher__Bank_Voucher_code=voucher_code)
+    if tranc_id:
+        qs = qs.filter(id=tranc_id)
+
+    if date_from:
+        qs = qs.filter(voucher__Date__gte=date_from)
+    if date_to:
+        qs = qs.filter(voucher__Date__lte=date_to)
+    if voucher_method and voucher_method != 'All':
+        qs = qs.filter(voucher__Voucher_Method=voucher_method)
+    if bank_account_id:
+        qs = qs.filter(voucher__Account__id=bank_account_id)
+    return qs.select_related('voucher', 'voucher__Account', 'account').order_by('voucher__Date', 'voucher__id')
+
+
+# ---------------------------------------------------------------------------
+# HTML Report Views
+# ---------------------------------------------------------------------------
+
+@login_required
+def cashbook_report(request):
+    """CashBook HTML report view with filters."""
+    company = get_company(request)
+    
+    date_from = request.GET.get('date_from')
+    date_to   = request.GET.get('date_to')
+    voucher_method = request.GET.get('voucher_method', 'All')  # All / Receipt Voucher / Payment Voucher
+    voucher_code = request.GET.get('voucher_code' , "")
+    trans_id = request.GET.get('trans_id' , "")
+
+    transactions = []
+    # total_amount = Decimal('0.00')
+
+    if date_from or date_to or voucher_method != "All"  or voucher_code or trans_id:
+        qs = _build_cashbook_qs(request, date_from, date_to, voucher_method , voucher_code , trans_id)
+        transactions = list(qs)
+        # total_amount = qs.aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
+
+    
+    receipt_total = sum(
+        t.amount for t in transactions
+        if t.voucher.Voucher_Method == 'Receipt Voucher'
+    )
+    payment_total = sum(
+        t.amount for t in transactions
+        if t.voucher.Voucher_Method == 'Payment Voucher'
+    )
+
+    total_amount = receipt_total - payment_total
+
+    context = {
+        'report_type': 'Cash Book',
+        'company': company,
+        'transactions': transactions,
+        'total_amount': total_amount,
+        'receipt_total':receipt_total,
+        'payment_total':payment_total,
+        'date_from': date_from,
+        'date_to': date_to,
+        'voucher_method': voucher_method,
+        'voucher_code':voucher_code,
+        'trans_id':trans_id
+    }
+    return render(request, 'admin/cashbook_report.html', context)
+
+
+@login_required
+def bankbook_report(request):
+    """BankBook HTML report view with filters."""
+    company  = get_company(request)
+    
+    date_from      = request.GET.get('date_from')
+    date_to        = request.GET.get('date_to')
+    voucher_method = request.GET.get('voucher_method', 'All')
+    bank_account_id = request.GET.get('bank_account')
+    voucher_code = request.GET.get('voucher_code' , "")
+    trans_id = request.GET.get('trans_id' , "")
+    
+
+    # Bank accounts dropdown — accounts linked to BankBook vouchers
+    bank_accounts = data_filter_user_wise(request, OpenAccount).filter(
+        Account_Name__icontains='bank'
+    ).order_by('Account_Name')
+
+    transactions = []
+    # total_amount = Decimal('0.00')
+
+    if date_from or date_to or voucher_method != "All"  or bank_account_id or voucher_code or trans_id:
+        qs = _build_bankbook_qs(request, date_from, date_to, voucher_method, bank_account_id , voucher_code , trans_id)
+        transactions = list(qs)
+        # total_amount = qs.aggregate(t=Sum('amount'))['t'] or Decimal('0.00')
+
+    # total_amount = sum(t.amount for t in transactions)
+    receipt_total = sum(
+        t.amount for t in transactions
+        if t.voucher.Voucher_Method == 'Receipt Voucher'
+    )
+    payment_total = sum(
+        t.amount for t in transactions
+        if t.voucher.Voucher_Method == 'Payment Voucher'
+    )
+
+    total_amount = receipt_total - payment_total
+
+    context = {
+        'report_type': 'Bank Book',
+        'company': company,
+        'transactions': transactions,
+        'total_amount': total_amount,
+        'receipt_total':receipt_total,
+        'payment_total':payment_total,
+        'date_from': date_from,
+        'date_to': date_to,
+        'voucher_method': voucher_method,
+        'bank_accounts': bank_accounts,
+        'selected_bank': bank_account_id,
+        'voucher_code':voucher_code,
+        'trans_id':trans_id,
+        
+    }
+    return render(request, 'admin/bankbook_report.html', context)
+
+
+# ---------------------------------------------------------------------------
+# PDF Export — CashBook
+# ---------------------------------------------------------------------------
+
+@login_required
+def cashbook_pdf(request):
+    date_from      = request.GET.get('date_from')
+    date_to        = request.GET.get('date_to')
+    voucher_method = request.GET.get('voucher_method', 'All')
+    voucher_code = request.GET.get('voucher_code' , "")
+    trans_id = request.GET.get('trans_id' , "")
+    
+
+    company = get_company(request)
+    qs = _build_cashbook_qs(request, date_from, date_to, voucher_method , voucher_code , trans_id)
+    transactions = list(qs)
+
+    buf = io.BytesIO()
+    _generate_voucher_book_pdf(
+        buf, transactions, company,
+        report_title='Cash Voucher',
+        date_from=date_from, date_to=date_to,
+        voucher_method=voucher_method
+    )
+    buf.seek(0)
+    response = HttpResponse(buf.read(), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="CashBook_{date_from}_{date_to}.pdf"'
+    return response
+
+
+@login_required
+def bankbook_pdf(request):
+    date_from       = request.GET.get('date_from')
+    date_to         = request.GET.get('date_to')
+    voucher_method  = request.GET.get('voucher_method', 'All')
+    bank_account_id = request.GET.get('bank_account')
+    voucher_code = request.GET.get('voucher_code' , "")
+    trans_id = request.GET.get('trans_id' , "")
+
+    company = get_company(request)
+    qs = _build_bankbook_qs(request, date_from, date_to, voucher_method, bank_account_id , voucher_code , trans_id)
+    transactions = list(qs)
+
+    buf = io.BytesIO()
+    _generate_voucher_book_pdf(
+        buf, transactions, company,
+        report_title='Bank Voucher',
+        date_from=date_from, date_to=date_to,
+        voucher_method=voucher_method,
+        is_bank=True
+    )
+    buf.seek(0)
+    response = HttpResponse(buf.read(), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="BankBook_{date_from}_{date_to}.pdf"'
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Excel Export — CashBook / BankBook
+# ---------------------------------------------------------------------------
+
+@login_required
+def cashbook_excel(request):
+    date_from      = request.GET.get('date_from')
+    date_to        = request.GET.get('date_to')
+    voucher_method = request.GET.get('voucher_method', 'All')
+    voucher_code = request.GET.get('voucher_code' , "")
+    trans_id = request.GET.get('trans_id' , "")
+
+    company = get_company(request)
+    qs = _build_cashbook_qs(request, date_from, date_to, voucher_method , voucher_code , trans_id)
+    transactions = list(qs)
+
+    buf = io.BytesIO()
+    _generate_voucher_book_excel(
+        buf, transactions, company,
+        report_title='Cash Book Report',
+        date_from=date_from, date_to=date_to,
+        voucher_method=voucher_method
+    )
+    buf.seek(0)
+    response = HttpResponse(
+        buf.read(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="CashBook_{date_from}_{date_to}.xlsx"'
+    return response
+
+
+@login_required
+def bankbook_excel(request):
+    date_from       = request.GET.get('date_from')
+    date_to         = request.GET.get('date_to')
+    voucher_method  = request.GET.get('voucher_method', 'All')
+    bank_account_id = request.GET.get('bank_account')
+    voucher_code = request.GET.get('voucher_code' , "")
+    trans_id = request.GET.get('trans_id' , "")
+
+    company = get_company(request)
+    qs = _build_bankbook_qs(request, date_from, date_to, voucher_method, bank_account_id , voucher_code , trans_id)
+    transactions = list(qs)
+
+    buf = io.BytesIO()
+    _generate_voucher_book_excel(
+        buf, transactions, company,
+        report_title='Bank Book Report',
+        date_from=date_from, date_to=date_to,
+        voucher_method=voucher_method,
+        is_bank=True
+    )
+    buf.seek(0)
+    response = HttpResponse(
+        buf.read(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="BankBook_{date_from}_{date_to}.xlsx"'
+    return response
+
+
+# ---------------------------------------------------------------------------
+# PDF Generator — cheque-style voucher layout
+# ---------------------------------------------------------------------------
+
+class _NumberedCanvas(rl_canvas.Canvas):
+    """Canvas that draws page numbers at the bottom."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._saved_page_states = []
+
+    def showPage(self):
+        self._saved_page_states.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self):
+        num_pages = len(self._saved_page_states)
+        for state in self._saved_page_states:
+            self.__dict__.update(state)
+            self._draw_page_number(num_pages)
+            super().showPage()
+        super().save()
+
+    def _draw_page_number(self, page_count):
+        self.setFont('Helvetica', 8)
+        self.setFillColor(colors.grey)
+        self.drawRightString(
+            A4[0] - 20 * mm, 10 * mm,
+            f"Page {self._pageNumber} of {page_count}"
+        )
+
+
+def _generate_voucher_book_pdf(buf, transactions, company, report_title,
+                                date_from, date_to, voucher_method, is_bank=False):
+    """Generate a cheque-style voucher PDF for CashBook or BankBook."""
+
+    # Company theme colours
+    primary_hex   = getattr(company, 'Color', '#1a3c5e')     if company else '#1a3c5e'
+    text_hex      = getattr(company, 'Text_Color', '#ffffff') if company else '#ffffff'
+    primary_color = hex_to_rl_color(primary_hex)
+    text_color    = hex_to_rl_color(text_hex)
+
+    # Lighter accent derived from primary (30% opacity mix with white)
+    accent_color  = colors.Color(
+        primary_color.red   * 0.3 + 0.7,
+        primary_color.green * 0.3 + 0.7,
+        primary_color.blue  * 0.3 + 0.7,
+    )
+
+    company_name    = company.Company_Name    if company else 'Company Name'
+    company_address = company.address        if company else ''
+    company_phone   = company.contact_phone  if company else ''
+    company_email   = company.email          if company else ''
+
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        rightMargin=15 * mm,
+        leftMargin=15 * mm,
+        topMargin=15 * mm,
+        bottomMargin=20 * mm,
+    )
+
+    styles = getSampleStyleSheet()
+
+    # ── Custom paragraph styles ─────────────────────────────────────────────
+    style_company = ParagraphStyle(
+        'CompanyName',
+        parent=styles['Normal'],
+        fontSize=14,
+        fontName='Helvetica-Bold',
+        textColor=text_color,
+        alignment=TA_LEFT,
+        spaceAfter=2,
+    )
+    style_subtitle = ParagraphStyle(
+        'SubTitle',
+        parent=styles['Normal'],
+        fontSize=9,
+        fontName='Helvetica',
+        textColor=text_color,
+        alignment=TA_LEFT,
+        spaceAfter=1,
+    )
+    style_report_title = ParagraphStyle(
+        'ReportTitle',
+        parent=styles['Normal'],
+        fontSize=13,
+        fontName='Helvetica-Bold',
+        textColor=text_color,
+        alignment=TA_RIGHT,
+        spaceAfter=2,
+    )
+    style_normal = ParagraphStyle(
+        'MyNormal',
+        parent=styles['Normal'],
+        fontSize=8,
+        fontName='Helvetica',
+        textColor=colors.black,
+    )
+    style_small_center = ParagraphStyle(
+        'SmallCenter',
+        parent=styles['Normal'],
+        fontSize=7,
+        fontName='Helvetica',
+        textColor=colors.grey,
+        alignment=TA_CENTER,
+    )
+    style_amount_label = ParagraphStyle(
+        'AmtLabel',
+        parent=styles['Normal'],
+        fontSize=7,
+        fontName='Helvetica-Oblique',
+        textColor=colors.HexColor('#888888'),
+        alignment=TA_CENTER,
+    )
+    style_amount_value = ParagraphStyle(
+        'AmtValue',
+        parent=styles['Normal'],
+        fontSize=13,
+        fontName='Helvetica-Bold',
+        textColor=primary_color,
+        alignment=TA_CENTER,
+    )
+
+    story = []
+
+    # ── Report-level header ─────────────────────────────────────────────────
+    header_data = [[
+        Paragraph(company_name, style_company),
+        Paragraph(report_title, style_report_title),
+    ]]
+
+    header_info = ''
+    if company_address:
+        header_info += company_address
+    if company_phone:
+        header_info += f'  |  Tel: {company_phone}'
+    if company_email:
+        header_info += f'  |  {company_email}'
+
+    sub_data = [[
+        Paragraph(header_info, style_subtitle),
+        Paragraph(
+            f'Period: {date_from or "—"} to {date_to or "—"}  |  Type: {voucher_method}',
+            ParagraphStyle('p2', parent=style_subtitle, alignment=TA_RIGHT)
+        ),
+    ]]
+
+    header_table = Table(header_data, colWidths=[110 * mm, 65 * mm])
+    header_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), primary_color),
+        ('TEXTCOLOR',  (0, 0), (-1, -1), text_color),
+        ('VALIGN',     (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('LEFTPADDING',   (0, 0), (0, 0), 12),
+        ('RIGHTPADDING',  (1, 0), (1, 0), 12),
+    ]))
+
+    sub_table = Table(sub_data, colWidths=[110 * mm, 65 * mm])
+    sub_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), primary_color),
+        ('TEXTCOLOR',  (0, 0), (-1, -1), text_color),
+        ('VALIGN',     (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('LEFTPADDING',   (0, 0), (0, 0), 12),
+        ('RIGHTPADDING',  (1, 0), (1, 0), 12),
+    ]))
+
+    story.append(header_table)
+    story.append(sub_table)
+    story.append(Spacer(1, 6 * mm))
+
+    # ── Summary bar ─────────────────────────────────────────────────────────
+    # total_amount = sum(t.amount for t in transactions)
+    receipt_total = sum(
+        t.amount for t in transactions
+        if t.voucher.Voucher_Method == 'Receipt Voucher'
+    )
+    payment_total = sum(
+        t.amount for t in transactions
+        if t.voucher.Voucher_Method == 'Payment Voucher'
+    )
+
+    total_amount = receipt_total - payment_total
+
+    summary_data = [[
+        Paragraph('Total Transactions', style_amount_label),
+        Paragraph('Total Receipts', style_amount_label),
+        Paragraph('Total Payments', style_amount_label),
+        Paragraph('Net Amount', style_amount_label),
+    ], [
+        Paragraph(str(len(transactions)), style_amount_value),
+        Paragraph(f'Rs. {numberformet(receipt_total)}', style_amount_value),
+        Paragraph(f'Rs. {numberformet(payment_total)}', style_amount_value),
+        Paragraph(f'Rs. {numberformet(total_amount)}', style_amount_value),
+    ]]
+
+    summary_table = Table(summary_data, colWidths=[43 * mm] * 4)
+    summary_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), accent_color),
+        ('GRID',       (0, 0), (-1, -1), 0.5, colors.white),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('ROUNDEDCORNERS', [4]),
+    ]))
+    story.append(summary_table)
+    story.append(Spacer(1, 6 * mm))
+
+    # ── Voucher cards ────────────────────────────────────────────────────────
+    for idx, txn in enumerate(transactions):
+        voucher = txn.voucher
+        is_receipt = voucher.Voucher_Method == 'Receipt Voucher'
+        voucher_code = (
+            voucher.Bank_Voucher_code if is_bank
+            else voucher.cash_Voucher_code
+        )
+        account_name  = voucher.Account.Account_Name if voucher.Account else '—'
+        party_name    = txn.account.Account_Name     if txn.account    else '—'
+        party_phone   = txn.account.Phone or '—'
+        party_address = txn.account.Address or '—'
+        description   = txn.description or voucher.Description or '—'
+        cheque_no     = getattr(txn, 'ChequeNo', '—') or '—'
+        cheque_date   = getattr(txn, 'ChequeDate', '—')
+        voucher_date  = voucher.Date.strftime('%d-%b-%Y') if voucher.Date else '—'
+
+        badge_color = colors.HexColor('#1e8449') if is_receipt else colors.HexColor('#c0392b')
+        badge_label = 'RECEIPT' if is_receipt else 'PAYMENT'
+
+        # ── Cheque-style voucher card ────────────────────────────────────────
+        # Row 1: Voucher type badge + voucher code + date
+        row1 = [
+            [
+                Paragraph(badge_label, ParagraphStyle(
+                    'Badge', parent=style_normal,
+                    fontSize=8, fontName='Helvetica-Bold',
+                    textColor=colors.white, alignment=TA_CENTER,
+                )),
+                Paragraph(
+                    f'<b>Voucher No:</b> {voucher_code}',
+                    ParagraphStyle('vc', parent=style_normal, fontSize=8)
+                ),
+                Paragraph(
+                    f'<b>Date:</b> {voucher_date}',
+                    ParagraphStyle('vd', parent=style_normal, fontSize=8, alignment=TA_RIGHT)
+                ),
+            ]
+        ]
+        t_row1 = Table(row1, colWidths=[22 * mm, 90 * mm, 63 * mm])
+        t_row1.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (0, 0), badge_color),
+            ('BACKGROUND', (1, 0), (2, 0), primary_color),
+            ('TEXTCOLOR',  (1, 0), (2, 0), text_color),
+            ('VALIGN',     (0, 0), (-1, -1), 'MIDDLE'),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+            ('LEFTPADDING', (0, 0), (0, 0), 5),
+            ('LEFTPADDING', (1, 0), (1, 0), 8),
+            ('RIGHTPADDING', (2, 0), (2, 0), 8),
+        ]))
+
+        # Row 2: Company (bank/cash) account + Party details
+        row2 = [[
+            [
+                Paragraph('<b>Account (Bank/Cash)</b>', ParagraphStyle(
+                    'lbl', parent=style_normal, fontSize=7,
+                    textColor=colors.HexColor('#888888')
+                )),
+                Paragraph(account_name, ParagraphStyle(
+                    'acc', parent=style_normal, fontSize=9, fontName='Helvetica-Bold'
+                )),
+            ],
+            [
+                Paragraph('<b>Party / Description</b>', ParagraphStyle(
+                    'lbl2', parent=style_normal, fontSize=7,
+                    textColor=colors.HexColor('#888888')
+                )),
+                Paragraph(party_name, ParagraphStyle(
+                    'pn', parent=style_normal, fontSize=9, fontName='Helvetica-Bold'
+                )),
+                Paragraph(
+                    f'Phone: {party_phone}   |   {party_address[:60]}',
+                    ParagraphStyle('pa', parent=style_normal, fontSize=7)
+                ),
+            ],
+        ]]
+
+        t_row2 = Table(row2, colWidths=[87 * mm, 88 * mm])
+        t_row2.setStyle(TableStyle([
+            ('VALIGN',     (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('LEFTPADDING', (0, 0), (0, 0), 8),
+            ('LEFTPADDING', (1, 0), (1, 0), 10),
+            ('LINEAFTER',  (0, 0), (0, 0), 0.5, colors.HexColor('#dddddd')),
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f9f9f9')),
+        ]))
+
+        # Row 3: Description + Cheque + Amount
+        row3 = [[
+            Paragraph(
+                f'<b>Description:</b> {description}',
+                ParagraphStyle('desc', parent=style_normal, fontSize=8)
+            ),
+            Paragraph(
+                f'<b>Cheque No:</b> {cheque_no}   <b>Cheque Date:</b> {cheque_date}',
+                ParagraphStyle('chq', parent=style_normal, fontSize=8, alignment=TA_CENTER)
+            ),
+            Table(
+                [[Paragraph('Amount', style_amount_label)],
+                 [Paragraph(f'Rs. {numberformet(txn.amount)}', ParagraphStyle(
+                     'amtv', parent=style_normal, fontSize=12,
+                     fontName='Helvetica-Bold', textColor=primary_color, alignment=TA_CENTER
+                 ))]],
+                colWidths=[48 * mm]
+            ),
+        ]]
+        t_row3 = Table(row3, colWidths=[72 * mm, 55 * mm, 48 * mm])
+        t_row3.setStyle(TableStyle([
+            ('VALIGN',     (0, 0), (-1, -1), 'MIDDLE'),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+            ('LEFTPADDING', (0, 0), (0, 0), 8),
+            ('RIGHTPADDING', (2, 0), (2, 0), 8),
+            ('LINEAFTER',  (0, 0), (1, 0), 0.5, colors.HexColor('#dddddd')),
+            ('BACKGROUND', (2, 0), (2, 0), accent_color),
+            ('BACKGROUND', (0, 0), (1, 0), colors.white),
+        ]))
+
+        # Row 4: Signature boxes
+        sig_label_style = ParagraphStyle(
+            'SigLbl', parent=style_normal,
+            fontSize=7, textColor=colors.HexColor('#888888'),
+            alignment=TA_CENTER
+        )
+        sig_line_style = ParagraphStyle(
+            'SigLine', parent=style_normal,
+            fontSize=7, textColor=colors.HexColor('#888888'),
+            alignment=TA_CENTER
+        )
+
+        sig_row = [[
+            Table([
+                [Paragraph('', sig_label_style)],
+                [Paragraph('_' * 30, sig_line_style)],
+                [Paragraph('Prepared By', sig_label_style)],
+            ], colWidths=[57 * mm]),
+
+            Table([
+                [Paragraph('', sig_label_style)],
+                [Paragraph('_' * 30, sig_line_style)],
+                [Paragraph('Checked By', sig_label_style)],
+            ], colWidths=[57 * mm]),
+
+            Table([
+                [Paragraph('', sig_label_style)],
+                [Paragraph('_' * 30, sig_line_style)],
+                [Paragraph('Authorized Signature', sig_label_style)],
+            ], colWidths=[61 * mm]),
+        ]]
+
+        t_sig = Table(sig_row, colWidths=[57 * mm, 57 * mm, 61 * mm])
+        t_sig.setStyle(TableStyle([
+            ('VALIGN',     (0, 0), (-1, -1), 'BOTTOM'),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f0f0f0')),
+            ('LINEAFTER',  (0, 0), (1, 0), 0.5, colors.HexColor('#cccccc')),
+        ]))
+
+        # Outer card border
+        card = Table([
+            [t_row1],
+            [t_row2],
+            [t_row3],
+            [t_sig],
+        ], colWidths=[175 * mm])
+        card.setStyle(TableStyle([
+            ('BOX',       (0, 0), (-1, -1), 1, primary_color),
+            ('LINEBELOW', (0, 0), (0, 0), 0.5, primary_color),
+            ('LINEBELOW', (0, 1), (0, 1), 0.5, colors.HexColor('#eeeeee')),
+            ('LINEBELOW', (0, 2), (0, 2), 0.5, colors.HexColor('#eeeeee')),
+            ('TOPPADDING',    (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+            ('LEFTPADDING',   (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING',  (0, 0), (-1, -1), 0),
+        ]))
+
+        story.append(KeepTogether([card]))
+        story.append(Spacer(1, 5 * mm))
+
+    # ── Grand Total Footer ──────────────────────────────────────────────────
+    story.append(HRFlowable(width='100%', thickness=1.5, color=primary_color))
+    story.append(Spacer(1, 2 * mm))
+
+    footer_data = [[
+        Paragraph('<b>Grand Total</b>', ParagraphStyle(
+            'gt', parent=style_normal, fontSize=10, fontName='Helvetica-Bold'
+        )),
+        Paragraph(
+            f'Rs. {numberformet(total_amount)}',
+            ParagraphStyle(
+                'gta', parent=style_normal, fontSize=12,
+                fontName='Helvetica-Bold', textColor=primary_color, alignment=TA_RIGHT
+            )
+        ),
+    ]]
+    ft = Table(footer_data, colWidths=[127 * mm, 48 * mm])
+    ft.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('BACKGROUND', (1, 0), (1, 0), accent_color),
+        ('LEFTPADDING', (0, 0), (0, 0), 8),
+        ('RIGHTPADDING', (1, 0), (1, 0), 8),
+    ]))
+    story.append(ft)
+
+    doc.build(story, canvasmaker=_NumberedCanvas)
+
+
+# ---------------------------------------------------------------------------
+# Excel Generator — CashBook / BankBook
+# ---------------------------------------------------------------------------
+
+def _generate_voucher_book_excel(buf, transactions, company, report_title,
+                                  date_from, date_to, voucher_method, is_bank=False):
+    """Generate a styled Excel workbook for CashBook or BankBook."""
+    primary_hex = getattr(company, 'Color', '#1a3c5e') if company else '#1a3c5e'
+    text_hex    = getattr(company, 'Text_Color', '#ffffff') if company else '#ffffff'
+    primary_argb = hex_to_xlsx_argb(primary_hex)
+    text_argb    = hex_to_xlsx_argb(text_hex)
+
+    # Accent (light version)
+    try:
+        h = primary_hex.lstrip('#')
+        if len(h) == 3:
+            h = ''.join(c * 2 for c in h)
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        ar = min(255, int(r * 0.3 + 255 * 0.7))
+        ag = min(255, int(g * 0.3 + 255 * 0.7))
+        ab = min(255, int(b * 0.3 + 255 * 0.7))
+        accent_argb = f'FF{ar:02X}{ag:02X}{ab:02X}'
+    except Exception:
+        accent_argb = 'FFD5E8F3'
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = 'Voucher Book'
+
+    company_name    = company.Company_Name    if company else 'Company'
+    company_address = company.address        if company else ''
+    company_phone   = company.contact_phone  if company else ''
+
+    thin  = Side(style='thin',   color='CCCCCC')
+    thick = Side(style='medium', color=primary_argb.lstrip('FF') if len(primary_argb) == 10 else primary_argb[2:])
+
+    def _border(left=None, right=None, top=None, bottom=None):
+        return Border(
+            left   = left   or Side(style=None),
+            right  = right  or Side(style=None),
+            top    = top    or Side(style=None),
+            bottom = bottom or Side(style=None),
+        )
+
+    header_fill   = PatternFill('solid', fgColor=primary_argb)
+    accent_fill   = PatternFill('solid', fgColor=accent_argb)
+    receipt_fill  = PatternFill('solid', fgColor='FF1E8449')
+    payment_fill  = PatternFill('solid', fgColor='FFC0392B')
+    white_fill    = PatternFill('solid', fgColor='FFFFFFFF')
+    light_fill    = PatternFill('solid', fgColor='FFF9F9F9')
+    sig_fill      = PatternFill('solid', fgColor='FFF0F0F0')
+
+    header_font   = Font(bold=True, color=text_argb, size=14)
+    sub_font      = Font(color=text_argb, size=9)
+    col_font      = Font(bold=True, color=text_argb, size=9)
+    normal_font   = Font(size=9)
+    bold_font     = Font(bold=True, size=9)
+    primary_font  = Font(bold=True, color=primary_argb, size=11)
+    small_grey    = Font(size=8, color='FF888888', italic=True)
+    sig_font      = Font(size=8, color='FF888888')
+    white_font    = Font(bold=True, color='FFFFFFFF', size=8)
+
+    row = 1
+    # ── Company header row ──────────────────────────────────────────────────
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=8)
+    c = ws.cell(row=row, column=1, value=company_name)
+    c.font = header_font
+    c.fill = header_fill
+    c.alignment = Alignment(horizontal='left', vertical='center', indent=1)
+    ws.row_dimensions[row].height = 28
+    row += 1
+
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=8)
+    c = ws.cell(row=row, column=1,
+                value=f'{report_title}   |   Period: {date_from or "—"} to {date_to or "—"}   |   Type: {voucher_method}')
+    c.font = sub_font
+    c.fill = header_fill
+    c.alignment = Alignment(horizontal='left', vertical='center', indent=1)
+    ws.row_dimensions[row].height = 18
+    row += 1
+
+    if company_address or company_phone:
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=8)
+        c = ws.cell(row=row, column=1,
+                    value=f'{company_address}   |   Tel: {company_phone}')
+        c.font = sub_font
+        c.fill = header_fill
+        c.alignment = Alignment(horizontal='left', vertical='center', indent=1)
+        ws.row_dimensions[row].height = 16
+        row += 1
+
+    row += 1  # spacer
+
+    # ── Summary ──────────────────────────────────────────────────────────────
+    # total_amount  = sum(t.amount for t in transactions)
+    receipt_total = sum(t.amount for t in transactions if t.voucher.Voucher_Method == 'Receipt Voucher')
+    payment_total = sum(t.amount for t in transactions if t.voucher.Voucher_Method == 'Payment Voucher')
+
+    total_amount = receipt_total - payment_total
+
+    for label, value in [
+        ('Total Transactions', len(transactions)),
+        ('Total Receipts', f'Rs. {numberformet(receipt_total)}'),
+        ('Total Payments', f'Rs. {numberformet(payment_total)}'),
+        ('Net Amount', f'Rs. {numberformet(total_amount)}'),
+    ]:
+        col = 1 + [
+            ('Total Transactions', len(transactions)),
+            ('Total Receipts', f'Rs. {numberformet(receipt_total)}'),
+            ('Total Payments', f'Rs. {numberformet(payment_total)}'),
+            ('Net Amount', f'Rs. {numberformet(total_amount)}'),
+        ].index((label, value)) * 2
+
+        ws.merge_cells(start_row=row, start_column=col, end_row=row, end_column=col + 1)
+        c = ws.cell(row=row, column=col, value=label)
+        c.font = small_grey
+        c.fill = accent_fill
+        c.alignment = Alignment(horizontal='center', vertical='center')
+
+        ws.merge_cells(start_row=row + 1, start_column=col, end_row=row + 1, end_column=col + 1)
+        c2 = ws.cell(row=row + 1, column=col, value=value)
+        c2.font = Font(bold=True, size=10, color=primary_argb)
+        c2.fill = accent_fill
+        c2.alignment = Alignment(horizontal='center', vertical='center')
+
+    ws.row_dimensions[row].height = 16
+    ws.row_dimensions[row + 1].height = 20
+    row += 3
+
+    # ── Column headers ───────────────────────────────────────────────────────
+    headers = ['#', 'Voucher No', 'Date', 'Type', 'Account', 'Party', 'Description',
+               'Cheque No', 'Cheque Date', 'Amount (Rs.)']
+    col_widths = [5, 18, 14, 14, 24, 24, 30, 14, 14, 18]
+
+    for i, (h, w) in enumerate(zip(headers, col_widths), start=1):
+        c = ws.cell(row=row, column=i, value=h)
+        c.font = col_font
+        c.fill = header_fill
+        c.alignment = Alignment(horizontal='center', vertical='center')
+        c.border = _border(
+            bottom=Side(style='medium', color='FFFFFFFF')
+        )
+        ws.column_dimensions[get_column_letter(i)].width = w
+
+    ws.row_dimensions[row].height = 20
+    row += 1
+
+    # ── Data rows ─────────────────────────────────────────────────────────────
+    for idx, txn in enumerate(transactions, start=1):
+        voucher = txn.voucher
+        is_receipt   = voucher.Voucher_Method == 'Receipt Voucher'
+        voucher_code = (
+            voucher.Bank_Voucher_code if is_bank
+            else voucher.cash_Voucher_code
+        )
+
+        row_data = [
+            idx,
+            voucher_code,
+            voucher.Date.strftime('%d-%b-%Y') if voucher.Date else '',
+            'RECEIPT' if is_receipt else 'PAYMENT',
+            voucher.Account.Account_Name if voucher.Account else '',
+            txn.account.Account_Name if txn.account else '',
+            txn.description or voucher.Description or '',
+            getattr(txn, 'ChequeNo', '') or '',
+            str(getattr(txn, 'ChequeDate', '') or ''),
+            float(txn.amount),
+        ]
+
+        bg_fill = light_fill if idx % 2 == 0 else white_fill
+
+        for col_i, val in enumerate(row_data, start=1):
+            c = ws.cell(row=row, column=col_i, value=val)
+            c.font = normal_font
+            c.fill = bg_fill
+            c.alignment = Alignment(vertical='center', wrap_text=True)
+            c.border = _border(bottom=Side(style='thin', color='FFEEEEEE'))
+
+            # Type badge colouring
+            if col_i == 4:
+                c.fill = receipt_fill if is_receipt else payment_fill
+                c.font = white_font
+                c.alignment = Alignment(horizontal='center', vertical='center')
+
+            # Amount column right-align + format
+            if col_i == 10:
+                c.alignment = Alignment(horizontal='right', vertical='center')
+                c.number_format = '#,##0.00'
+                c.font = Font(bold=True, size=9, color=primary_argb)
+
+        ws.row_dimensions[row].height = 18
+        row += 1
+
+        # ── Mini signature strip inside Excel ─────────────────────────────
+        row += 1
+        for sig_label, col_start, col_end in [
+            ('Prepared By', 1, 3),
+            ('Checked By', 4, 6),
+            ('Authorized Signature', 7, 10),
+        ]:
+            ws.merge_cells(start_row=row, start_column=col_start,
+                           end_row=row, end_column=col_end)
+            c = ws.cell(row=row, column=col_start, value='')
+            c.fill = sig_fill
+            c.border = _border(bottom=Side(style='thin', color='FFAAAAAA'))
+
+            ws.merge_cells(start_row=row + 1, start_column=col_start,
+                           end_row=row + 1, end_column=col_end)
+            c2 = ws.cell(row=row + 1, column=col_start, value=sig_label)
+            c2.font = sig_font
+            c2.fill = sig_fill
+            c2.alignment = Alignment(horizontal='center', vertical='center')
+
+        ws.row_dimensions[row].height = 20
+        ws.row_dimensions[row + 1].height = 14
+        row += 3
+
+    # ── Grand total row ────────────────────────────────────────────────────
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=9)
+    c = ws.cell(row=row, column=1, value='GRAND TOTAL')
+    c.font = Font(bold=True, size=11, color=text_argb)
+    c.fill = header_fill
+    c.alignment = Alignment(horizontal='right', vertical='center', indent=1)
+
+    c2 = ws.cell(row=row, column=10, value=float(total_amount))
+    c2.font = Font(bold=True, size=11, color=text_argb)
+    c2.fill = header_fill
+    c2.alignment = Alignment(horizontal='right', vertical='center')
+    c2.number_format = '#,##0.00'
+    ws.row_dimensions[row].height = 22
+
+    # Freeze header rows
+    ws.freeze_panes = ws.cell(row=6, column=1)
+
+    wb.save(buf)
+
+
+
+# end cash book report function 

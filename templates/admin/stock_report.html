@@ -170,7 +170,7 @@
     {% for category,data in report.items %}
 
     <tr class="category-row" >
-    <td  colspan="{{stores.count|add:'5'}}" style="background:{{web_color}};">{{ category }}</td>
+    <td  colspan="{{stores.count|add:'5'}}" style="background:{{web_color}}; color:{{text_color}}">{{ category }}</td>
     </tr>
 
     {% for p in data.products %}

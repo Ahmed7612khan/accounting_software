@@ -150,5 +150,16 @@ urlpatterns = [
     ),
 
 
+    # HTML report pages
+    path('reports/cashbook/',        views.cashbook_report, name='cashbook_report'),
+    path('reports/bankbook/',        views.bankbook_report, name='bankbook_report'),
+
+    # PDF exports
+    path('reports/cashbook/pdf/',    views.cashbook_pdf,    name='cashbook_pdf'),
+    path('reports/bankbook/pdf/',    views.bankbook_pdf,    name='bankbook_pdf'),
+
+    # Excel exports
+    path('reports/cashbook/excel/',  views.cashbook_excel,  name='cashbook_excel'),
+    path('reports/bankbook/excel/',  views.bankbook_excel,  name='bankbook_excel'),
 
 ]

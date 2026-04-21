@@ -1605,7 +1605,7 @@ class bankvoucherCodeInputFilter(admin.SimpleListFilter):
 class BankBookAdmin(admin.ModelAdmin):
 
 
-    list_display = ('Bank_Voucher_code', 'Account' , 'user' , 'branche' , 'Voucher_Total' ,'Voucher_Method', 'Date','Bar_Code')
+    list_display = ('Bank_Voucher_code', 'Account' , 'user' , 'branche' , 'Voucher_Total' ,'Voucher_Method', 'Date', 'Exports' , 'Bar_Code')
     list_filter  = (bankvoucherCodeInputFilter ,'Voucher_Method', ('Account' , admin.RelatedOnlyFieldListFilter) , ('user' , admin.RelatedOnlyFieldListFilter) , ('branche' , admin.RelatedOnlyFieldListFilter) ,('Date' , DateRangeFilter))
     search_fields = ('Bank_Voucher_code','Account__Account_Name','Voucher_Method' , 'Description')
     readonly_fields = ('Bank_Voucher_code',)
@@ -1719,7 +1719,7 @@ class cashvoucherCodeInputFilter(admin.SimpleListFilter):
 
 class CashBookAdmin(admin.ModelAdmin):
 
-    list_display = ('cash_Voucher_code',  'Account' , 'user' , 'branche' , 'Voucher_Total'  , 'Voucher_Method','Date','Bar_Code')
+    list_display = ('cash_Voucher_code',  'Account' , 'user' , 'branche' , 'Voucher_Total'  , 'Voucher_Method','Date', 'Exports' , 'Bar_Code')
     list_filter  = (cashvoucherCodeInputFilter , 'Voucher_Method', ('Account' , admin.RelatedOnlyFieldListFilter) , ('user' , admin.RelatedOnlyFieldListFilter) , ('branche' , admin.RelatedOnlyFieldListFilter)  , ('Date' , DateRangeFilter))
     search_fields = ('cash_Voucher_code','Account__Account_Name','Voucher_Method' , 'Description')
     readonly_fields = ('cash_Voucher_code',)
@@ -2073,6 +2073,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         # all_product = data_filter_user_wise(request , ProductMaster)
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Vendor" , Status="Active")
         all_purchase_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Purchase" , Status="Active")
+        all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
             
        
         get_invoice_type = request.GET.get("invoice_type" , '')
@@ -2087,6 +2088,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         extra_context = {
             "all_stores":all_stores,
             # "all_product":all_product,
+            'all_tax_Ac':all_tax_Ac,
             "all_vendors":all_vendors,
             "all_purchase_Ac":all_purchase_Ac,
             "invoice_number":invoice_number,
@@ -2108,6 +2110,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         # all_product = data_filter_user_wise(request , ProductMaster)
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Vendor" , Status="Active")
         all_purchase_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Purchase" , Status="Active")
+        all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
         
 
         invoice_number = get_invoice.Voucher_Number
@@ -2116,6 +2119,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         extra_context = {
             "all_stores":all_stores,
             # "all_product":all_product,
+            'all_tax_Ac':all_tax_Ac,
             "all_vendors":all_vendors,
             "all_purchase_Ac":all_purchase_Ac,
             "invoice_number":invoice_number,
@@ -2294,6 +2298,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
         all_product = data_filter_user_wise(request , ProductMaster)
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Customer" , Status="Active")
         all_sale_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Sale" , Status="Active")
+        all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
 
         all_desti =  Destination.objects.filter(Status="Active")
         all_courier = CourierServiceProvider.objects.filter(Status="Active")
@@ -2316,6 +2321,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
             "invoice_number":invoice_number,
             "get_invoice_type":get_invoice_type,
             'all_sale_Ac':all_sale_Ac,
+            'all_tax_Ac':all_tax_Ac,
             "all_courier":all_courier,
             "all_desti":all_desti,
             "all_service_list":all_service_list
@@ -2336,6 +2342,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
         all_product = data_filter_user_wise(request , ProductMaster)
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Customer" , Status="Active")
         all_sale_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Sale" , Status="Active")
+        all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
 
         all_desti =  Destination.objects.filter(Status="Active")
         all_courier = CourierServiceProvider.objects.filter(Status="Active")
@@ -2348,6 +2355,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
             "all_stores":all_stores,
             "all_product":all_product,
             "all_vendors":all_vendors,
+            'all_tax_Ac':all_tax_Ac,
             "invoice_number":invoice_number,
             'get_invoice':get_invoice,
             'object_id':object_id,

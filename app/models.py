@@ -33,7 +33,8 @@ from django.contrib.messages.storage.fallback import FallbackStorage
 
 from django.db.models import Sum, F, DecimalField, ExpressionWrapper, Q , Value, Case, When
 from django.db.models.functions import Coalesce
-from django.db.models import Func
+from django.db.models import Func , OuterRef, Subquery
+
 
 
 DEVELOPED_BY = "IEPS NETWORK"
@@ -84,263 +85,453 @@ class Round(Func):
 
 
 
-def filter_unpaid_invoice(Obj , inv_type , request ,  status="unpaid", **kwargs):
+
+def filter_unpaid_invoice(Obj, inv_type, request, status="unpaid", **kwargs):
+    """
+    Filter invoices with on-the-fly calculation using single subquery
+    """
     if inv_type == "Purchase":
-        inv_item_child_model = "purchaseinvoiceitem"
+        item_model = data_filter_user_wise(request , PurchaseInvoiceItem) 
+        invoice_id_field = "inovice"  # Note: Your field has a typo 'inovice'
     elif inv_type == "Sale":
-        inv_item_child_model = "saleinvoiceitem"
+        item_model = data_filter_user_wise(request, SaleInvoiceItem) 
+        invoice_id_field = "inovice"
     else:
         return None
     
-    qs_obj = data_filter_user_wise(request , Obj)
-
+    qs_obj = data_filter_user_wise(request, Obj)
+    
+    # Single subquery that calculates invoice total
+    invoice_total_subquery = Subquery(
+        item_model.filter(
+            **{invoice_id_field: OuterRef('pk')}
+        ).values(invoice_id_field)  # Group by invoice
+        .annotate(
+            # Calculate per item net total and sum them
+            total=Sum(
+                ExpressionWrapper(
+                    (F('Rate') * F('Quantity_Primary')) -
+                    ((F('Rate') * F('Quantity_Primary')) * F('Discount_Percentage') / Value(Decimal('100.00'))) +
+                    (((F('Rate') * F('Quantity_Primary')) -
+                      ((F('Rate') * F('Quantity_Primary')) * F('Discount_Percentage') / Value(Decimal('100.00'))))
+                     * F('Sale_Tax_Percentage') / Value(Decimal('100.00'))),
+                    output_field=DecimalField(max_digits=20, decimal_places=2)
+                )
+            )
+        ).values('total')[:1]
+    )
+    
     invoices = (
         qs_obj.filter(**kwargs)
         .annotate(
-
-            # 1) Item Level Calculations
-            gross_amount = Sum(F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")),
-            discount_amount = Sum(
-                (F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
-                * F(f"{inv_item_child_model}__Discount_Percentage") / 100
+            # Get invoice total from subquery
+            invoice_total=Coalesce(
+                invoice_total_subquery,
+                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
             ),
-            value_ex_tax = ExpressionWrapper(
-                F("gross_amount") - F("discount_amount"),
-                output_field=DecimalField()
+            
+            # Total adjusted amount
+            total_adjusted=Coalesce(
+                Sum("adjustmentdetail__adjust_amount", output_field=DecimalField(max_digits=20, decimal_places=2)),
+                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
             ),
-            sale_tax_amount = Sum(
-                (
-                    (F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
-                    - 
-                    ((F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
-                    * F(f"{inv_item_child_model}__Discount_Percentage") / 100)
-                ) 
-                * F(f"{inv_item_child_model}__Sale_Tax_Percentage") / 100
-            ),
-
-            # 2) Net Total
-            invoice_total = ExpressionWrapper(
-                Round(F("value_ex_tax") - F("sale_tax_amount"), 2),
-                output_field=models.FloatField()
-            ),
-
-            # 3) Total Adjusted amount
-            total_adjusted = ExpressionWrapper(
-                Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2),
-                output_field=models.FloatField()
-            ),
-
-            # 4) Balance
-            balance = ExpressionWrapper(
-                Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0), 2),
-                output_field=models.FloatField()
+            
+            # Final balance
+            balance=Round(
+                F('invoice_total') - F('total_adjusted'),
+                2,
+                output_field=DecimalField(max_digits=20, decimal_places=2)
             ),
         )
-        # FILTER: balance != 0s
-        
     )
-
-
-
+    
     if status == "paid":
-        return invoices.filter(balance=0)
+        return invoices.filter(balance=Decimal('0.00'))
     elif status == "unpaid":
-        return invoices.filter(balance__gt=0)
+        return invoices.filter(balance__gt=Decimal('0.00'))
     elif status == "all":
         return invoices
-
+    
     return invoices
 
 
-def filter_unpaid_shipment_invoice(Obj, request , status="unpaid", **kwargs):
 
-    qs_obj = data_filter_user_wise(request , Obj)
+def filter_unpaid_shipment_invoice(Obj, request, status="unpaid", **kwargs):
+    """
+    Filter shipment invoices by payment status
+    """
+    qs_obj = data_filter_user_wise(request, Obj)
+    
     invoices = (
         qs_obj.filter(**kwargs)
         .annotate(
-            invoice_total=ExpressionWrapper(
-                Round(Sum('Total_Delivery_charges'), 2), 
-                output_field=models.FloatField()
+            invoice_total=Coalesce(
+                Sum('Total_Delivery_charges', output_field=DecimalField(max_digits=20, decimal_places=2)),
+                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
             ),
-
-            total_adjusted=ExpressionWrapper(
-                Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2), 
-                output_field=models.FloatField()
+            
+            total_adjusted=Coalesce(
+                Sum("adjustmentdetail__adjust_amount", output_field=DecimalField(max_digits=20, decimal_places=2)),
+                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
             ),
-
-            balance=ExpressionWrapper(
-                Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0),2),
-                output_field=models.FloatField()
+            
+            # Balance with Round (mandatory field name)
+            balance=Round(
+                F("invoice_total") - F("total_adjusted"),
+                2,
+                output_field=DecimalField(max_digits=20, decimal_places=2)
             ),
         )
     )
-
-
     
+    # Filter by status using balance field
     if status == "paid":
-        return invoices.filter(balance=0)
+        return invoices.filter(balance=Decimal('0.00'))
     elif status == "unpaid":
-        return invoices.filter(balance__gt=0)
+        return invoices.filter(balance__gt=Decimal('0.00'))
     elif status == "all":
         return invoices
-
+    
     return invoices
 
 
-def filter_sum_of_invoice(Obj , inv_type):
-    if inv_type == "Purchase":
-        inv_item_child_model = "purchaseinvoiceitem"
-    elif inv_type == "Sale":
-        inv_item_child_model = "saleinvoiceitem"
-    else:
-        return None
-    
-    invoices = (
-        Obj.annotate(
 
-            # 1) Item Level Calculations
-            gross_amount = Sum(F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")),
-            discount_amount = Sum(
-                (F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
-                * F(f"{inv_item_child_model}__Discount_Percentage") / 100
-            ),
-            value_ex_tax = ExpressionWrapper(
-                F("gross_amount") - F("discount_amount"),
-                output_field=DecimalField()
-            ),
-            sale_tax_amount = Sum(
-                (
-                    (F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
-                    - 
-                    ((F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
-                    * F(f"{inv_item_child_model}__Discount_Percentage") / 100)
-                ) 
-                * F(f"{inv_item_child_model}__Sale_Tax_Percentage") / 100
-            ),
-
-            # 2) Net Total
-            invoice_total = ExpressionWrapper(
-                Round(F("value_ex_tax") - F("sale_tax_amount"), 2),
-                output_field=models.FloatField()
-            ),
-
-            # 3) Total Adjusted amount
-            total_adjusted = ExpressionWrapper(
-                Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2),
-                output_field=models.FloatField()
-            ),
-
-            # 4) Balance
-            balance = ExpressionWrapper(
-                Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0), 2),
-                output_field=models.FloatField()
-            ),
-        )
-  
-        
-    )
-
-    return invoices
-  
-
-
-from django.db.models import OuterRef, Subquery
-
-
-
-def filter_unpaid_adjustment_invoice(request ,  status="unpaid", **kwargs):
-
-    # 🔹 Subquery: total adjusted amount per invoice
-    
+def filter_unpaid_adjustment_invoice(request, status="unpaid", **kwargs):
+    """
+    Filter adjustment invoices by payment status
+    """
+    # Subquery for total adjusted amount per invoice
     adjusted_subquery = (
-        AdjustmentInvoice.objects
+        data_filter_user_wise(request ,AdjustmentInvoice)
         .filter(id=OuterRef('id'))
         .values('id')
         .annotate(
             total=Coalesce(
-                Sum('adjustment_invoice__adjust_amount'),
-                Value(0)
+                Sum('adjustment_invoice__adjust_amount', output_field=DecimalField(max_digits=20, decimal_places=2)),
+                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
             )
         )
         .values('total')[:1]
     )
-
-    qs_obj = data_filter_user_wise(request , AdjustmentInvoice)
+    
+    qs_obj = data_filter_user_wise(request, AdjustmentInvoice)
+    
     invoices = (
         qs_obj.filter(**kwargs)
-
-        # 🔹 Bank / Cash Amount
+        # Bank and cash amounts
         .annotate(
             bank_amt=F('party_voucher_for_bank__amount'),
             cash_amt=F('party_voucher_for_cash__amount'),
         )
-
-        # 🔹 Net Adjust (Bank or Cash)
+        # Net adjustment amount
         .annotate(
-            net_adjust=ExpressionWrapper(
-                Case(
-                    When(party_voucher_for_bank__isnull=False, then=F('bank_amt')),
-                    When(party_voucher_for_cash__isnull=False, then=F('cash_amt')),
-                    default=Value(0),
-                    output_field=DecimalField(max_digits=18, decimal_places=2)
-                ),
-                output_field=DecimalField(max_digits=18, decimal_places=2)
+            net_adjust=Case(
+                When(party_voucher_for_bank__isnull=False, then=F('bank_amt')),
+                When(party_voucher_for_cash__isnull=False, then=F('cash_amt')),
+                default=Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2)),
+                output_field=DecimalField(max_digits=20, decimal_places=2)
             )
         )
-
-        # 🔹 Invoice Total
+        # Invoice total including taxes
         .annotate(
             invoice_total=ExpressionWrapper(
-                Round(
-                    Coalesce(F('net_adjust'), 0)
-                    + Coalesce(F('income_tax'), 0)
-                    + Coalesce(F('short_payment'), 0)
-                    + Coalesce(F('excess_payment'), 0),
-                    2
-                ),
-                output_field=DecimalField(max_digits=18, decimal_places=2)
+                Coalesce(F('net_adjust'), Value(Decimal('0.00')))
+                + Coalesce(F('income_tax'), Value(Decimal('0.00')))
+                + Coalesce(F('short_payment'), Value(Decimal('0.00')))
+                + Coalesce(F('excess_payment'), Value(Decimal('0.00'))),
+                output_field=DecimalField(max_digits=20, decimal_places=2)
             )
         )
-
-        # 🔹 Total Adjusted via Subquery
+        # Total adjusted from subquery
         .annotate(
-            total_adjusted=ExpressionWrapper(
-                Round(
-                    Coalesce(
-                        Subquery(adjusted_subquery),
-                        Value(0)
-                    ),
-                    2
-                ),
-                output_field=DecimalField(max_digits=18, decimal_places=2)
+            total_adjusted=Coalesce(
+                Subquery(adjusted_subquery),
+                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
             )
         )
-
-        # 🔹 Final Balance
+        # Balance with Round (mandatory field name)
         .annotate(
-            balance=ExpressionWrapper(
-                Round(
-                    F('invoice_total') - F('total_adjusted'),
-                    2
-                ),
-                output_field=DecimalField(max_digits=18, decimal_places=2)
+            balance=Round(
+                F('invoice_total') - F('total_adjusted'),
+                2,
+                output_field=DecimalField(max_digits=20, decimal_places=2)
             )
         )
     )
-
-    # 🔹 Status Filter
+    
+    # Filter by status using balance field
     if status == "paid":
-        invoices = invoices.filter(balance__lte=0)
-
+        return invoices.filter(balance=Decimal('0.00'))
     elif status == "unpaid":
-        invoices = invoices.filter(balance__gt=0)
-
+        return invoices.filter(balance__gt=Decimal('0.00'))
     elif status == "all":
-        pass
-
+        return invoices
+    
     return invoices
 
 
+
+
+
+
+
+# my fload adjustment function 
+
+# def filter_unpaid_invoice(Obj , inv_type , request ,  status="unpaid", **kwargs):
+#     if inv_type == "Purchase":
+#         inv_item_child_model = "purchaseinvoiceitem"
+#     elif inv_type == "Sale":
+#         inv_item_child_model = "saleinvoiceitem"
+#     else:
+#         return None
+    
+#     qs_obj = data_filter_user_wise(request , Obj)
+
+#     invoices = (
+#         qs_obj.filter(**kwargs)
+#         .annotate(
+
+#             # 1) Item Level Calculations
+#             gross_amount = Sum(F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")),
+#             discount_amount = Sum(
+#                 (F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
+#                 * F(f"{inv_item_child_model}__Discount_Percentage") / 100
+#             ),
+#             value_ex_tax = ExpressionWrapper(
+#                 F("gross_amount") - F("discount_amount"),
+#                 output_field=DecimalField()
+#             ),
+#             sale_tax_amount = Sum(
+#                 (
+#                     (F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
+#                     - 
+#                     ((F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
+#                     * F(f"{inv_item_child_model}__Discount_Percentage") / 100)
+#                 ) 
+#                 * F(f"{inv_item_child_model}__Sale_Tax_Percentage") / 100
+#             ),
+
+#             # 2) Net Total
+#             invoice_total = ExpressionWrapper(
+#                 Round(F("value_ex_tax") + F("sale_tax_amount"), 2),
+#                 output_field=models.FloatField()
+#             ),
+
+#             # 3) Total Adjusted amount
+#             total_adjusted = ExpressionWrapper(
+#                 Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2),
+#                 output_field=models.FloatField()
+#             ),
+
+#             # 4) Balance
+#             balance = ExpressionWrapper(
+#                 Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0), 2),
+#                 output_field=models.FloatField()
+#             ),
+#         )
+#         # FILTER: balance != 0s
+        
+#     )
+
+
+
+#     if status == "paid":
+#         return invoices.filter(balance=0)
+#     elif status == "unpaid":
+#         return invoices.filter(balance__gt=0)
+#     elif status == "all":
+#         return invoices
+
+#     return invoices
+
+
+# def filter_unpaid_shipment_invoice(Obj, request , status="unpaid", **kwargs):
+
+#     qs_obj = data_filter_user_wise(request , Obj)
+#     invoices = (
+#         qs_obj.filter(**kwargs)
+#         .annotate(
+#             invoice_total=ExpressionWrapper(
+#                 Round(Sum('Total_Delivery_charges'), 2), 
+#                 output_field=models.FloatField()
+#             ),
+
+#             total_adjusted=ExpressionWrapper(
+#                 Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2), 
+#                 output_field=models.FloatField()
+#             ),
+
+#             balance=ExpressionWrapper(
+#                 Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0),2),
+#                 output_field=models.FloatField()
+#             ),
+#         )
+#     )
+
+
+    
+#     if status == "paid":
+#         return invoices.filter(balance=0)
+#     elif status == "unpaid":
+#         return invoices.filter(balance__gt=0)
+#     elif status == "all":
+#         return invoices
+
+#     return invoices
+
+
+# def filter_sum_of_invoice(Obj , inv_type):
+#     if inv_type == "Purchase":
+#         inv_item_child_model = "purchaseinvoiceitem"
+#     elif inv_type == "Sale":
+#         inv_item_child_model = "saleinvoiceitem"
+#     else:
+#         return None
+    
+#     invoices = (
+#         Obj.annotate(
+
+#             # 1) Item Level Calculations
+#             gross_amount = Sum(F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")),
+#             discount_amount = Sum(
+#                 (F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
+#                 * F(f"{inv_item_child_model}__Discount_Percentage") / 100
+#             ),
+#             value_ex_tax = ExpressionWrapper(
+#                 F("gross_amount") - F("discount_amount"),
+#                 output_field=DecimalField()
+#             ),
+#             sale_tax_amount = Sum(
+#                 (
+#                     (F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
+#                     - 
+#                     ((F(f"{inv_item_child_model}__Rate") * F(f"{inv_item_child_model}__Quantity_Primary")) 
+#                     * F(f"{inv_item_child_model}__Discount_Percentage") / 100)
+#                 ) 
+#                 * F(f"{inv_item_child_model}__Sale_Tax_Percentage") / 100
+#             ),
+
+#             # 2) Net Total
+#             invoice_total = ExpressionWrapper(
+#                 Round(F("value_ex_tax") - F("sale_tax_amount"), 2),
+#                 output_field=models.FloatField()
+#             ),
+
+#             # 3) Total Adjusted amount
+#             total_adjusted = ExpressionWrapper(
+#                 Round(Coalesce(Sum("adjustmentdetail__adjust_amount"), 0), 2),
+#                 output_field=models.FloatField()
+#             ),
+
+#             # 4) Balance
+#             balance = ExpressionWrapper(
+#                 Round(Coalesce(F("invoice_total"), 0) - Coalesce(F("total_adjusted"), 0), 2),
+#                 output_field=models.FloatField()
+#             ),
+#         )
+  
+        
+#     )
+
+#     return invoices
+  
+
+
+
+
+# def filter_unpaid_adjustment_invoice(request ,  status="unpaid", **kwargs):
+
+#     # 🔹 Subquery: total adjusted amount per invoice
+    
+#     adjusted_subquery = (
+#         AdjustmentInvoice.objects
+#         .filter(id=OuterRef('id'))
+#         .values('id')
+#         .annotate(
+#             total=Coalesce(
+#                 Sum('adjustment_invoice__adjust_amount'),
+#                 Value(0)
+#             )
+#         )
+#         .values('total')[:1]
+#     )
+
+#     qs_obj = data_filter_user_wise(request , AdjustmentInvoice)
+#     invoices = (
+#         qs_obj.filter(**kwargs)
+
+#         # 🔹 Bank / Cash Amount
+#         .annotate(
+#             bank_amt=F('party_voucher_for_bank__amount'),
+#             cash_amt=F('party_voucher_for_cash__amount'),
+#         )
+
+#         # 🔹 Net Adjust (Bank or Cash)
+#         .annotate(
+#             net_adjust=ExpressionWrapper(
+#                 Case(
+#                     When(party_voucher_for_bank__isnull=False, then=F('bank_amt')),
+#                     When(party_voucher_for_cash__isnull=False, then=F('cash_amt')),
+#                     default=Value(0),
+#                     output_field=DecimalField(max_digits=18, decimal_places=2)
+#                 ),
+#                 output_field=DecimalField(max_digits=18, decimal_places=2)
+#             )
+#         )
+
+#         # 🔹 Invoice Total
+#         .annotate(
+#             invoice_total=ExpressionWrapper(
+#                 Round(
+#                     Coalesce(F('net_adjust'), 0)
+#                     + Coalesce(F('income_tax'), 0)
+#                     + Coalesce(F('short_payment'), 0)
+#                     + Coalesce(F('excess_payment'), 0),
+#                     2
+#                 ),
+#                 output_field=DecimalField(max_digits=18, decimal_places=2)
+#             )
+#         )
+
+#         # 🔹 Total Adjusted via Subquery
+#         .annotate(
+#             total_adjusted=ExpressionWrapper(
+#                 Round(
+#                     Coalesce(
+#                         Subquery(adjusted_subquery),
+#                         Value(0)
+#                     ),
+#                     2
+#                 ),
+#                 output_field=DecimalField(max_digits=18, decimal_places=2)
+#             )
+#         )
+
+#         # 🔹 Final Balance
+#         .annotate(
+#             balance=ExpressionWrapper(
+#                 Round(
+#                     F('invoice_total') - F('total_adjusted'),
+#                     2
+#                 ),
+#                 output_field=DecimalField(max_digits=18, decimal_places=2)
+#             )
+#         )
+#     )
+
+#     # 🔹 Status Filter
+#     if status == "paid":
+#         invoices = invoices.filter(balance__lte=0)
+
+#     elif status == "unpaid":
+#         invoices = invoices.filter(balance__gt=0)
+
+#     elif status == "all":
+#         pass
+
+#     return invoices
+
+# end my fload adjustment function 
 
 
 def log_action(user, obj, action_flag, message=''):
@@ -380,7 +571,7 @@ def item_store_wise_current_stock(request , single_item , store_filter=None):
         stock_out = stock_entries.aggregate(total_out=Sum('Stock_Out'))['total_out'] or 0
         # Calculate current stock: Opening_Balance + Stock_In - Stock_Out
         _current_stock = single_item.Opening_Balance + stock_in - stock_out
-        return _current_stock
+        return round(_current_stock , 2) 
 
 
 
@@ -1047,6 +1238,7 @@ ACC_TYPE = (
     ('Sale' , 'Sale'),
     ('Purchase' , 'Purchase'),
     ('Expense' , 'Expense'),
+    ('Tax' , 'Tax'),
     ('Other' , 'Other')
 )
 
@@ -1239,7 +1431,7 @@ class ProductMaster(models.Model):
         # Calculate current stock: Opening_Balance + Stock_In - Stock_Out
         _current_stock = self.Opening_Balance + stock_in - stock_out
 
-        return _current_stock
+        return round(_current_stock , 2) 
 
 
     # def save(self , *args , **kwargs):
@@ -1982,6 +2174,9 @@ class BankBook(models.Model):
     def __str__(self):
         return self.Bank_Voucher_code
     
+    def Exports(self):
+        return mark_safe(f"<div class='voucher_export_btn'><a class='pdf_vc_btn' href='/api/reports/bankbook/pdf/?voucher_code={self.Bank_Voucher_code}'>PDF</a><a  class='excel_vc_btn' href='/api/reports/bankbook/excel/?voucher_code={self.Bank_Voucher_code}'>Excel</a> </div>")
+    
     def party(self):
         return mark_safe(f"{self.Account.Account_Name}")
     
@@ -2082,6 +2277,9 @@ class CashBook(models.Model):
     
     def Bar_Code(self):
         return mark_safe(f"<img width='75' height='40' src='{self.bar_Code.url}'>")
+    
+    def Exports(self):
+        return mark_safe(f"<div class='voucher_export_btn'><a class='pdf_vc_btn' href='/api/reports/cashbook/pdf/?voucher_code={self.cash_Voucher_code}'>PDF</a><a  class='excel_vc_btn' href='/api/reports/cashbook/excel/?voucher_code={self.cash_Voucher_code}'>Excel</a> </div>")
     
     def party(self):
         return mark_safe(f"{self.Account.Account_Name}")
@@ -2221,6 +2419,9 @@ class BankVoucherTransaction(models.Model):
     def voucher_code(self):
         return mark_safe(f"<div><a href='/app/bankbook/{self.voucher.id}/change/'>{self.voucher.Bank_Voucher_code}</a></div>")
     
+    
+    
+
     def party(self):
         return mark_safe(f"{self.voucher.Account.Account_Name}")
 
@@ -2318,6 +2519,7 @@ class PurchaseInvoice(models.Model):
     Voucher_Number = models.CharField(max_length=255 , default="" , null=True , blank=True)
     Purchase_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Purchase_Ac")
     Party = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None )
+    Purchase_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Purchase_Tax_Ac" , blank=True , null=True)
     Sale_Tax_type = models.CharField(max_length=255 , choices=INVOICE_TAX_TYPE ,  default="Item Wise Tax" , blank=True , null=True)
     invoice_date = models.DateField(auto_now_add=False)
     invoice_due_date = models.DateField(auto_now_add=False)
@@ -2334,6 +2536,7 @@ class PurchaseInvoice(models.Model):
     Attachment = models.ImageField( upload_to="app/attachmnt", max_length=1000 , default=None , blank=True , null=True)
     Comments = models.TextField(default="" , max_length=5000 , blank=True , null=True)
     date = models.DateTimeField(auto_now_add=True)
+  
 
     def __str__(self):
         if self.Voucher_Number:
@@ -2341,6 +2544,9 @@ class PurchaseInvoice(models.Model):
         else:
             return "---------"
 
+    def voucher_code(self):
+        return mark_safe(f"<div><a href='/app/purchaseinvoice/{self.id}/change/'>{self.Voucher_Number}</a></div>")
+    
 
     def invoicecommondetails(self):
         if self.Comments:
@@ -2453,13 +2659,18 @@ class PurchaseInvoice(models.Model):
         purchase_ct = ContentType.objects.get_for_model(PurchaseInvoice)
 
         net_total_amount = self.Total_Get()['invoice_Net_Total_num']
+        tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
 
         if self.Invoice_Type == "PURCHASE":
             purchase_credit = 0
             purchase_debit = net_total_amount 
+            tax_credit = 0
+            tax_debit = tax_total_amount
         elif self.Invoice_Type == "PURCHASE RETURN":
             purchase_credit = net_total_amount 
             purchase_debit = 0
+            tax_credit = tax_total_amount
+            tax_debit = 0
         else:
             raise ValueError("Error In Invoice Type")
         
@@ -2473,7 +2684,7 @@ class PurchaseInvoice(models.Model):
         else:
             raise ValueError("Error In Invoice Type")
 
-        #Purchase A/C debit
+        #Purchase A/C
         JournalEntry.objects.update_or_create(
             voucher_type=purchase_ct,
             voucher_id=self.id,
@@ -2489,12 +2700,11 @@ class PurchaseInvoice(models.Model):
                 'description': f"{self.Comments}",
                 'debit': purchase_debit,
                 'credit': purchase_credit,
-                'created_at':self.date
+                'created_at':self.invoice_date
             }
         )
 
-
-        # Party account (credited)
+        # Party account 
         JournalEntry.objects.update_or_create(
             voucher_type=purchase_ct,
             voucher_id=self.id,
@@ -2510,7 +2720,28 @@ class PurchaseInvoice(models.Model):
                 'description': f"{self.Comments}",
                 'debit': party_debit,
                 'credit': party_credit,
-                'created_at':self.date
+                'created_at':self.invoice_date
+            }
+        )
+
+
+        #Purchase Tax  A/C
+        JournalEntry.objects.update_or_create(
+            voucher_type=purchase_ct,
+            voucher_id=self.id,
+            create_index=3,
+            defaults={
+                'user': self.user,
+                'branche': self.branche,
+                'account':self.Purchase_Tax_Ac,
+                'party_account':self.Party,
+                'voucher_type':purchase_ct,
+                'voucher_id':self.id,
+                'create_index':3,
+                'description': f"{self.Comments}",
+                'debit': tax_debit,
+                'credit': tax_credit,
+                'created_at':self.invoice_date
             }
         )
 
@@ -2535,6 +2766,7 @@ class PurchaseInvoiceItem(models.Model):
     Sale_Tax_Amount = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Net_total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     date = models.DateTimeField(auto_now_add=True)
+    Expiry_date = models.DateField(auto_now_add=False , default=None , blank=True , null=True)
 
 
     def __str__(self):
@@ -2617,7 +2849,7 @@ class PurchaseInvoiceItem(models.Model):
                 'voucher_id':self.id,
                 'Stock_In':stock_In,
                 'Stock_Out':stock_out,
-                'date':self.date,
+                'date':self.inovice.invoice_date,
             }
         )
 
@@ -2641,6 +2873,7 @@ class SaleInvoice(models.Model):
     Voucher_Number = models.CharField(max_length=255 , default="" , null=True , blank=True)
     Sale_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Sale_Ac")
     Party = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None)
+    Sale_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Sale_Tax_Ac" , blank=True , null=True)
     Sale_Tax_type = models.CharField(max_length=255 , choices=INVOICE_TAX_TYPE ,  default="Item Wise Tax" , blank=True , null=True)
     invoice_date = models.DateField(auto_now_add=False)
     invoice_due_date = models.DateField(auto_now_add=False)
@@ -2681,6 +2914,9 @@ class SaleInvoice(models.Model):
         else:
             return "---------"
 
+
+    def voucher_code(self):
+        return mark_safe(f"<div><a href='/app/saleinvoice/{self.id}/change/'>{self.Voucher_Number}</a></div>")
 
     def invoicecommondetails(self):
         if self.Comments:
@@ -4506,13 +4742,19 @@ class SaleInvoice(models.Model):
         sale_ct = ContentType.objects.get_for_model(SaleInvoice)
 
         net_total_amount = self.Total_Get()['invoice_Net_Total_num']
+        tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
+        
 
         if self.Invoice_Type == "SALE":
             sale_credit = net_total_amount
-            sale_debit =  0
+            sale_debit = 0
+            tax_credit = tax_total_amount
+            tax_debit = 0
         elif self.Invoice_Type == "SALE RETURN":
             sale_credit = 0
             sale_debit = net_total_amount
+            tax_credit = 0
+            tax_debit = tax_total_amount
         else:
             raise ValueError("Error In Invoice Type")
         
@@ -4542,7 +4784,7 @@ class SaleInvoice(models.Model):
                 'description': f"{self.Comments}",
                 'debit': sale_debit,
                 'credit': sale_credit,
-                'created_at':self.date
+                'created_at':self.invoice_date
             }
         )
 
@@ -4563,10 +4805,30 @@ class SaleInvoice(models.Model):
                 'description': f"{self.Comments}",
                 'debit': party_debit,
                 'credit': party_credit,
-                'created_at':self.date
+                'created_at':self.invoice_date
             }
         )
 
+
+        #Tax A/C credit
+        JournalEntry.objects.update_or_create(
+            voucher_type=sale_ct,
+            voucher_id=self.id,
+            create_index=3,
+            defaults={
+                'user': self.user,
+                'branche': self.branche,
+                'account':self.Sale_Tax_Ac,
+                'party_account':self.Party,
+                'voucher_type':sale_ct,
+                'voucher_id':self.id,
+                'create_index':3,
+                'description': f"{self.Comments}",
+                'debit': tax_debit,
+                'credit': tax_credit,
+                'created_at':self.invoice_date
+            }
+        )
 
 
 class SaleInvoiceItem(models.Model):
@@ -4670,7 +4932,7 @@ class SaleInvoiceItem(models.Model):
                 'voucher_id':self.id,
                 'Stock_In':stock_In,
                 'Stock_Out':stock_out,
-                'date':self.date,
+                'date':self.inovice.invoice_date,
             }
         )
 
@@ -4689,6 +4951,8 @@ class StockLadger(models.Model):
     Stock_In = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
     Stock_Out = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
     date = models.DateField(default=timezone.now)
+    Expiry_date = models.DateField(auto_now_add=False ,  default=None , blank=True , null=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True) 
 
@@ -4763,7 +5027,7 @@ def sync_adjustment_voucher_journal_entry(obj , call_for):
             'description': description,
             'debit': voucher_debit,
             'credit': voucher_credit,
-            'created_at':obj.created_at
+            'created_at':obj.date
         }
     )
 
@@ -4783,7 +5047,7 @@ def sync_adjustment_voucher_journal_entry(obj , call_for):
             'description': description,
             'debit': party_debit,
             'credit': party_credit,
-            'created_at':obj.created_at
+            'created_at':obj.date
         }
     )
 
@@ -5068,7 +5332,7 @@ class AdjustmentDetail(models.Model):
             bal_amount = self.adjustment_invoice.Balance()
         elif self.shipment_invoice:
             in_ecc =  'plus'
-            amount = self.shipment_invoice.cost()
+            amount = self.shipment_invoice.charge()
             bal_amount = self.shipment_invoice.Balance()
         else:
             in_ecc = None
@@ -5187,6 +5451,7 @@ class POSInvoice(models.Model):
     Pos_Sale_Ac = models.ForeignKey(OpenAccount, on_delete=models.SET_NULL, default=None, blank=True, null=True , related_name="Pos_Sale_Ac") 
     Pos_Bank_Ac = models.ForeignKey(OpenAccount, on_delete=models.SET_NULL, default=None, blank=True, null=True , related_name="Pos_Bank_Ac") 
     Pos_Cash_Ac = models.ForeignKey(OpenAccount, on_delete=models.SET_NULL, default=None, blank=True, null=True , related_name="Pos_Cash_Ac") 
+    Pos_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.SET_NULL, default=None, blank=True, null=True , related_name="Pos_Tax_Ac")
     customer_name = models.CharField(max_length=255, default="", blank=True, null=True)
     customer_phone = models.CharField(max_length=255, default="", blank=True, null=True)
     invoice_type = models.CharField(max_length=20, choices=SALE_INVOICE_TPYE, default='SALE')
@@ -5550,7 +5815,7 @@ class POSInvoiceItem(models.Model):
                 'voucher_id':self.id,
                 'Stock_In':stock_In,
                 'Stock_Out':stock_out,
-                'date':self.create_at,
+                'date':self.invoice.invoice_date,
             }
         )
 
@@ -5807,6 +6072,7 @@ class InternalChallanLineItem(models.Model):
         else:
             raise ValueError("Error In Challan Type")
         
+       
         StockLadger.objects.update_or_create(
             voucher_type=challan_item_ct,
             voucher_id=self.id,
@@ -5820,7 +6086,7 @@ class InternalChallanLineItem(models.Model):
                 'voucher_id':self.id,
                 'Stock_In':stock_In,
                 'Stock_Out':stock_out,
-                'date':self.created_at,
+                'date':self.challan.date,
             }
         )
 
@@ -5838,7 +6104,7 @@ class InternalChallanLineItem(models.Model):
                 'voucher_id':self.id,
                 'Stock_In':depart_stock_in,
                 'Stock_Out':depart_stock_out,
-                'date':self.created_at,
+                'date':self.challan.date,
             }
         )
 

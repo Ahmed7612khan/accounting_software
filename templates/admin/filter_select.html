@@ -96,6 +96,12 @@
 
     {% endif %}
 
+
+    <option {% if request.path == '/api/reports/cashbook/' %} selected {% endif %}  value="/api/reports/cashbook/">Cash Book Report</option>
+
+    <option {% if request.path == '/api/reports/bankbook/' %} selected {% endif %}  value="/api/reports/bankbook/">Bank Book Report</option>
+
+
 </select>
 
 

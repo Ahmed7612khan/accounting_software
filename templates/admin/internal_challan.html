@@ -246,7 +246,7 @@
 
                        <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_1"  pattern="^\d*(\.\d{0,3})?$" data-rowid="1">
+                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_1"  pattern="^\d*(\.\d{0,3})?$" data-rowid="1" step="any">
                         </div>
                       </td>
 
@@ -262,7 +262,7 @@
                       <td>
                         <div class="qty_td">
                           <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_1"
-                            value="0"  pattern="^\d*(\.\d{0,3})?$"  data-rowid="1" />
+                            value="0"  pattern="^\d*(\.\d{0,3})?$"  data-rowid="1" step="any"/>
                         </div>
                       </td>
 
@@ -430,7 +430,7 @@ let add_more_table = `
                     
                    <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}">
+                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}" step="any">
                         </div>
                       </td>
 
@@ -444,7 +444,7 @@ let add_more_table = `
                   <td>
                     <div class="qty_td">
                       <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_${length + 1}"
-                        value="0" pattern="^\\d*(\\.\\d{0,3})?$"   data-rowid="${length + 1}" />
+                        value="0" pattern="^\\d*(\\.\\d{0,3})?$"   data-rowid="${length + 1}" step="any" />
                     </div>
                   </td>
 
