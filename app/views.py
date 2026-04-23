@@ -843,7 +843,9 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
                                     inv_bal = 0
                                 
                                 if get_adjust_inv_p or get_adjust_inv_s:
-                                    if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
+                               
+                                    if float(a_amt) > 0 and inv_bal > 0:
+
                                         create_adjustment_payment = AdjustmentDetail.objects.create(
                                             user=request.user,
                                             branche=get_emp.branche,
@@ -875,7 +877,7 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
                                 
 
                                 if get_adjust_inv_s:
-                                    if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
+                                    if float(a_amt) > 0 and inv_bal > 0:
                                         create_adjustment_payment = AdjustmentDetail.objects.create(
                                             user=request.user,
                                             branche=get_emp.branche,
@@ -902,7 +904,7 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
                                 
 
                                 if ad_invo:
-                                    if float(a_amt) > 0 and float(a_amt) <= inv_bal and inv_bal > 0:
+                                    if float(a_amt) > 0 and inv_bal > 0:
 
                                         create_adjustment_to_be_payment = AdjustmentDetail.objects.create(
                                             user=request.user,
@@ -5062,6 +5064,14 @@ def pos_dashboard(request):
     )
 
 
+    tax_account = data_filter_user_wise(request ,OpenAccount ,  
+        Account_type='Tax',
+        Status='Active',
+    )
+
+   
+
+
  
     all_sale_of_pos_count = data_filter_user_wise(request ,POSInvoice , session=open_session).count()
 
@@ -5096,6 +5106,7 @@ def pos_dashboard(request):
         'all_sale_of_pos_count':all_sale_of_pos_count,
         'low_stock_products':low_stock_products,
         'total_item':total_item,
+        'tax_account':tax_account,
     }
     
     return render(request, 'admin/pos_dashboard.html', context)
@@ -5405,6 +5416,7 @@ def get_product_details(request, product_id):
     """Get product details for POS"""
     try:
         product = data_filter_user_wise(request, ProductMaster , id=product_id).get(id=product_id)
+        get_store_id = request.GET.get('store_id' , None)
         
         return JsonResponse({
             'success': True,
@@ -5414,9 +5426,10 @@ def get_product_details(request, product_id):
                 'code': product.Code,
                 'sales_price': float(product.sales_Price),
                 'sales_tax': float(product.sales_tax),
-                'current_stock': product.current_stock(),
+                'current_stock': item_store_wise_current_stock(request , product , store_filter=get_store_id),
                 'opening_balance': product.Opening_Balance,
-                'uom': product.pri_uom.unit_value if product.pri_uom else ''
+                'uom': product.pri_uom.unit_value if product.pri_uom else '',
+                'image':f"{product.Item_Image.url}"
             }
         })
     except ProductMaster.DoesNotExist:
@@ -5445,6 +5458,7 @@ def pos_session_report(request, session_id):
 def get_pos_products(request):
     page = int(request.GET.get("page", 1))
     search = request.GET.get("search", "")
+    store_id = request.GET.get("store_id", "")
 
     queryset =  data_filter_user_wise(request, ProductMaster , status="Active")
 
@@ -5457,6 +5471,9 @@ def get_pos_products(request):
 
     paginator = Paginator(queryset, 20)  # 20 items per page
     products_page = paginator.get_page(page)
+
+    for i in products_page:
+        i.store_current_stock = item_store_wise_current_stock(request , i , store_filter=store_id)
 
     try:
         comp_currency = Company.objects.all().last().currency_type

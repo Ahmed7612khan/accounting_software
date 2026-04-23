@@ -56,7 +56,7 @@
             background-color: #f5f5f5;
             color: #333;
             line-height: 1.5;
-            background-color: var(--main_color) ;
+            background-color: #e9e9e9;
         }
 
         .material-icons {
@@ -168,6 +168,16 @@
             color: #212121;
         }
 
+
+        .item_window_open_btn {
+            position: fixed;
+            right: 0;
+            z-index: 1110;
+            top: 0;
+            background: {{web_color}};
+            color: {{text_color}};
+        }
+
         /* Product Grid */
         .product-card {
             cursor: pointer;
@@ -265,10 +275,12 @@
             border-color: var(--primary-color);
         }
 
+        .cart_item_remove_btn {
+    padding: 0px 9px;
+}
+
         .edit-item-btn {
-            position: absolute;
-            top: 8px;
-            right: 8px;
+           
             background: rgba(33, 150, 243, 0.1);
             border: none;
             border-radius: 50%;
@@ -297,7 +309,7 @@
         }
 
         .summary-card .value {
-            font-size: 24px;
+            font-size: 19px;
             font-weight: 700;
             margin-bottom: 4px;
         }
@@ -576,6 +588,15 @@ span.input-group-text.bg-white {
     gap: 10px;
 }
 
+.cart_icon_defult {
+    width: 60px;
+    background: #ececec;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+}
 
 .close {
     background: none;
@@ -601,6 +622,26 @@ a.a_click {
     color: inherit;
 }
 
+.cart_item_image > img {
+    width: 61px;
+    height: 60px;
+    object-fit: contain;
+    background: #d4d4d4;
+    border-radius: 5px;
+    border: 1px solid #c2c2c2;
+}
+
+.cart_item_flex {
+    display: flex;
+    gap: 9px;
+}
+
+.cart_item_details {
+    display: flex;
+    flex-direction: column;
+}
+
+
 
 @media (max-width: 1370px) {
        
@@ -624,7 +665,28 @@ a.a_click {
 
 
 
-        }
+}
+
+
+
+
+.session_details_and_item_open_btn {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.item_window_open_btn > i {font-size: 37px; display: none;}
+
+.wind_title_flex {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 0px 0px 10px 0px;
+}
+
+.item_window_close {display: none;    font-size: 21px;}
 
 
 
@@ -634,7 +696,51 @@ a.a_click {
                 flex-direction: column;
                 gap: 12px;
             }
-            
+                        
+            #productGrid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0px;
+            }
+
+
+            #main_item_slide {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1111;
+    transform: translate(0px, 100%);
+    transition: 500ms;
+}
+
+
+.cart_line_items {
+    flex-direction: column;
+}
+
+
+.cart_item_action{
+        display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+            #productGrid>* {
+                padding: 7px 2px;
+                margin: 0px 0px !important;
+            }
+
+
+            .item_window_open_btn > i {
+                display: block;
+            }
+
+            .item_window_close {
+                display: block;
+            }
+
             /* .pos-bottom-inner-flex {
                 width: 100%;
                 justify-content: space-between;
@@ -773,6 +879,9 @@ a.a_click {
                         </div>
                     </div>
 
+                    <div class="session_details_and_item_open_btn">
+
+                    
                     {% if open_session %}
                     
                     <div>
@@ -795,6 +904,12 @@ a.a_click {
                     </div>
                     {% endif %}
 
+                    <div class="item_window_open_btn">
+                        <i class="material-icons">menu</i>
+                    </div>
+
+                    </div>
+
                      
 
                 </div>
@@ -807,23 +922,22 @@ a.a_click {
 
                     <div class="grp_flex">
 
-                        <div >
+                        <div>
                             <select name="store_id" id="main_store_id" class="form-control form-control-sm">
                                 {% for i in store %}
                                 <option {% if fooloop.counter == '1' %} selected {% endif %} value="{{i.id}}">{{i.unit_name}}</option>
                                 {% endfor %}
                             </select>
-                            <!-- <div class="dropdown">
-                                <button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" id="storeDropdown" data-bs-toggle="dropdown">
-                                    <i class="material-icons me-1" style="font-size: 16px;">store</i> Store
-                                </button>
-                                <ul class="dropdown-menu">
-                                    {% for i in store %}
-                                    <li><a class="dropdown-item" href="#" data-store-id="{{i.id}}">{{i.unit_name}}</a></li>
-                                    {% endfor %}
-                                </ul>
-                            </div> -->
                         </div>
+
+                        <div>
+                            <select name="tax_id" id="main_tax_id" class="form-control form-control-sm">
+                                {% for i in tax_account %}
+                                <option {% if fooloop.counter == '1' %} selected {% endif %} value="{{i.id}}">{{i.Account_Name}} | {{i.Code}} </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
                         <div>
                             <select name="store_id" id="main_sale_acc_id" class="form-control form-control-sm">
                                 {% for i in sale_account %}
@@ -960,11 +1074,14 @@ a.a_click {
                 </div> -->
 
                 <!-- Product Selection -->
-                <div class="card h-100">
+                <div class="card h-100"  id="main_item_slide">
                     <div class="card-header">
                         <div class="row align-items-center">
-                            <div class="col-md-6">
+                            <div class="col-md-6 wind_title_flex">
                                 <h5 class="mb-0"><i class="material-icons me-2">inventory_2</i>Products</h5>
+                                <div class="item_window_close">
+                                  <i class="fa fa-times-circle"></i>
+                                </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="input-group">
@@ -1048,6 +1165,7 @@ a.a_click {
                             <div class="d-flex justify-content-between align-items-center">
                                 <span class="h5 mb-0">Total:</span>
                                 <span id="grandTotal" class="h4 mb-0 text-success">{{currency}}0.00</span>
+                                <input type="hidden" id="grand_total_main">
                             </div>
                         </div>
 
@@ -1218,7 +1336,7 @@ a.a_click {
 
     <!-- Edit Item Modal -->
     <div class="modal fade" id="editItemModal" tabindex="-1">
-        <div class="modal-dialog modal-sm">
+        <div class="modal-dialog modal-md">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title">
@@ -1235,7 +1353,7 @@ a.a_click {
                     </div>
                     <div class="form-group">
                         <label class="form-label">Quantity (Max: <span id="maxQuantity">0</span>)</label>
-                        <input type="number" id="editQuantity" class="form-control" min="1" max="1">
+                        <input type="number" id="editQuantity" class="form-control" min="1" max="1" step="0.01">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Discount Amount ({{currency}})</label>
@@ -1293,6 +1411,7 @@ a.a_click {
 
 let page = 1;
 let searchText = "";
+
 
 
 // POS Application
@@ -1436,7 +1555,7 @@ class POSApp {
         }
 
         try {
-            const response = await $.get(`/api/pos/product/${productId}/`);
+            const response = await $.get(`/api/pos/product/${productId}/?store_id=${$("#main_store_id").val()}`);
             if (response.success) {
                 const product = response.product;
                 // var _store_id = $("#selected_store").val()
@@ -1469,7 +1588,8 @@ class POSApp {
                         tax_percentage: product.sales_tax,
                         store_id: $("#main_store_id").val(),
                         current_stock: product.current_stock,
-                        max_quantity: product.current_stock // Store max available quantity
+                        max_quantity: product.current_stock ,// Store max available quantity
+                        image:product.image
                     });
                 }
                 
@@ -1497,10 +1617,10 @@ class POSApp {
     confirmEditItem() {
         if (this.editingItemIndex === null) return;
         
-        const unitPrice = parseFloat($('#editUnitPrice').val()) || 0;
-        const quantity = parseInt($('#editQuantity').val()) || 1;
-        const discountAmount = parseFloat($('#editDiscountAmount').val()) || 0;
-        const taxPercentage = parseFloat($('#editTaxPercentage').val()) || 0;
+        const unitPrice = parseFloat($('#editUnitPrice').val()).toFixed(2) || 0;
+        const quantity = parseFloat($('#editQuantity').val()).toFixed(2) || 1;
+        const discountAmount = parseFloat($('#editDiscountAmount').val()).toFixed(2) || 0;
+        const taxPercentage = parseFloat($('#editTaxPercentage').val()).toFixed(2) || 0;
         
         // Validate quantity against stock
         const item = this.cart[this.editingItemIndex];
@@ -1568,34 +1688,45 @@ class POSApp {
             
             const finalNetAmount = netAmount - totalDiscount;
             
+            if (item.image == "/media/app/image/default_img.jpg"){
+                var image_tag = '<div class="cart_icon_defult"><i class="fas fa-box text-muted fa-2x"></i></div>'
+            }else{
+                var image_tag =  `<img src="${item.image}" alt="Item Image">`
+            }
             itemsHtml += `
                 <div class="cart-item">
-                    <button class="edit-item-btn" onclick="posApp.editItem(${index})" title="Edit Item">
-                        <i class="fas fa-edit"></i>
-                    </button>
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div class="flex-grow-1">
-                            <h6 class="mb-1">${item.name}</h6>
-                            <small class="text-muted">{{currency}}${item.unit_price} × ${item.quantity}</small>
-                            <div class="mt-1">
-                                ${item.discount_amount > 0 ? 
-                                    `<small class="text-warning">Disc: {{currency}}${item.discount_amount.toFixed(2)}</small>` : 
-                                    item.discount_percentage > 0 ? 
-                                    `<small class="text-warning">Disc: ${item.discount_percentage}%</small>` : ''
-                                }
-                                <small class="text-info ml-2">Tax: ${item.tax_percentage}%</small>
+                   
+                    <div class="d-flex justify-content-between align-items-start cart_line_items">
+                        <div class="flex-grow-1 cart_item_flex">
+                            <div class="cart_item_image">
+                                ${image_tag}
                             </div>
-                            ${this.currentSaleType === 'SALE' && item.quantity > item.max_quantity ? 
-                                `<div class="stock-warning">Only ${item.max_quantity} available!</div>` : ''
-                            }
+                            <div class="cart_item_details">
+                                <h6 class="mb-0">${item.name}</h6>
+                                <small class="text-muted">{{currency}}${item.unit_price} × ${item.quantity}</small>
+                                <div class="mt-0">
+                                    ${item.discount_amount > 0 ? 
+                                        `<small class="text-warning">Disc: {{currency}}${item.discount_amount}</small>` : 
+                                        item.discount_percentage > 0 ? 
+                                        `<small class="text-warning">Disc: ${item.discount_percentage}%</small>` : ''
+                                    }
+                                    <small class="text-info ml-2">Tax: ${item.tax_percentage}%</small>
+                                </div>
+                                ${this.currentSaleType === 'SALE' && item.quantity > item.max_quantity ? 
+                                    `<div class="stock-warning">Only ${item.max_quantity} available!</div>` : ''
+                                }
+                            </div>
                         </div>
-                        <div class="text-right">
-                            <div class="font-weight-bold text-success">{{currency}}${finalNetAmount.toFixed(2)}</div>
-                            <div class="quantity-controls mt-1">
-                                <button class="quantity-btn" onclick="posApp.updateQuantity(${index}, ${item.quantity - 1})">-</button>
+                        <div class="text-right cart_item_action">
+                            <div class="font-weight-bold text-success text-end">{{currency}}${finalNetAmount.toFixed(2)}</div>
+                            <div class="quantity-controls">
+                                <button class="quantity-btn" onclick="posApp.updateQuantity(${index}, ${parseInt(item.quantity)  - 1})">-</button>
                                 <span class="mx-2">${item.quantity}</span>
-                                <button class="quantity-btn" onclick="posApp.updateQuantity(${index}, ${item.quantity + 1})">+</button>
-                                <button class="btn btn-sm btn-outline-danger ml-2" onclick="posApp.removeItem(${index})">
+                                <button class="quantity-btn" onclick="posApp.updateQuantity(${index}, ${parseInt(item.quantity) + 1})">+</button>
+                                <button class="edit-item-btn" onclick="posApp.editItem(${index})" title="Edit Item">
+                                   <i class="fas fa-edit"></i>
+                               </button>
+                                <button class="btn btn-sm btn-outline-danger ml-2 cart_item_remove_btn" onclick="posApp.removeItem(${index})">
                                     <i class="fas fa-times"></i>
                                 </button>
                             </div>
@@ -1611,13 +1742,23 @@ class POSApp {
         this.calculateChange()
     }
 
+
+    humanizeNumberCustom(x) {
+        let num = parseFloat(x);
+        if (isNaN(num)) return "0.00";
+        return num.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
     updateSummary(subtotal, discount, tax, itemCount) {
-        $('#subtotal').text('{{currency}}' + subtotal.toFixed(2));
-        $('#totalDiscount').text('{{currency}}' + discount.toFixed(2));
-        $('#totalTax').text('{{currency}}' + tax.toFixed(2));
-        const grandTotal = subtotal - discount + tax;
-        $('#grandTotal').text('{{currency}}' + grandTotal.toFixed(2));
-        $('#itemCount').text(itemCount);
+        console.log(subtotal, discount, tax, itemCount , "checl" )
+        $('#subtotal').text('{{currency}}' + this.humanizeNumberCustom(subtotal));
+        $('#totalDiscount').text('{{currency}}' + this.humanizeNumberCustom(discount));
+        $('#totalTax').text('{{currency}}' + this.humanizeNumberCustom(tax));
+        var grandTotal = parseFloat(subtotal) - parseFloat(discount) + parseFloat(tax);
+        console.log(grandTotal)
+        $('#grandTotal').text('{{currency}}' + this.humanizeNumberCustom(grandTotal));
+        $("#grand_total_main").val(grandTotal)
+        $('#itemCount').text(parseFloat(itemCount));
     }
 
     updateQuantity(index, newQuantity) {
@@ -1674,7 +1815,7 @@ class POSApp {
 
     calculateChange() {
         const cashReceived = parseFloat($('#cashReceived').val()) || 0;
-        const grandTotal = parseFloat($('#grandTotal').text().replace('{{currency}}', '')) || 0;
+        const grandTotal = $("#grand_total_main").val() || 0;
         const change = Math.max(0, cashReceived - grandTotal);
         $('#changeGiven').val(change.toFixed(2));
     }
@@ -1703,7 +1844,7 @@ class POSApp {
             }
         }
         
-        const grandTotal = parseFloat($('#grandTotal').text().replace('{{currency}}', ''));
+        const grandTotal = parseFloat($('#grand_total_main').val());
         const cashReceived = parseFloat($('#cashReceived').val()) || 0;
         const bankReceived = parseFloat($('#bankReceived').val()) || 0;
         const changeGiven = parseFloat($('#changeGiven').val()) || 0;
@@ -1854,6 +1995,10 @@ $(document).ready(function() {
 
 <script>
 
+$("#main_store_id").change(function(){
+    page = 1
+    loadProducts(true)
+})
 
 
 // Load products function
@@ -1863,7 +2008,8 @@ function loadProducts(reset = false) {
         type: "GET",
         data: {
             page: page,
-            search: searchText
+            search: searchText,
+            store_id:$("#main_store_id").val()
         },
         success: function (res) {
             if (reset) {
@@ -1896,6 +2042,10 @@ $("#productSearch").on("keyup", function () {
     page = 1;
     loadProducts(true); // reset grid
 });
+
+
+
+
 
 // Quick Actions
 $("#quickDiscount").on("click", function() {
@@ -1943,6 +2093,24 @@ $(".dropdown-item[data-account-id]").on("click", function() {
     // Update selected account in the app
     // You might need to update your POSApp to handle this
 });
+
+
+</script>
+
+
+
+<script>
+
+    $(".item_window_open_btn").click(function(){
+        $("#main_item_slide").css({"transform":"translate(0px, 0%)"})
+
+    })
+
+
+    $(".item_window_close").click(function(){
+        $("#main_item_slide").css({"transform":"translate(0px, 100%)"})
+       
+    })
 
 
 </script>

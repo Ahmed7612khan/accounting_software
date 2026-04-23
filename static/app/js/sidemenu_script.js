@@ -1,11 +1,19 @@
 $(function(){
-  'use script'
+  'use strict'
 
   feather.replace();
 
   const sb = new PerfectScrollbar('.sidebar-body', {
     suppressScrollX: true
   });
+
+  // ==============================
+  // RESTORE LAST OPEN NAV ITEM
+  // ==============================
+  const savedNav = sessionStorage.getItem("activeNavItem");
+  if(savedNav){
+    $('#' + savedNav).addClass('show');
+  }
 
   $('.sidebar').on('mouseenter mouseleave', function(e) {
     var isHover = (e.type === 'mouseenter')? true : false;
@@ -40,14 +48,14 @@ $(function(){
     }
   });
 
-  // single level menu
+  // ==============================
+  // SINGLE LEVEL MENU
+  // ==============================
   $('.nav-sidebar > .nav-link').on('click', function(e){
     e.preventDefault();
 
-    // remove active siblings
     $(this).addClass('active').siblings().removeClass('active');
 
-    // remove active siblings from other nav
     var ss = $(this).closest('.nav-sidebar').siblings('.nav-sidebar');
     var sg = $(this).closest('.nav-group').siblings('.nav-group');
 
@@ -58,21 +66,45 @@ $(function(){
     sg.find('.show').removeClass('show');
   });
 
-  // two level menu
+  // ==============================
+  // TWO LEVEL MENU (UPDATED)
+  // ==============================
   $('.nav-sidebar .nav-item').on('click', '.nav-link', function(e){
-    var get_url = $(this).attr('href')
+
+    var get_url = $(this).attr('href');
 
     if (get_url){
-      window.location.href = get_url
+      window.location.href = get_url;
     }
-    
+
     e.preventDefault();
+
+    const parent = $(this).parent();
+
     if($(this).hasClass('with-sub')) {
-      $(this).parent().toggleClass('show');
-      $(this).parent().siblings().removeClass('show');
+
+      const isAlreadyOpen = parent.hasClass('show');
+
+      // remove all
+      parent.siblings().removeClass('show');
+
+      if(isAlreadyOpen){
+        // DEFAULT SAVE
+        sessionStorage.setItem("activeNavItem", "nav-item-1");
+
+        $('.nav-item').removeClass('show');
+        $('#nav-item-1').addClass('show');
+
+      } else {
+        parent.addClass('show');
+
+        // SAVE CURRENT
+        sessionStorage.setItem("activeNavItem", parent.attr('id'));
+      }
+
     } else {
-      $(this).parent().addClass('active').siblings().removeClass('active');
-      $(this).parent().siblings().find('.sub-link').removeClass('active');
+      parent.addClass('active').siblings().removeClass('active');
+      parent.siblings().find('.sub-link').removeClass('active');
     }
 
     var ss = $(this).closest('.nav-sidebar').siblings('.nav-sidebar');
@@ -87,8 +119,10 @@ $(function(){
     sb.update();
   });
 
+  // ==============================
+  // SUB MENU
+  // ==============================
   $('.nav-sub').on('click', '.sub-link', function(e){
-    // e.preventDefault();
 
     $(this).addClass('active').siblings().removeClass('active');
 
@@ -106,7 +140,9 @@ $(function(){
     sb.update();
   });
 
-  // content menu
+  // ==============================
+  // CONTENT MENU
+  // ==============================
   $('#contentMenu').on('click', function(e){
     e.preventDefault();
     $('.sidebar').toggleClass('minimized');
@@ -115,13 +151,14 @@ $(function(){
     sb.update();
   });
 
-  // mobile menu
   $('#mobileMenu').on('click', function(e){
     e.preventDefault();
     $('body').toggleClass('sidebar-show');
   });
 
-  // for demo only
+  // ==============================
+  // DEMO SETTINGS
+  // ==============================
   $('#navigationSkins a').on('click', function(e){
     e.preventDefault();
 
@@ -140,11 +177,9 @@ $(function(){
     location.reload();
   });
 
-  //on page load
   var sk = (localStorage.getItem('skin'))? localStorage.getItem('skin') : 'base';
   var st = (localStorage.getItem('style'))? localStorage.getItem('style') : 'base';
 
-  // skin
   $('body').attr('class', function(i, c){
     return c.replace(/(^|\s)skin-\S+/g, '');
   });
@@ -152,7 +187,6 @@ $(function(){
   $('body').addClass('skin-'+sk);
   $('#navigationSkins a[data-skin='+sk+']').addClass('active').siblings().removeClass('active');
 
-  //sidebar nav style
   $('.nav-sidebar').attr('class', function(i, c){
     return c.replace(/(^|\s)style-\S+/g, '');
   });

@@ -5843,7 +5843,7 @@ progress {
     display: none;
     flex-direction: column;
     margin-left: 20px;
-    padding-left: 22px;
+    padding-left: 2px;
     position: relative
 }
 
@@ -6211,17 +6211,19 @@ a#contentMenu {
 }
 
 .skin-base .sub-link {
-    color: #000000
+    color: var(--web_text_color);
+    font-size: 16px;
 }
 
 .skin-base .sub-link:hover,
 .skin-base .sub-link:focus {
     color: #f5f5f5;
+    
  
 }
 
 .skin-base .sub-link.active {
-    color: #000000
+    color: var(--web_text_color)
 }
 
 .skin-base .nav-group {

@@ -29,12 +29,12 @@
           <div class="sidebar-body">
             <ul class="nav-sidebar">
 
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-1">
                   <a class="nav-link" href="/" ><i data-feather="package"></i> <span>Dashboard</span></a>
               </li>
               
 
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-2">
                 <a href="" class="nav-link with-sub "><i data-feather="users"></i><span>Manage Accounts</span></a>
                 <nav class="nav-sub">
                   <a href="/app/accounts/" class="sub-link">Chart of Accounts</a>
@@ -50,7 +50,7 @@
               </li>
 
 
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-3">
                 <a href="" class="nav-link with-sub "><i data-feather="file-text"></i><span>Internal Challan</span></a>
                 <nav class="nav-sub">
                   <a href="/app/internalchallan/" class="sub-link">All Internal Challans</a> 
@@ -67,7 +67,7 @@
               
               {% if Purchase_module_is %}
 
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-4">
                 <a href="" class="nav-link with-sub"><i data-feather="package"></i><span>Purchase</span></a>
                 <nav class="nav-sub">
                   <a href="/app/openaccount/?Account_type__exact=Vendor" class="sub-link">Accounts Payable</a>
@@ -82,7 +82,7 @@
 
 
               {% if Sale_module_is %}
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-5">
                 <a href="" class="nav-link with-sub"><i data-feather="shopping-bag"></i><span>Sales</span></a>
                 <nav class="nav-sub">
                   <a href="/app/openaccount/?Account_type__exact=Customer" class="sub-link">Accounts Receivable</a>
@@ -99,7 +99,7 @@
 
               {% if Inventory_module_is %}
 
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-6">
                 <a href="" class="nav-link with-sub"><i data-feather="activity"></i><span>Inventory</span></a>
                 <nav class="nav-sub">
                   <a href="/app/category/" class="sub-link">Product Master</a>
@@ -120,7 +120,7 @@
               {% if Shipment_module_is %}
 
               
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-7">
                 <a href="" class="nav-link with-sub"><i data-feather="package"></i><span>Shipment</span></a>
                 <nav class="nav-sub">
                   <a href="/app/manifest/add/" class="sub-link">Manifest Sheet</a>
@@ -135,7 +135,7 @@
 
               {% if Payment_module_is %}
 
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-8">
                 <a href="" class="nav-link with-sub"><i data-feather="activity"></i><span>Payment</span></a>
                 <nav class="nav-sub">
                   <a href="/app/cashbook/add/" class="sub-link">Cash Vouchers Add</a>
@@ -157,7 +157,7 @@
               {% if POS_module_is %}
 
 
-               <li class="nav-item">
+               <li class="nav-item" id="nav-item-9">
                 <a href="" class="nav-link with-sub"><i data-feather="shopping-bag"></i><span>Point Of Sale</span></a>
                 <nav class="nav-sub">
                   <a href="/app/possession/" class="sub-link">POS Session</a>
@@ -179,7 +179,7 @@
 
 
 
-              <li class="nav-item">
+              <li class="nav-item" id="nav-item-10">
                 <a href="" class="nav-link with-sub"><i data-feather="settings"></i><span>Administration</span></a>
                 <nav class="nav-sub">
                   <a href="/app/company/" class="sub-link">Company</a>
@@ -203,45 +203,17 @@
 
              
 
-              <!-- <li class="nav-item">
-                <a href="" class="nav-link with-sub"><i data-feather="monitor"></i><span>Appearance</span></a>
-
-                <nav  class="nav-sub">
-                  
-                  <a href="/admin_interface/theme/" class="sub-link">Theme</a>
-                 
-               
-                </nav>
-                
-                <nav id="navigationSkins" class="nav-sub">
-                  
-                    <a href="" data-skin="base" class="sub-link">Base</a>
-                    <a href="" data-skin="blue" class="sub-link">Blue/White</a>
-                    <a href="" data-skin="dark" class="sub-link">Dark</a>
-                    <a href="" data-skin="red"class="sub-link">Red/Dark</a>
-                    <a href="" data-skin="indigo" class="sub-link">White/Indigo</a>
-                    <a href="" data-skin="gradient" class="sub-link">White/Gradient</a>
-                </nav>
-
-                <nav id="navigationStyles" class="nav-sub">
-                    <a href="" data-style="base" class="sub-link active">Base</a>
-                    <a href="" data-style="one" class="sub-link">Style 01</a>
-                    <a href="" data-style="two" class="sub-link">Style 02</a>
-                    <a href="" data-style="three" class="sub-link">Style 03</a>
-                </nav>
-
-                
-                         
-              </li> -->
-
+             
             
             
               <!-- <li class="nav-item"><a href="" class="nav-link"><i data-feather="calendar"></i><span>Calendar</span></a></li> -->
-              <li class="nav-item"><a class="nav-link" href="/api/je-report/" ><i data-feather="file-text"></i><span>Reports</span></a></li>
+            <li class="nav-item" id="nav-item-11"><a class="nav-link" href="/api/je-report/" ><i data-feather="file-text"></i><span>Reports</span></a></li>
 
-                <li class="nav-item ">
-                  <a href="{% url 'admin:logout' %}" class="nav-link show"><i data-feather="power"></i> <span>Logout</span></a>
-                </li>
+            <li class="nav-item" id="nav-item-12">
+              <a href="{% url 'admin:logout' %}" class="nav-link show"><i data-feather="power"></i> <span>Logout</span></a>
+            </li>
+
+
             </ul>
 
     

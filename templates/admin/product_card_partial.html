@@ -3,7 +3,7 @@
     <div class="card product-card h-100 shadow-sm" data-product-id="{{ product.id }}">
         <div class="card-body p-3 text-center">
             <div class="product-image mb-3">
-                {% if product.Item_Image %}
+                {% if product.Item_Image.url != "/media/app/image/default_img.jpg" %}
                 <img src="{{ product.Item_Image.url }}" class="img-fluid rounded" style="max-height:80px;">
                 {% else %}
                 <div class="bg-light rounded d-flex align-items-center justify-content-center" style="height:80px;">
@@ -15,7 +15,7 @@
             <p class="card-text text-muted small mb-1">{{ product.Code }} | {{ product.category }}</p>
             <p class="card-text text-success font-weight-bold mb-1">{{comp_currency}}{{ product.sales_Price }}</p>
             <span class="badge {% if product.current_stock > product.re_order_level %}badge-success{% else %}badge-danger{% endif %}">
-                Stock: {{ product.current_stock }}
+                Stock: {{ product.store_current_stock }}
             </span>
         </div>
     </div>

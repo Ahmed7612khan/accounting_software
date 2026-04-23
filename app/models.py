@@ -2592,12 +2592,14 @@ class PurchaseInvoice(models.Model):
 
         invoice_Gross_total = 0
         invoice_Discount_Amount_Total = 0
+        invoice_Excl_total = 0
         invoice_Sale_Tax_Amount_Total = 0
         invoice_Net_Total = 0
 
         for i in get_all_parcel:
             invoice_Gross_total += i.Total_Gross_Amount_num()
             invoice_Discount_Amount_Total += i.Total_Discount_Amount_num()
+            invoice_Excl_total += i.Total_Val_Excl_Sale_Tax_num()
             invoice_Sale_Tax_Amount_Total += i.Total_Sale_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
             
@@ -2606,6 +2608,8 @@ class PurchaseInvoice(models.Model):
             "invoice_Gross_total_num":invoice_Gross_total,
             'invoice_Discount_Amount_Total':numberformet(invoice_Discount_Amount_Total),
             "invoice_Discount_Amount_Total_num":invoice_Discount_Amount_Total,
+            "invoice_Excl_total":numberformet(invoice_Excl_total),
+            "invoice_Excl_total_num":invoice_Excl_total,
             'invoice_Sale_Tax_Amount_Total':numberformet(invoice_Sale_Tax_Amount_Total),
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
@@ -2633,7 +2637,7 @@ class PurchaseInvoice(models.Model):
         inv_amount = self.Total_Get()['invoice_Net_Total_num']
         pay_amount = self.Pay_Amount_num()
         bal = inv_amount - pay_amount
-        return bal
+        return round(bal , 2) 
 
 
     def Balance(self):
@@ -2659,15 +2663,16 @@ class PurchaseInvoice(models.Model):
         purchase_ct = ContentType.objects.get_for_model(PurchaseInvoice)
 
         net_total_amount = self.Total_Get()['invoice_Net_Total_num']
+        excl_total_amount = self.Total_Get()['invoice_Excl_total_num']
         tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
 
         if self.Invoice_Type == "PURCHASE":
             purchase_credit = 0
-            purchase_debit = net_total_amount 
+            purchase_debit = excl_total_amount 
             tax_credit = 0
             tax_debit = tax_total_amount
         elif self.Invoice_Type == "PURCHASE RETURN":
-            purchase_credit = net_total_amount 
+            purchase_credit = excl_total_amount 
             purchase_debit = 0
             tax_credit = tax_total_amount
             tax_debit = 0
@@ -2976,12 +2981,14 @@ class SaleInvoice(models.Model):
 
         invoice_Gross_total = 0
         invoice_Discount_Amount_Total = 0
+        invoice_Excl_total = 0
         invoice_Sale_Tax_Amount_Total = 0
         invoice_Net_Total = 0
 
         for i in get_all_parcel:
             invoice_Gross_total += i.Total_Gross_Amount_num()
             invoice_Discount_Amount_Total += i.Total_Discount_Amount_num()
+            invoice_Excl_total += i.Total_Val_Excl_Sale_Tax_num()
             invoice_Sale_Tax_Amount_Total += i.Total_Sale_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
             
@@ -2990,6 +2997,8 @@ class SaleInvoice(models.Model):
             "invoice_Gross_total_num":invoice_Gross_total,
             'invoice_Discount_Amount_Total':numberformet(invoice_Discount_Amount_Total),
             "invoice_Discount_Amount_Total_num":invoice_Discount_Amount_Total,
+            "invoice_Excl_total":numberformet(invoice_Excl_total),
+            "invoice_Excl_total_num":invoice_Excl_total,
             'invoice_Sale_Tax_Amount_Total':numberformet(invoice_Sale_Tax_Amount_Total),
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
@@ -4742,17 +4751,18 @@ class SaleInvoice(models.Model):
         sale_ct = ContentType.objects.get_for_model(SaleInvoice)
 
         net_total_amount = self.Total_Get()['invoice_Net_Total_num']
+        excl_total_amount = self.Total_Get()['invoice_Excl_total_num']
         tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
         
 
         if self.Invoice_Type == "SALE":
-            sale_credit = net_total_amount
+            sale_credit = excl_total_amount
             sale_debit = 0
             tax_credit = tax_total_amount
             tax_debit = 0
         elif self.Invoice_Type == "SALE RETURN":
             sale_credit = 0
-            sale_debit = net_total_amount
+            sale_debit = excl_total_amount
             tax_credit = 0
             tax_debit = tax_total_amount
         else:
