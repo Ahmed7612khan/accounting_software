@@ -165,10 +165,7 @@ def filter_unpaid_shipment_invoice(Obj, request, status="unpaid", **kwargs):
     invoices = (
         qs_obj.filter(**kwargs)
         .annotate(
-            invoice_total=Coalesce(
-                Sum('Total_Delivery_charges', output_field=DecimalField(max_digits=20, decimal_places=2)),
-                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
-            ),
+            invoice_total=F("Total_Delivery_charges"),
             
             total_adjusted=Coalesce(
                 Sum("adjustmentdetail__adjust_amount", output_field=DecimalField(max_digits=20, decimal_places=2)),
@@ -193,6 +190,44 @@ def filter_unpaid_shipment_invoice(Obj, request, status="unpaid", **kwargs):
         return invoices
     
     return invoices
+
+
+
+def filter_unpaid_Openinig_invoice(Obj, request, status="unpaid", **kwargs):
+    """
+    Filter shipment invoices by payment status
+    """
+    qs_obj = data_filter_user_wise(request, Obj)
+    
+    invoices = (
+        qs_obj.filter(**kwargs)
+        .annotate(
+            invoice_total=F("bill_amount"),
+            
+            total_adjusted=Coalesce(
+                Sum("adjustmentdetail__adjust_amount", output_field=DecimalField(max_digits=20, decimal_places=2)),
+                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
+            ),
+            
+            # Balance with Round (mandatory field name)
+            balance=Round(
+                F("invoice_total") - F("total_adjusted"),
+                2,
+                output_field=DecimalField(max_digits=20, decimal_places=2)
+            ),
+        )
+    )
+    
+    # Filter by status using balance field
+    if status == "paid":
+        return invoices.filter(balance=Decimal('0.00'))
+    elif status == "unpaid":
+        return invoices.filter(balance__gt=Decimal('0.00'))
+    elif status == "all":
+        return invoices
+    
+    return invoices
+
 
 
 
@@ -563,14 +598,19 @@ def get_change_message(old_obj, new_obj):
 def item_store_wise_current_stock(request , single_item , store_filter=None):
         # Calculate current stock from StockLadger
         stock_entries = data_filter_user_wise(request , StockLadger , item=single_item)
+        item_store_opening = UnitListProductMaster.objects.filter(product_master=single_item)
         
         if store_filter:
             stock_entries = stock_entries.filter(Store__id=store_filter)
-
+            item_store_opening = item_store_opening.filter(unit__id=store_filter)
+            
+        item_store_opening = item_store_opening.aggregate(total_opening=Sum('Opening_Balance_1'))['total_opening'] or 0
         stock_in = stock_entries.aggregate(total_in=Sum('Stock_In'))['total_in'] or 0
         stock_out = stock_entries.aggregate(total_out=Sum('Stock_Out'))['total_out'] or 0
+
+
         # Calculate current stock: Opening_Balance + Stock_In - Stock_Out
-        _current_stock = single_item.Opening_Balance + stock_in - stock_out
+        _current_stock = item_store_opening + stock_in - stock_out
         return round(_current_stock , 2) 
 
 
@@ -1427,9 +1467,11 @@ class ProductMaster(models.Model):
         stock_entries = StockLadger.objects.filter(item=self)
         stock_in = stock_entries.aggregate(total_in=Sum('Stock_In'))['total_in'] or 0
         stock_out = stock_entries.aggregate(total_out=Sum('Stock_Out'))['total_out'] or 0
+
+        item_opening = UnitListProductMaster.objects.filter(product_master=self).aggregate(total_opening=Sum('Opening_Balance_1'))['total_opening'] or 0
         
         # Calculate current stock: Opening_Balance + Stock_In - Stock_Out
-        _current_stock = self.Opening_Balance + stock_in - stock_out
+        _current_stock = item_opening + stock_in - stock_out
 
         return round(_current_stock , 2) 
 
@@ -1449,9 +1491,15 @@ class ProductMaster(models.Model):
 
 
 
+
 class UnitListProductMaster(models.Model):
-    unit = models.ForeignKey(CompanyUnits , on_delete=models.CASCADE  , default=None , blank=True , null=True)
     product_master = models.ForeignKey(ProductMaster , on_delete=models.CASCADE)
+    unit = models.ForeignKey(CompanyUnits , on_delete=models.CASCADE  , default=None , blank=True , null=True)
+    Opening_Balance_1 = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    Opening_Balance_2 = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    Opening_Amount = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    Closing_Balance = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    Closing_Amount = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
     date = models.DateField(auto_now_add=True)
 
     def __str__(self):
@@ -2512,6 +2560,91 @@ INVOICE_TAX_TYPE = (
 )
 
 
+
+
+class OpeningBills(models.Model):
+    user = models.ForeignKey(User , on_delete=models.SET_NULL , default=None , blank=True , null=True)
+    branche = models.ForeignKey(Branche , on_delete=models.SET_DEFAULT , default=None , blank=True , null=True , verbose_name="Branch")
+    Party = models.ForeignKey(OpenAccount,on_delete=models.CASCADE, default=None,)
+    bill_no = models.CharField(max_length=50, blank=True, null=True)
+    date = models.DateField(blank=True, null=True)
+    tran_no = models.CharField(max_length=50, blank=True, null=True)
+
+    BOOK_TYPE_CHOICES = (
+        ('PB', 'PB'),
+        ('SB', 'SB'),
+    )
+    book_type = models.CharField(max_length=10, choices=BOOK_TYPE_CHOICES, blank=True, null=True)
+
+    TYPE_CHOICES = (
+        ('Credit', 'Credit'),
+        ('Debit', 'Debit'),
+    )
+    bill_type = models.CharField(max_length=10, choices=TYPE_CHOICES, blank=True, null=True)
+
+    salesman = models.CharField(max_length=100, blank=True, null=True)
+    commission = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    credit_days = models.IntegerField(default=0)
+    bill_amount = models.DecimalField(max_digits=15, decimal_places=2, default=0.00)
+
+    def __str__(self):
+        return f"{self.bill_no} - {self.Party}"
+    
+
+    def voucher_code(self):
+        return mark_safe(f"<div><a href='/app/openaccount/{self.Party.id}/change/'>{self.bill_no}</a></div>")
+    
+
+    def invoicecommondetails(self):
+        if self.tran_no:
+            comm = self.tran_no
+        else:
+            comm = "N/A"
+        return {
+            'invoice_no':self.bill_no,
+            'invoice_amount':self.bill_amount,
+            'date':self.date,
+            'due_date':'--/--/--',
+            'invoice_type':self.book_type,
+            'url':'openaccount',
+            'invoice_details':f"Descriptions: {comm}"
+
+            
+        }
+
+    def inv_Effact(self):
+        if self.bill_type == "Debit":
+            return "plus"
+        elif self.bill_type == "Credit":
+            return "minus"
+    
+    def Pay_Amount_num(self):
+        get_all_adjust_invoice = AdjustmentDetail.objects.filter(openingbills=self).aggregate(Total_Pay=Sum("adjust_amount"))
+        if get_all_adjust_invoice['Total_Pay']:
+            get_all_adjust_invoice = get_all_adjust_invoice['Total_Pay']
+        else:
+            get_all_adjust_invoice = 0
+        return get_all_adjust_invoice
+
+    def Pay_Amount(self):
+        pay = self.Pay_Amount_num()
+        return numberformet(pay)
+
+
+    def Balance_num(self):
+        inv_amount = self.bill_amount
+        pay_amount = self.Pay_Amount_num()
+        bal = inv_amount - pay_amount
+        return round(bal , 2) 
+
+
+    def Balance(self):
+        final_bal = self.Balance_num()
+        return numberformet (final_bal)
+    
+
+
+
 class PurchaseInvoice(models.Model):
     user = models.ForeignKey(User , on_delete=models.SET_NULL , default=None , blank=True , null=True)
     branche = models.ForeignKey(Branche , on_delete=models.SET_DEFAULT , default=None , blank=True , null=True , verbose_name="Branch")
@@ -2855,6 +2988,7 @@ class PurchaseInvoiceItem(models.Model):
                 'Stock_In':stock_In,
                 'Stock_Out':stock_out,
                 'date':self.inovice.invoice_date,
+                'Expiry_date':self.Expiry_date
             }
         )
 
@@ -5316,6 +5450,8 @@ class AdjustmentDetail(models.Model):
 
     shipment_invoice = models.ForeignKey(Shipment, on_delete=models.SET_DEFAULT, default=None , null=True, blank=True)
 
+    openingbills = models.ForeignKey(OpeningBills, on_delete=models.SET_DEFAULT, default=None , null=True, blank=True)
+
     adjust_amount = models.DecimalField(max_digits=18, decimal_places=2)
     # effect = models.CharField(max_length=1, choices=(("C", "Credit"), ("D", "Debit")))
 
@@ -5344,6 +5480,11 @@ class AdjustmentDetail(models.Model):
             in_ecc =  'plus'
             amount = self.shipment_invoice.charge()
             bal_amount = self.shipment_invoice.Balance()
+        elif self.openingbills:
+            in_ecc =  self.openingbills.inv_Effact()
+            amount = self.openingbills.bill_amount
+            bal_amount = self.openingbills.Balance()
+    
         else:
             in_ecc = None
             amount = 0
@@ -5490,12 +5631,14 @@ class POSInvoice(models.Model):
 
         invoice_Gross_total = 0
         invoice_Discount_Amount_Total = 0
+        invoice_Excl_total = 0
         invoice_Sale_Tax_Amount_Total = 0
         invoice_Net_Total = 0
 
         for i in get_all_parcel:
             invoice_Gross_total += i.Total_Gross_Amount_num()
             invoice_Discount_Amount_Total += i.discount_amount + self.discount_amount
+            invoice_Excl_total += i.Total_Val_Excl_Sale_Tax_num()
             invoice_Sale_Tax_Amount_Total += i.Total_Sale_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
             
@@ -5504,6 +5647,8 @@ class POSInvoice(models.Model):
             "invoice_Gross_total_num":invoice_Gross_total,
             'invoice_Discount_Amount_Total':numberformet(invoice_Discount_Amount_Total),
             "invoice_Discount_Amount_Total_num":invoice_Discount_Amount_Total,
+            "invoice_Excl_total":numberformet(invoice_Excl_total),
+            "invoice_Excl_total_num":invoice_Excl_total,
             'invoice_Sale_Tax_Amount_Total':numberformet(invoice_Sale_Tax_Amount_Total),
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
@@ -5552,13 +5697,19 @@ class POSInvoice(models.Model):
         pos_ct = ContentType.objects.get_for_model(POSInvoice)
 
         net_total_amount = self.Total_Get()['invoice_Net_Total_num']
+        excl_total_amount = self.Total_Get()['invoice_Excl_total_num']
+        tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
 
         if self.invoice_type == "SALE":
-            sale_credit = net_total_amount
+            sale_credit = excl_total_amount
             sale_debit =  0
+            tax_credit = tax_total_amount
+            tax_debit = 0
         elif self.invoice_type == "SALE RETURN":
             sale_credit = 0
-            sale_debit = net_total_amount
+            sale_debit = excl_total_amount
+            tax_credit = 0
+            tax_debit = tax_total_amount
         else:
             raise ValueError("Error In Invoice Type")
         
@@ -5730,6 +5881,27 @@ class POSInvoice(models.Model):
             )
 
 
+        if tax_total_amount > 0 and self.Pos_Tax_Ac:
+
+            # Tax account
+            JournalEntry.objects.update_or_create(
+                voucher_type=pos_ct,
+                voucher_id=self.id,
+                create_index=6,
+                defaults={
+                    'user': self.user,
+                    'branche': self.branche,
+                    'account':self.Pos_Tax_Ac,
+                    'party_account':self.customer,
+                    'voucher_type':pos_ct,
+                    'voucher_id':self.id,
+                    'create_index':7,
+                    'description': f"POS Sale Tax  - {self.invoice_number}",
+                    'debit': tax_debit,
+                    'credit': tax_credit,
+                    'created_at':self.invoice_date
+                }
+            )
 
 
 class POSInvoiceItem(models.Model):

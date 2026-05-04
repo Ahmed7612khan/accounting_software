@@ -1,5 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
+{% load humanize %}
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -387,16 +388,16 @@
   <div class="summary-card" style="border-left-color:#1e8449">
     <div class="card-label">Total Receipts</div>
     <div class="card-value" style="color:#1e8449">
-      Rs.&nbsp;{{receipt_total}}
+      Rs.&nbsp;{{receipt_total|intcomma}}
     </div>
   </div>
   <div class="summary-card" style="border-left-color:#c0392b">
     <div class="card-label">Total Payments</div>
-    <div class="card-value" style="color:#c0392b">{{payment_total}}</div>
+    <div class="card-value" style="color:#c0392b">{{payment_total|intcomma}}</div>
   </div>
   <div class="summary-card">
     <div class="card-label">Net Amount</div>
-    <div class="card-value">Rs.&nbsp;{{ total_amount }}</div>
+    <div class="card-value">Rs.&nbsp;{{ total_amount|intcomma }}</div>
   </div>
 </div>
 {% endif %}
@@ -453,7 +454,7 @@
       {% endif %}
       <div class="vc-amount-box">
         <div class="amt-label">Amount</div>
-        <div class="amt-value">Rs.&nbsp;{{ txn.amount }}</div>
+        <div class="amt-value">Rs.&nbsp;{{ txn.amount|intcomma }}</div>
       </div>
     </div>
 

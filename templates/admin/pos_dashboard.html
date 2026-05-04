@@ -685,6 +685,37 @@ a.a_click {
     width: 100%;
     margin: 0px 0px 10px 0px;
 }
+.demand_and_stock_flex {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    align-items: center;
+}
+
+.demand_order_btn >a {
+    background: #cdf3ff;
+    font-size: 18px;
+    height: 34px;
+    width: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: #216be6;
+
+}
+
+
+.add-to-cart_btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 14px;
+    background: {{web_color}};
+    color:{{text_color}};
+}
 
 .item_window_close {display: none;    font-size: 21px;}
 
@@ -1443,7 +1474,7 @@ class POSApp {
         $('#returnBtn').on('click', () => this.setSaleType('SALE RETURN'));
 
         // Products
-        $('body').on('click', '.product-card' , (e) => {
+        $('body').on('click', '.product-card-add-to-cart' , (e) => {
             const productId = $(e.currentTarget).data('product-id');
             this.addToCart(productId);
         });
@@ -1750,12 +1781,12 @@ class POSApp {
     }
 
     updateSummary(subtotal, discount, tax, itemCount) {
-        console.log(subtotal, discount, tax, itemCount , "checl" )
+
         $('#subtotal').text('{{currency}}' + this.humanizeNumberCustom(subtotal));
         $('#totalDiscount').text('{{currency}}' + this.humanizeNumberCustom(discount));
         $('#totalTax').text('{{currency}}' + this.humanizeNumberCustom(tax));
         var grandTotal = parseFloat(subtotal) - parseFloat(discount) + parseFloat(tax);
-        console.log(grandTotal)
+      
         $('#grandTotal').text('{{currency}}' + this.humanizeNumberCustom(grandTotal));
         $("#grand_total_main").val(grandTotal)
         $('#itemCount').text(parseFloat(itemCount));
@@ -1886,6 +1917,7 @@ class POSApp {
             cash_received: cashReceived,
             bank_received: bankReceived,
             sale_ac_id: $("#main_sale_acc_id").val(),
+            tax_acc_id: $("#main_tax_id").val(),
             cash_account_id: cashAccountId,
             bank_account_id: bankAccountId,
             amount_paid: grandTotal,

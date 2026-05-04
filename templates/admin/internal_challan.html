@@ -494,6 +494,48 @@ $(`#product_name_id_${length + 1}`).select2();
 </script>
 
 
+
+
+<script>
+
+
+  $(document).on('change', '#store_select', function(){
+
+    var store_id = $(this).val();
+    var product_select = $('.product_td_inp');
+
+    if(store_id == ""){
+        product_select.html('<option value="">---------</option>');
+        return;
+    }
+
+    $.ajax({
+        url: "/api/ajax/get-store-products/",
+        data:{
+            store_id: store_id
+        },
+        success: function(data){
+
+            var options = '<option value="">Select Product</option>';
+
+            data.products.forEach(function(p){
+                options += `<option value="${p.id}">
+                            ${p.name} | ${p.code} | Stock: ${p.stock} ${p.uom}
+                           </option>`;
+            });
+
+            product_select.html(options);
+
+        }
+    });
+
+});
+
+</script>
+
+
+
+
 <script>
 
 
@@ -506,19 +548,26 @@ $(document).on('input', '.qty_pri_change', function(){
       var qty = parseFloat($(this).val()) || 0;
       var row_id = $(this).data('rowid');
       var product_id = $("#product_name_id_" + row_id).val();
+      var store_id = $("#store_select").val();
 
       if(!product_id) return;
 
       $.ajax({
           url: "/api/ajax/get-product-stock/",
           data: {
-              product_id: product_id
+              product_id: product_id,
+              store_id:store_id
           },
           success: function(res){
 
               if(qty >= res.current_stock){
                 alert("Stock not available! Available stock: " + res.current_stock);
-                $("#qty_pri_id_" + row_id).val(res.current_stock); // auto correct
+                if (res.current_stock <= 0){
+                  $("#qty_pri_id_" + row_id).val(0); // auto correct
+                }else{
+                  
+                  $("#qty_pri_id_" + row_id).val(res.current_stock); // auto correct
+                }
           
               }
 
@@ -529,6 +578,13 @@ $(document).on('input', '.qty_pri_change', function(){
 
 
 });
+
+$("body").on('change' , '.product_code_select_change' , function(){
+  var row = $(this).data('rowid')
+  $("#qty_pri_id_"+row+"").val(0)
+})
+
+
 
 </script>
 

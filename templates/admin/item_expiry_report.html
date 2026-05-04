@@ -1,0 +1,450 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Item Expiry Report</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet"  href="{% static 'admin/css/vendor/select2/select2.css' %}">
+<style>
+  /* ── Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy:    {{web_color}};
+    --navy-lt: {{web_color}};
+    --accent:  #2980B9;
+    --danger:  #E74C3C;
+    --warn:    #F39C12;
+    --ok:      #27AE60;
+    --surface: #F4F7FA;
+    --card:    #FFFFFF;
+    --border:  #DDE3EA;
+    --text:    #2C3E50;
+    --muted:   #7F8C8D;
+    --radius:  10px;
+    --shadow:  0 2px 12px rgba(0,0,0,.08);
+  }
+  body { font-family: 'Segoe UI', sans-serif; background: var(--surface); color: var(--text); }
+
+  /* ── Page shell ── */
+  .page-wrapper { max-width: 1400px; margin: 0 auto; padding: 24px 20px; }
+
+  /* ── Page header ── */
+  .page-header {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-lt) 100%);
+    border-radius: var(--radius); padding: 20px 28px;
+    display: flex; align-items: center; gap: 16px; margin-bottom: 22px;
+    box-shadow: var(--shadow);
+     color: {{text_color}};
+  }
+  .page-header .icon { font-size: 2rem; opacity: .85; }
+  .page-header h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: .3px; }
+  .page-header .sub { font-size: .82rem; opacity: .7; margin-top: 2px; }
+
+  /* ── Filter card ── */
+  .filter-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 24px;
+    margin-bottom: 20px; box-shadow: var(--shadow);
+  }
+  .filter-card h2 {
+    font-size: .9rem; font-weight: 700; color: var(--navy);
+    text-transform: uppercase; letter-spacing: .6px;
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+    align-items: end;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .form-group select,
+  .form-group input[type="date"] {
+    padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 7px;
+    font-size: .9rem; color: var(--text); background: var(--surface);
+    transition: border-color .2s;
+    appearance: none; -webkit-appearance: none;
+  }
+  .form-group select:focus,
+  .form-group input[type="date"]:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(41,128,185,.15);
+  }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .btn {
+    padding: 9px 20px; border-radius: 7px; font-size: .88rem; font-weight: 600;
+    border: none; cursor: pointer; display: inline-flex; align-items: center;
+    gap: 7px; transition: all .2s; white-space: nowrap;
+  }
+  .btn-primary  { background: var(--navy);   color: #fff; }
+  .btn-primary:hover  { background: var(--navy-lt); transform: translateY(-1px); }
+  .btn-danger   { background: var(--danger); color: #fff; }
+  .btn-danger:hover   { opacity: .88; }
+  .btn-success  { background: var(--ok);     color: #fff; }
+  .btn-success:hover  { opacity: .88; }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+  .btn-secondary:hover { background: var(--border); }
+
+  /* ── Summary cards ── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px; margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 16px 18px; border-left: 4px solid var(--accent);
+    box-shadow: var(--shadow);
+  }
+  .stat-card.danger  { border-color: var(--danger); }
+  .stat-card.warning { border-color: var(--warn);   }
+  .stat-card.ok      { border-color: var(--ok);     }
+  .stat-card .label  { font-size: .74rem; text-transform: uppercase; color: var(--muted); letter-spacing: .5px; }
+  .stat-card .value  { font-size: 1.7rem; font-weight: 700; margin-top: 4px; }
+  .stat-card.danger  .value { color: var(--danger); }
+  .stat-card.warning .value { color: var(--warn); }
+  .stat-card.ok      .value { color: var(--ok);   }
+
+  /* ── Table card ── */
+  .table-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  }
+  .table-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px;
+  }
+  .table-toolbar .title-grp { display: flex; align-items: center; gap: 8px; }
+  .table-toolbar h3 { font-size: .97rem; font-weight: 700; color: var(--navy); }
+  .table-toolbar .count-badge {
+    background: var(--navy);
+    padding: 2px 9px; border-radius: 20px; font-size: .75rem; font-weight: 700;  color: {{text_color}};
+  }
+  .export-btns { display: flex; gap: 8px; }
+
+  /* table */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  thead th {
+    background: var(--navy);  padding: 11px 14px;
+    text-align: left; font-weight: 600; white-space: nowrap;
+    position: sticky; top: 0;
+    color: {{text_color}};
+  }
+  thead th:first-child { border-radius: 0; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
+  tbody tr:hover { background: rgba(41,128,185,.05); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { padding: 10px 14px; vertical-align: middle; }
+  .td-item { font-weight: 600; color: var(--navy); }
+  .td-code { font-size: .78rem; color: var(--muted); font-family: monospace; }
+  .td-qty  { font-weight: 700; font-size: 1rem; text-align: right; }
+  .td-curr { text-align: right; color: var(--ok); font-weight: 600; }
+  .td-curr.low { color: var(--danger); }
+
+  /* badge */
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: .75rem; font-weight: 700; white-space: nowrap;
+  }
+  .badge-danger  { background: #FDECEA; color: var(--danger);  border: 1px solid #F5B7B1; }
+  .badge-warning { background: #FEF9E7; color: var(--warn);    border: 1px solid #FAD7A0; }
+  .badge-success { background: #EAFAF1; color: var(--ok);      border: 1px solid #A9DFBF; }
+
+  /* empty */
+  .empty-state {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+  }
+  .empty-state i { font-size: 3rem; margin-bottom: 14px; display: block; }
+  .empty-state p { font-size: 1rem; }
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    .filter-grid { grid-template-columns: 1fr; }
+    .summary-grid { grid-template-columns: 1fr 1fr; }
+    thead { display: none; }
+    tbody td { display: block; padding: 6px 14px; }
+    tbody td::before { content: attr(data-label); font-weight: 700; margin-right: 8px; color: var(--muted); }
+    tbody tr { border: 1px solid var(--border); border-radius: 8px; margin: 8px; display: block; }
+  }
+
+  /* ── Print ── */
+  @media print {
+    .filter-card, .export-btns, .btn-row { display: none !important; }
+    body { background: #fff; }
+    .page-wrapper { max-width: 100%; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrapper">
+
+  <!-- ── Page header ── -->
+  <div class="page-header">
+    <div class="icon"><i class="fa fa-calendar-xmark"></i></div>
+    <div>
+      <h1>Item Expiry Report</h1>
+      <div class="sub">{{ company.name }}{% if company.address %} &nbsp;·&nbsp; {{ company.address }}{% endif %}</div>
+    </div>
+  </div>
+
+  <!-- ── Filters ── -->
+  <div class="filter-card">
+    <h2><i class="fa fa-filter"></i> Filter Options</h2>
+    <form method="GET">
+      <div class="filter-grid">
+        <div class="form-group">
+          <label>Reports Panel</label>
+        
+            {% include 'admin/filter_select.html' %}
+        </div>
+
+        <div class="form-group">
+          <label>Expiry Date From</label>
+          <input type="date" name="expiry_from" value="{{ expiry_from }}">
+        </div>
+
+        <div class="form-group">
+          <label>Expiry Date To</label>
+          <input type="date" name="expiry_to" value="{{ expiry_to }}">
+        </div>
+
+        <div class="form-group">
+          <label>Store</label>
+          <select name="store">
+            <option value="">— All Stores —</option>
+            {% for s in stores %}
+              <option value="{{ s.id }}" {% if store_id == s.id|stringformat:"s" %}selected{% endif %}>
+                {{ s.unit_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Item</label>
+          <select name="item">
+            <option value="">— All Items —</option>
+            {% for it in items %}
+              <option value="{{ it.id }}" {% if item_id == it.id|stringformat:"s" %}selected{% endif %}>
+                {{ it.item_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>&nbsp;</label>
+          <div class="">
+            <button type="submit" class="btn btn-primary">
+              <i class="fa fa-search"></i> Apply
+            </button>
+            <a href="{% url 'item_expiry_report' %}" class="btn btn-secondary">
+              <i class="fa fa-rotate-left"></i> Reset
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </form>
+  </div>
+
+  <!-- ── Summary Cards ── -->
+  {% if report_rows %}
+
+  <div class="summary-grid">
+    <div class="stat-card">
+      <div class="label">Total Records</div>
+      <div class="value">{{ total_rows }}</div>
+    </div>
+    <div class="stat-card danger">
+      <div class="label">Expired Items</div>
+      <div class="value">
+        {% with cnt=0 %}
+          {% for r in report_rows %}{% if r.days_left < 0 %}{% with cnt=cnt|add:1 %}{% endwith %}{% endif %}{% endfor %}
+        {% endwith %}
+        {{ report_rows|length }}
+      </div>
+    </div>
+    <div class="stat-card warning">
+      <div class="label">Near Expiry (≤30d)</div>
+      <div class="value" id="nearCount">—</div>
+    </div>
+    <div class="stat-card ok">
+      <div class="label">Safe Stock</div>
+      <div class="value" id="safeCount">—</div>
+    </div>
+  </div>
+
+  {% endif %}
+
+  <!-- ── Table ── -->
+  <div class="table-card">
+    <div class="table-toolbar">
+      <div class="title-grp">
+        <h3><i class="fa fa-table-list" style="color:var(--navy)"></i> Expiry Detail</h3>
+        <span class="count-badge">{{ total_rows }} row{{ total_rows|pluralize }}</span>
+      </div>
+
+      <div class="pagination_box">
+
+        {% if page_obj.has_other_pages %}
+<div style="padding:15px; display:flex; justify-content:center; align-items:center; gap:6px; flex-wrap:wrap;">
+
+  <!-- Prev -->
+  {% if page_obj.has_previous %}
+    <a class="btn btn-secondary"
+       href="?page={{ page_obj.previous_page_number }}&expiry_from={{ expiry_from }}&expiry_to={{ expiry_to }}&store={{ store_id }}&item={{ item_id }}">
+       «
+    </a>
+  {% endif %}
+
+  <!-- First page -->
+  {% if page_obj.number > 3 %}
+    <a class="btn btn-secondary"
+       href="?page=1&expiry_from={{ expiry_from }}&expiry_to={{ expiry_to }}&store={{ store_id }}&item={{ item_id }}">
+       1
+    </a>
+    {% if page_obj.number > 4 %}
+      <span>...</span>
+    {% endif %}
+  {% endif %}
+
+  <!-- Page range around current -->
+  {% for num in page_obj.paginator.page_range %}
+    {% if num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+      
+      {% if num == page_obj.number %}
+        <span class="btn btn-primary">{{ num }}</span>
+      {% else %}
+        <a class="btn btn-secondary"
+           href="?page={{ num }}&expiry_from={{ expiry_from }}&expiry_to={{ expiry_to }}&store={{ store_id }}&item={{ item_id }}">
+           {{ num }}
+        </a>
+      {% endif %}
+
+    {% endif %}
+  {% endfor %}
+
+  <!-- Last page -->
+  {% if page_obj.number < page_obj.paginator.num_pages|add:'-2' %}
+    {% if page_obj.number < page_obj.paginator.num_pages|add:'-3' %}
+      <span>...</span>
+    {% endif %}
+    <a class="btn btn-secondary"
+       href="?page={{ page_obj.paginator.num_pages }}&expiry_from={{ expiry_from }}&expiry_to={{ expiry_to }}&store={{ store_id }}&item={{ item_id }}">
+       {{ page_obj.paginator.num_pages }}
+    </a>
+  {% endif %}
+
+  <!-- Next -->
+  {% if page_obj.has_next %}
+    <a class="btn btn-secondary"
+       href="?page={{ page_obj.next_page_number }}&expiry_from={{ expiry_from }}&expiry_to={{ expiry_to }}&store={{ store_id }}&item={{ item_id }}">
+       »
+    </a>
+  {% endif %}
+
+</div>
+{% endif %}
+       
+
+      </div>
+
+      {% if report_rows %}
+      <div class="export-btns">
+        <a href="?expiry_from={{ expiry_from }}&expiry_to={{ expiry_to }}&store={{ store_id }}&item={{ item_id }}&export=excel"
+           class="btn btn-success">
+          <i class="fa fa-file-excel"></i> Export Excel
+        </a>
+        <a href="?expiry_from={{ expiry_from }}&expiry_to={{ expiry_to }}&store={{ store_id }}&item={{ item_id }}&export=pdf"
+           class="btn btn-danger">
+          <i class="fa fa-file-pdf"></i> Export PDF
+        </a>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="tbl-wrap">
+      {% if report_rows %}
+      <table id="expiryTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Code</th>
+            <th>Item Name</th>
+            <th>Store</th>
+            <th>Expiry Date</th>
+            <th style="text-align:right">Expired Qty</th>
+            <th style="text-align:right">Current Stock</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in report_rows %}
+          <tr>
+            <td data-label="#">{{ forloop.counter }}</td>
+            <td data-label="Code" class="td-code">{{ r.item_code }}</td>
+            <td data-label="Item" class="td-item">{{ r.item_name }}</td>
+            <td data-label="Store">{{ r.store }}</td>
+            <td data-label="Expiry Date">{{ r.expiry_date|date:"d M Y" }}</td>
+            <td data-label="Expired Qty" class="td-qty">{{ r.expired_qty }}</td>
+            <td data-label="Current Stock"
+                class="td-curr {% if r.current_stock <= 0 %}low{% endif %}">
+              {{ r.current_stock }}
+            </td>
+            <td data-label="Status">
+              <span class="badge {{ r.status_class }}">{{ r.status_label }}</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% else %}
+      <div class="empty-state">
+        <i class="fa fa-inbox"></i>
+        <p>No expired items found for the selected filters.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div><!-- /page-wrapper -->
+
+
+  <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+    
+<script>
+
+$("select").select2({
+
+});
+
+</script>
+<script>
+// ── Compute summary counts from rendered rows ──
+document.addEventListener("DOMContentLoaded", function () {
+  const badges = document.querySelectorAll("#expiryTable tbody .badge");
+  let expired = 0, near = 0, safe = 0;
+  badges.forEach(b => {
+    if (b.classList.contains("badge-danger"))  expired++;
+    else if (b.classList.contains("badge-warning")) near++;
+    else safe++;
+  });
+  const el = id => document.getElementById(id);
+  if (el("nearCount")) el("nearCount").textContent = near;
+  if (el("safeCount")) el("safeCount").textContent = safe;
+
+  // override the "danger" stat-card with real expired count
+  const dangerVal = document.querySelector(".stat-card.danger .value");
+  if (dangerVal) dangerVal.textContent = expired;
+});
+</script>
+</body>
+</html>

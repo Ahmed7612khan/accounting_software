@@ -205,7 +205,7 @@
             </div>
 
 
-<!-- 
+
             <div class="left_side_reseller_detail">
               <div class="details">
 
@@ -253,7 +253,7 @@
 
                
               </div>
-            </div> -->
+            </div>
 
 
             
@@ -340,7 +340,7 @@
 
                       <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="{{i.Quantity_Primary}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}" data-oldstock="{{i.Quantity_Primary}}"  pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}"  step="any">
+                          <input type="number" class="qty_pri_change common_inp_change" value="{{i.Quantity_Primary}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}" data-oldstock="{{i.Quantity_Primary}}" data-prodid="{{i.Product.id}}"  pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}"  step="any">
                         </div>
                       </td>
 
@@ -624,7 +624,7 @@ let add_more_table = `
 
                    <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}" data-oldstock="0"  step="any">
+                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}" data-oldstock="0" data-prodid=""  step="any">
                         </div>
                       </td>
 
@@ -772,6 +772,18 @@ $(document).on('change','.store_select',function(){
 
 });
 
+$(document).on('change','.product_code_select_change',function(){
+
+    var row_id = $(this).data('rowid');
+    $("#qty_pri_id_" + row_id).val(0);
+
+
+});
+
+
+
+
+
 $(document).ready(function(){
 
     $('.invoice-row').each(function(){
@@ -797,6 +809,8 @@ $(document).on('input', '.qty_pri_change', function(){
     var row_id = $(this).data('rowid');
     var product_id = $("#product_name_id_" + row_id).val();
     var oldstock = parseFloat($(this).data('oldstock')) || 0;
+    var prodid = $(this).data('prodid') || null;
+    var store_id = $("#items_store_id_" + row_id).val();
     
     
 
@@ -805,14 +819,20 @@ $(document).on('input', '.qty_pri_change', function(){
     $.ajax({
         url: "/api/ajax/get-product-stock/",
         data: {
-            product_id: product_id
+            product_id: product_id,
+            store_id:store_id
         },
         success: function(res){
-            var available = parseFloat(res.current_stock) + oldstock;
+            if (prodid && prodid == product_id){
+              var available = Number(res.current_stock) + Number(oldstock);
+            }
+            else{
+              var available = Number(res.current_stock)
+            }
 
              if(qty >= available){
                alert("Stock not available! Available stock: " + res.current_stock);
-               $("#qty_pri_id_" + row_id).val(available); // auto correct
+               $("#qty_pri_id_" + row_id).val(available.toFixed(2)); // auto correct
          
              }
 

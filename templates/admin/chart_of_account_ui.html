@@ -13,12 +13,22 @@
   href="{% static 'app/css/chart_of_account.css' %}"
 />
 
+
 <script src="{% static 'admin_interface/related-modal/related-modal.js' %}"></script>
 <script src="{% static 'admin/js/vendor/jquery/jquery.js' %}"></script>
 <script src="{% static 'admin/js/jquery.init.js' %}"></script>
 
+<script src="{% url 'admin:jsi18n' %}"></script>  <!-- IMPORTANT -->
+
+
 <script src="/static/admin/js/core.js"></script>
 <script src="/static/admin/js/admin/RelatedObjectLookups.js"></script>
+
+
+<script src="{% static 'admin/js/calendar.js' %}"></script>
+<script src="{% static 'admin/js/admin/DateTimeShortcuts.js' %}"></script>
+
+<script src="/static/admin/js/inlines.js"></script>
 <script src="/static/admin/js/actions.js"></script>
 <script src="/static/admin/js/urlify.js"></script>
 <script src="/static/admin/js/prepopulate.js"></script>
@@ -82,6 +92,9 @@
             >
               Payment Terms
             </button>
+            <button type="button" id="tablink-opening-billss" class="tabbed-changeform-tablink" onclick="AdminInterface.tabbedChangeForm.openTab(event, 'opening-billss')">
+                    Opening bills
+                </button>
 
             <span class="tabbed-changeform-tabs-remaining-space"></span>
           </div>
@@ -472,6 +485,180 @@
             </fieldset>
           </div>
 
+          
+
+          <div id="tabcontent-opening-billss" class="tabbed-changeform-tabcontent">
+            
+            
+<div class="js-inline-admin-formset inline-group custom-inline-tab-css" id="openingbills_set-group" data-inline-type="tabular" data-inline-formset="{&quot;name&quot;: &quot;#openingbills_set&quot;, &quot;options&quot;: {&quot;prefix&quot;: &quot;openingbills_set&quot;, &quot;addText&quot;: &quot;Add another Opening bills&quot;, &quot;deleteText&quot;: &quot;Remove&quot;}}">
+  <div class="tabular inline-related last-related">
+<input type="hidden" name="openingbills_set-TOTAL_FORMS" value="0" id="id_openingbills_set-TOTAL_FORMS" autocomplete="off"><input type="hidden" name="openingbills_set-INITIAL_FORMS" value="0" id="id_openingbills_set-INITIAL_FORMS"><input type="hidden" name="openingbills_set-MIN_NUM_FORMS" value="0" id="id_openingbills_set-MIN_NUM_FORMS" autocomplete="off"><input type="hidden" name="openingbills_set-MAX_NUM_FORMS" value="1000" id="id_openingbills_set-MAX_NUM_FORMS" autocomplete="off">
+<fieldset class="module ">
+   
+   <table>
+     <thead><tr>
+       <th class="original"></th>
+     
+       <th class="column-bill_no">Bill no
+       
+       </th>
+     
+       <th class="column-date">Date
+       
+       </th>
+     
+       <th class="column-tran_no">Tran no
+       
+       </th>
+     
+       <th class="column-book_type">Book type
+       
+       </th>
+     
+       <th class="column-bill_type">Bill type
+       
+       </th>
+     
+       <th class="column-salesman">Salesman
+       
+       </th>
+     
+       <th class="column-commission required">Commission
+       
+       </th>
+     
+       <th class="column-credit_days required">Credit days
+       
+       </th>
+     
+       <th class="column-bill_amount required">Bill amount
+       
+       </th>
+     
+     <th>Delete?</th>
+     </tr></thead>
+
+     <tbody>
+     
+        
+        <tr class="form-row  empty-form" id="openingbills_set-empty">
+        <td class="original">
+          
+          <input type="hidden" name="openingbills_set-__prefix__-id" id="id_openingbills_set-__prefix__-id">
+          <input type="hidden" name="openingbills_set-__prefix__-Party" id="id_openingbills_set-__prefix__-Party">
+        </td>
+        
+          
+            
+              <td class="field-bill_no">
+              
+                  
+                  <input type="text" name="openingbills_set-__prefix__-bill_no" class="vTextField" maxlength="50" id="id_openingbills_set-__prefix__-bill_no">
+              
+              </td>
+            
+          
+            
+              <td class="field-date">
+              
+                  
+                  <input type="text" name="openingbills_set-__prefix__-date" class="vDateField" size="10" id="id_openingbills_set-__prefix__-date">
+              
+              </td>
+            
+          
+            
+              <td class="field-tran_no">
+              
+                  
+                  <input type="text" name="openingbills_set-__prefix__-tran_no" class="vTextField" maxlength="50" id="id_openingbills_set-__prefix__-tran_no">
+              
+              </td>
+            
+          
+            
+              <td class="field-book_type">
+              
+                  
+                  <select name="openingbills_set-__prefix__-book_type" id="id_openingbills_set-__prefix__-book_type">
+  <option value="" selected="">---------</option>
+
+  <option value="PB">PB</option>
+
+  <option value="SB">SB</option>
+
+</select>
+              
+              </td>
+            
+          
+            
+              <td class="field-bill_type">
+              
+                  
+                  <select name="openingbills_set-__prefix__-bill_type" id="id_openingbills_set-__prefix__-bill_type">
+  <option value="" selected="">---------</option>
+
+  <option value="Credit">Credit</option>
+
+  <option value="Debit">Debit</option>
+
+</select>
+              
+              </td>
+            
+          
+            
+              <td class="field-salesman">
+              
+                  
+                  <input type="text" name="openingbills_set-__prefix__-salesman" class="vTextField" maxlength="100" id="id_openingbills_set-__prefix__-salesman">
+              
+              </td>
+            
+          
+            
+              <td class="field-commission">
+              
+                  
+                  <input type="number" name="openingbills_set-__prefix__-commission" value="0.0" step="0.01" id="id_openingbills_set-__prefix__-commission">
+              
+              </td>
+            
+          
+            
+              <td class="field-credit_days">
+              
+                  
+                  <input type="number" name="openingbills_set-__prefix__-credit_days" value="0" class="vIntegerField" id="id_openingbills_set-__prefix__-credit_days">
+              
+              </td>
+            
+          
+            
+              <td class="field-bill_amount">
+              
+                  
+                  <input type="number" name="openingbills_set-__prefix__-bill_amount" value="0.0" step="0.01" id="id_openingbills_set-__prefix__-bill_amount">
+              
+              </td>
+            
+          
+        
+        
+          <td class="delete"></td>
+        
+        </tr>
+     
+   </tbody>
+   </table>
+</fieldset>
+  </div>
+</div>
+
+        </div>
+
+
           <script
             type="text/javascript"
             id="admin-interface-tabbed-changeform-script"
@@ -682,6 +869,12 @@ $(".chart-of-accounts").on('click' , '.open_file[folder_close]' , function () {
           $("#Parent_code").val(res.data.parent_code);
           $("#Id_nature_name").text(res.data.nature_name);
           $("#openacc_last_id").val(res.data.openacc_last_id);
+          setTimeout(function(){
+            $("#id_Account_Name").focus()
+
+          },400)
+
+          
           
         } else {
           alert(res.msg);
@@ -855,6 +1048,10 @@ $(".chart-of-accounts").on('click' , '.open_file[folder_close]' , function () {
 
 
 
+
 </script>
+
+
+
 
 {% endblock %} {% block pagination %}{% endblock %}

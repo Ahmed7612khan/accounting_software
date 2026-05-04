@@ -162,4 +162,10 @@ urlpatterns = [
     path('reports/cashbook/excel/',  views.cashbook_excel,  name='cashbook_excel'),
     path('reports/bankbook/excel/',  views.bankbook_excel,  name='bankbook_excel'),
 
+    path(
+        "reports/item-expiry/",
+        views.item_expiry_report,
+        name="item_expiry_report",
+    ),
+
 ]

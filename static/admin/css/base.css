@@ -1616,6 +1616,24 @@ a.excel_vc_btn {
     font-weight: bold;
 }
 
+tr.form-row-cus-header {
+    overflow: hidden;
+    padding: 0px 4px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--hairline-color);
+    background: #f8f8f8;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+
+table.opening_store_table {width: 100%;}
+
+table.opening_store_table tr {
+    padding: 2px 12px;
+}
+
 
 .my-btn-success {
     background: #44b500;

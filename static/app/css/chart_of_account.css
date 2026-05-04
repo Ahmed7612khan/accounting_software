@@ -305,3 +305,44 @@ li.child_account {
     color: white !important;
 }
 
+
+
+.custom-inline-tab-css{
+	box-shadow: none;
+    padding: 1px 5px;
+    background: #f8f8f8 !important;
+    border-radius: 0px;
+    width: auto;
+    margin: auto;
+}
+
+
+.custom-inline-tab-css .vDateField{
+
+    border: 1px solid #d0d0d0;
+    margin: 0px 0px;
+    border-radius: 1px;
+}
+
+
+
+@media screen and (max-width:750px){
+	.main_container {
+    flex-direction: column;
+		}
+
+		.left_side_tree {
+			width: 100%;
+			height: 423px;
+			overflow-y: scroll;
+		}
+
+		.rigth_side_form {
+			width: auto;
+		}
+
+		.tree {
+
+			zoom: 0.8;
+		}
+}

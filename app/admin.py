@@ -851,6 +851,21 @@ custom_admin_site.register(Accounts , AccountsAdmin)
 
 
 
+class OpeningBillsInline(admin.TabularInline):
+    model = OpeningBills
+    extra = 0
+    fields = [
+        'bill_no',
+        'date',
+        'tran_no',
+        'book_type',
+        'bill_type',
+        'salesman',
+        'commission',
+        'credit_days',
+        'bill_amount',
+    ]
+
 
 
 class OpenAccountAdmin(admin.ModelAdmin):
@@ -887,8 +902,10 @@ class OpenAccountAdmin(admin.ModelAdmin):
     list_editable = ('Status',)
     readonly_fields = ['Code',]
     search_fields = ('Account_Name' , 'Code' , 'Business_Name'  , 'Phone' , 'Email' , 'City' , 'Country' , 'Opening_Balance' , 'Opening_Date' , 'Created_date' , 'Address' , 'Postal_Code' , 'NTN' , 'CNIC' , 'Payment_Term_days',  'Status')
-
+    inlines = [OpeningBillsInline]
     actions = [export_all_to_excel , export_to_excel]
+
+    
 
     def get_queryset(self, request):
         qs = super(OpenAccountAdmin, self).get_queryset(request)
@@ -921,8 +938,18 @@ class OpenAccountAdmin(admin.ModelAdmin):
 
             if set_com_user == True:
                 super(OpenAccountAdmin, self).save_model(request, obj, form, change)
+    
 
+    def save_formset(self, request, form, formset, change):
+        instances = formset.save(commit=False)
 
+        for obj in instances:
+            set_com_user = user_branch_save(request, obj, form, change)
+            if set_com_user:
+                obj.save()
+
+        formset.save_m2m()
+        
 
     def has_view_permission(self, request, obj=None):
         return self._has_obj_permission(request, obj)
@@ -1606,7 +1633,7 @@ class BankBookAdmin(admin.ModelAdmin):
 
 
     list_display = ('Bank_Voucher_code', 'Account' , 'user' , 'branche' , 'Voucher_Total' ,'Voucher_Method', 'Date', 'Exports' , 'Bar_Code')
-    list_filter  = (bankvoucherCodeInputFilter ,'Voucher_Method', ('Account' , admin.RelatedOnlyFieldListFilter) , ('user' , admin.RelatedOnlyFieldListFilter) , ('branche' , admin.RelatedOnlyFieldListFilter) ,('Date' , DateRangeFilter))
+    list_filter  = (bankvoucherCodeInputFilter ,'Voucher_Method', ('Account' , admin.RelatedOnlyFieldListFilter) , ('bankvouchertransaction__account' , admin.RelatedOnlyFieldListFilter) , ('user' , admin.RelatedOnlyFieldListFilter) , ('branche' , admin.RelatedOnlyFieldListFilter) ,('Date' , DateRangeFilter))
     search_fields = ('Bank_Voucher_code','Account__Account_Name','Voucher_Method' , 'Description')
     readonly_fields = ('Bank_Voucher_code',)
     actions = [export_all_to_excel , export_to_excel]
@@ -1720,7 +1747,7 @@ class cashvoucherCodeInputFilter(admin.SimpleListFilter):
 class CashBookAdmin(admin.ModelAdmin):
 
     list_display = ('cash_Voucher_code',  'Account' , 'user' , 'branche' , 'Voucher_Total'  , 'Voucher_Method','Date', 'Exports' , 'Bar_Code')
-    list_filter  = (cashvoucherCodeInputFilter , 'Voucher_Method', ('Account' , admin.RelatedOnlyFieldListFilter) , ('user' , admin.RelatedOnlyFieldListFilter) , ('branche' , admin.RelatedOnlyFieldListFilter)  , ('Date' , DateRangeFilter))
+    list_filter  = (cashvoucherCodeInputFilter , 'Voucher_Method', ('Account' , admin.RelatedOnlyFieldListFilter) , ('cashvouchertransaction__account' , admin.RelatedOnlyFieldListFilter) , ('user' , admin.RelatedOnlyFieldListFilter) , ('branche' , admin.RelatedOnlyFieldListFilter)  , ('Date' , DateRangeFilter))
     search_fields = ('cash_Voucher_code','Account__Account_Name','Voucher_Method' , 'Description')
     readonly_fields = ('cash_Voucher_code',)
     actions = [export_all_to_excel , export_to_excel]
@@ -1815,7 +1842,7 @@ custom_admin_site.register(CashBook , CashBookAdmin)
 # inventory admin 
 
 class UnitListProductMasterInline(admin.TabularInline):
-    fields = ('unit' ,)
+    fields = ('unit' , 'Opening_Balance_1' , 'Opening_Balance_2' , 'Opening_Amount' , 'Closing_Balance' , 'Closing_Amount')
     extra = 0
     model = UnitListProductMaster
 
@@ -2042,7 +2069,7 @@ custom_admin_site.register(ProductMaster , ProductMasterAdmin)
 class PurchaseInvoiceAdmin(admin.ModelAdmin):
 
     list_display = ('Voucher_Number' , 'INVOICE_PRINT' , 'Party' , 'branche' , 'user' , 'Invoice_Amount' , 'invoice_date' , 'invoice_due_date' , 'INVOICE_TYPE' )
-    list_filter = ('Voucher_Number' ,  ('Party' , admin.RelatedOnlyFieldListFilter) ,  'Invoice_Type' , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
+    list_filter = (('Party' , admin.RelatedOnlyFieldListFilter) ,  'Invoice_Type' , ('purchaseinvoiceitem__Product' , admin.RelatedOnlyFieldListFilter) , ('purchaseinvoiceitem__Store' , admin.RelatedOnlyFieldListFilter) , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
     search_fields = ('Voucher_Number' , 'Party__Account_Name' , 'Invoice_Type' )
 
     add_form_template = 'admin/purchase_invoice.html'
@@ -2254,7 +2281,7 @@ custom_action_with_modal_label.short_description = 'Print Address Label'
 class SaleInvoiceAdmin(admin.ModelAdmin):
 
     list_display = ('Voucher_Number', 'INVOICE_PRINT' , 'Info' , 'Party'  , 'Status' , 'DELIVERY_RIDER' , 'Api_Sp_Type' ,  'TPL_Parcel_Status' , 'API_TRACKING_NO'  , 'branche' , 'user' , 'Invoice_Amount' , 'invoice_date' , 'invoice_due_date' , 'INVOICE_TYPE')
-    list_filter = (('Party' , admin.RelatedOnlyFieldListFilter) , 'DELIVERY_RIDER' , 'destination' ,  'Status', 'Invoice_Type' , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
+    list_filter = (('Party' , admin.RelatedOnlyFieldListFilter) , 'DELIVERY_RIDER' , 'destination' ,  'Status', 'Invoice_Type' , ('saleinvoiceitem__Product' , admin.RelatedOnlyFieldListFilter) , ('saleinvoiceitem__Store' , admin.RelatedOnlyFieldListFilter) , ('invoice_date' , DateRangeFilter) , ('invoice_due_date' , DateRangeFilter))
     search_fields = ('Voucher_Number' , 'Party__Account_Name' , 'Invoice_Type' , 'Api_Tracking_No' )
     list_editable = ("DELIVERY_RIDER", "Api_Sp_Type")
     autocomplete_fields = ("destination" ,)
@@ -2334,9 +2361,10 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
     def change_view(self, request, object_id: str, form_url='' , extra_context=None):
    
         try:
-            get_invoice = SaleInvoice.objects.get(id=object_id)
+            get_invoice =  data_filter_user_wise(request , SaleInvoice , id=object_id).get(id=object_id)
         except:
            raise Http404
+
 
         all_stores =  data_filter_user_wise(request , CompanyUnits )
         all_product = data_filter_user_wise(request , ProductMaster)
@@ -2746,7 +2774,7 @@ custom_admin_site.register(POSInvoiceItem , POSInvoiceItemAdmin)
 
 
 class POSInvoiceItemInline(admin.TabularInline):
-    fields = ( 'store' , 'product' , 'quantity' , 'unit_price' , 'discount_amount' , 'tax_percentage' , 'create_at')
+    fields = ('store' , 'product' , 'quantity' , 'unit_price' , 'discount_amount' , 'tax_percentage' , 'create_at')
     model = POSInvoiceItem
     autocomplete_fields = ("product" ,)
     extra = 0
@@ -3317,7 +3345,7 @@ class InternalChallanAdmin(admin.ModelAdmin):
     
 custom_admin_site.register(InternalChallan , InternalChallanAdmin)
 
-custom_admin_site.register(InternalChallanLineItem)
+# custom_admin_site.register(InternalChallanLineItem)
 
 
 try:

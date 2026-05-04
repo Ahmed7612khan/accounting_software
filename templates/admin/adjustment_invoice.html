@@ -417,7 +417,10 @@
                           
                         {% elif detail.shipment_invoice %}
                             {{ detail.shipment_invoice.AWB_Number }}
-                        
+
+                        {% elif detail.openingbills %}
+                            {{ detail.openingbills.bill_no }}
+
                         {% endif %}
                     </td>
                     <td>
@@ -429,6 +432,9 @@
                             {{ detail.adjustment_invoice.date|date:"Y-m-d" }}
                         {% elif detail.shipment_invoice %}
                             {{ detail.shipment_invoice.Shipment_Date|date:"Y-m-d" }}
+                        {% elif detail.openingbills %}
+                            {{ detail.openingbills.date|date:"Y-m-d" }}
+
                         {% endif %}
                     </td>
                     <td>
@@ -441,6 +447,9 @@
                                 {{ detail.adjustment_invoice.get_adjust_type_display }}
                             {% elif detail.shipment_invoice %}
                                 Shipment
+                            {% elif detail.openingbills %}
+                                Bill ({{ detail.openingbills.book_type }})
+
                             {% endif %}
                         </span>
                     </td>

@@ -223,6 +223,7 @@
                       <th>Sale Tax (%)</th>
                       <th>Sale Tax Amount (+)</th>
                       <th>Net Total</th>
+                      <th>Expiry Date</th>
                       
                     </tr>
                   </thead>
@@ -344,6 +345,13 @@
                         <div class="item_total_td">
                           <input type="text" readonly  data-rowid="1" class="item_total_td_inp"
                             name="net_total" id="net_total_id_1" value="0" min="0" required />
+                        </div>
+                      </td>
+
+                      <td>
+                        <div class="item_expiry_td">
+                          <input type="date" data-rowid="1" class="item_expiry_td_inp"
+                            name="item_expiry" id="net_expiry_id_1"  />
                         </div>
                       </td>
 
@@ -622,6 +630,13 @@ let add_more_table = `
                         name="net_total" id="net_total_id_${length + 1}" value="0" min="0" required />
                     </div>
                   </td>
+
+                  <td>
+                      <div class="item_expiry_td">
+                        <input type="date" data-rowid="${length + 1}" class="item_expiry_td_inp"
+                          name="item_expiry" id="net_expiry_id_${length + 1}"  />
+                      </div>
+                    </td>
 
                  
                 </tr>

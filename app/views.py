@@ -703,9 +703,14 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
 
         get_all_unpaid_shipemt = filter_unpaid_shipment_invoice(Shipment ,  request ,  status="unpaid", customer=get_trans.account)
 
+        get_all_opening_inv = filter_unpaid_Openinig_invoice(OpeningBills ,  request ,  status="unpaid", Party=get_trans.account)
+
+
+
         all_unpaid_invoice = all_unpaid_invoice.annotate(sort_date=F('invoice_date'))
         get_all_unpaid_adjustment = get_all_unpaid_adjustment.annotate(sort_date=F('date'))
         get_all_unpaid_shipemt = get_all_unpaid_shipemt.annotate(sort_date=F('Shipment_Date'))
+        get_all_opening_inv = get_all_opening_inv.annotate(sort_date=F('date'))
 
     
         def normalize_date(d):
@@ -718,7 +723,8 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
             chain(
                 all_unpaid_invoice,
                 get_all_unpaid_adjustment,
-                get_all_unpaid_shipemt
+                get_all_unpaid_shipemt,
+                get_all_opening_inv
             ),
             key=lambda x: normalize_date(x.sort_date),
             reverse=False
@@ -922,6 +928,34 @@ def adjustment_voucher_add(request , trans_id , v_id , v_type):
                                         )
 
 
+                            elif a_mod == "openaccount":
+                                try:
+                                    ad_invo = OpeningBills.objects.get(id=i_id , Party=get_trans.account)
+                                    inv_bal = ad_invo.Balance_num()
+                                except:
+                                    inv_bal = 0
+                                    ad_invo = None
+                                
+
+                                if ad_invo:
+                                    if float(a_amt) > 0 and inv_bal > 0:
+
+                                        create_adjustment_to_be_payment = AdjustmentDetail.objects.create(
+                                            user=request.user,
+                                            branche=get_emp.branche,
+                                            adjustment=create_invoice,
+                                            openingbills=ad_invo,
+                                            adjust_amount=float(a_amt),
+                                        )
+
+                                        log_action(
+                                            user=request.user,
+                                            obj=create_adjustment_to_be_payment,
+                                            action_flag=ADDITION,
+                                            message=f"Added By {request.user}"
+                                        )
+
+
                     save_type = request.POST.get('save_type','')
                     
                     if save_type == "Save":
@@ -989,18 +1023,21 @@ def invoice_aging_reports(request):
     invoice_filters = {}
     adjustment_filters = {}
     shipment_filters = {}
+    opening_bill_filter = {}
 
     # Branch filter
     if get_brance:
         invoice_filters['branche'] = get_brance
         adjustment_filters['branche'] = get_brance
         shipment_filters['branche'] = get_brance
+        opening_bill_filter['branche']  = get_brance
 
     # Party filter
     if get_party:
         invoice_filters['Party'] = get_party
         adjustment_filters['party_of_adjustment'] = get_party
         shipment_filters['customer'] = get_party  # apne model ke hisaab se change karein
+        opening_bill_filter['Party'] = get_party
 
 
 
@@ -1009,12 +1046,14 @@ def invoice_aging_reports(request):
         invoice_filters['invoice_date__gte'] = date_from
         adjustment_filters['date__gte'] = date_from
         shipment_filters['Shipment_Date__gte'] = date_from
+        opening_bill_filter['date__gte'] = date_from
 
     if date_to:
         date_to = datetime.strptime(date_to, "%Y-%m-%d")
         invoice_filters['invoice_date__lte'] = date_to
         adjustment_filters['date__lte'] = date_to
         shipment_filters['Shipment_Date__lte'] = date_to
+        opening_bill_filter['date__lte'] = date_to
 
    
 
@@ -1032,10 +1071,13 @@ def invoice_aging_reports(request):
 
         get_all_unpaid_shipemt = filter_unpaid_shipment_invoice(Shipment , request ,  status=invoice_status, **shipment_filters).filter(Q(AWB_Number__icontains=search_query) | Q(CN_NUMBER__icontains=search_query) )
 
+        get_all_Opening_Bill = filter_unpaid_Openinig_invoice(OpeningBills , request ,  status=invoice_status, **opening_bill_filter).filter(Q(bill_no__icontains=search_query) | Q(tran_no__icontains=search_query) )
+
         all_purchase_unpaid_invoice = all_purchase_unpaid_invoice.annotate(sort_date=F('invoice_date'))
         all_sale_unpaid_invoice = all_sale_unpaid_invoice.annotate(sort_date=F('invoice_date'))
         get_all_unpaid_adjustment = get_all_unpaid_adjustment.annotate(sort_date=F('date'))
         get_all_unpaid_shipemt = get_all_unpaid_shipemt.annotate(sort_date=F('Shipment_Date'))
+        get_all_Opening_Bill = get_all_Opening_Bill.annotate(sort_date=F('date'))
 
 
         def normalize_date(d):
@@ -1049,7 +1091,8 @@ def invoice_aging_reports(request):
                 all_purchase_unpaid_invoice,
                 all_sale_unpaid_invoice,
                 get_all_unpaid_adjustment,
-                get_all_unpaid_shipemt
+                get_all_unpaid_shipemt,
+                get_all_Opening_Bill,
             ),
             key=lambda x: normalize_date(x.sort_date),
             reverse=True
@@ -1070,7 +1113,11 @@ def invoice_aging_reports(request):
             'invoice_total', 'total_adjusted', 'balance', 'sort_date'
         )
 
-        combined_qs = purchase_qs.union(sale_qs, adjust_qs, shipment_qs)
+        opening_bill_qs =  get_all_Opening_Bill.values(
+            'invoice_total', 'total_adjusted', 'balance', 'sort_date'
+        )
+
+        combined_qs = purchase_qs.union(sale_qs, adjust_qs, shipment_qs , opening_bill_qs)
 
         overall_total = combined_qs.aggregate(
             over_all_invoice_total=Coalesce(Sum('invoice_total', output_field=DecimalField()), Decimal(0)),
@@ -2135,13 +2182,20 @@ def stock_calculate_open_account_debit_credit(open_account=None, from_date=None,
 
     if open_account and type is None:
         qs = data_filter_user_wise(request, StockLadger).filter(item=open_account)
+        store_opening_qs = UnitListProductMaster.objects.filter(product_master=open_account)
         create_opening_for = "Account"
         if branch_id_is:
             qs = qs.filter(Store__id=branch_id_is)
+            store_opening_qs = store_opening_qs.filter(unit__id=branch_id_is)
+           
+        item_store_opening =  store_opening_qs.aggregate(total_opening=Sum('Opening_Balance_1'))['total_opening'] or 0
+
     else:
         qs = open_account
         all_prod_balance = data_filter_user_wise(request, ProductMaster) 
         create_opening_for = "All"
+        total_direct_opening_bal = all_prod_balance.aggregate(total_direct_opening_bal=Coalesce(Sum('unitlistproductmaster__Opening_Balance_1'), Value(0)))
+
 
 
     
@@ -2178,15 +2232,16 @@ def stock_calculate_open_account_debit_credit(open_account=None, from_date=None,
     )
 
     if create_opening_for == "All":
-        total_direct_opening_bal = all_prod_balance.aggregate(total_direct_opening_bal=Coalesce(Sum('Opening_Balance'), Value(0)))
+        
         opening_balance = (
             float(total_direct_opening_bal['total_direct_opening_bal'])
             + data['opening_debit']
             - data['opening_credit']
         )
     else:
+
         opening_balance = (
-            float(open_account.Opening_Balance)
+            float(item_store_opening)
             + data['opening_debit']
             - data['opening_credit']
         )
@@ -3529,6 +3584,8 @@ def purchaseinvoice_add(request):
                     rate = request.POST.getlist('rate')
                     discount_percentage = request.POST.getlist('discount_percentage')
                     sale_tax_per = request.POST.getlist('sale_tax_per')
+                    item_expiry = request.POST.getlist('item_expiry')
+                    
 
 
                     try:
@@ -3580,10 +3637,10 @@ def purchaseinvoice_add(request):
 
 
 
-                    for st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per):
+                    for st, pd , q1 , q2 , rt , dis , slt , ex in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , item_expiry):
                         try:
-                            get_item = ProductMaster.objects.get(id=pd , status="Active")
-                            get_store = CompanyUnits.objects.get(id=st)
+                            get_item = data_filter_user_wise(request, ProductMaster , id=pd , status="Active").get(id=pd , status="Active")
+                            get_store = data_filter_user_wise(request , CompanyUnits , id=st).get(id=st)
                         
                             iqty = float("{0:.2f}".format(float(q1)))
                             iqty2 = float("{0:.2f}".format(float(q2)))
@@ -3595,6 +3652,19 @@ def purchaseinvoice_add(request):
                                 items_sec_uom = get_item.sec_uom
                             else:
                                 items_sec_uom = None
+
+                            if ex and ex.strip():
+                                try:
+                                    # case 1: dd/mm/yyyy
+                                    ex_formatted_date = datetime.strptime(ex, '%d/%m/%Y').date()
+                                except ValueError:
+                                    try:
+                                        # case 2: yyyy-mm-dd (already correct)
+                                        ex_formatted_date = datetime.strptime(ex, '%Y-%m-%d').date()
+                                    except ValueError:
+                                        ex_formatted_date = None
+                            else:
+                                ex_formatted_date = None
 
                             create_item = PurchaseInvoiceItem.objects.create(
                                 user=request.user,
@@ -3609,8 +3679,21 @@ def purchaseinvoice_add(request):
                                 Rate=irate,
                                 Discount_Percentage=dis_per,
                                 Sale_Tax_Percentage=sale_tax_per,
+                                Expiry_date=ex_formatted_date,
 
                             )
+
+                            if iqty <= get_item.demand_order:
+                                update_demand_order = float(get_item.demand_order) - float(iqty)
+                            else:
+                                update_demand_order = 0
+
+                            get_update_item = data_filter_user_wise(request, ProductMaster , id=pd , status="Active").get(id=pd , status="Active")
+                            get_update_item.demand_order = Decimal(update_demand_order) 
+                            get_update_item.save()
+
+                            
+                            
 
                             log_action(
                                 user=create_item.user,
@@ -3709,6 +3792,7 @@ def purchaseinvoice_update(request , id):
                     rate = request.POST.getlist('rate')
                     discount_percentage = request.POST.getlist('discount_percentage')
                     sale_tax_per = request.POST.getlist('sale_tax_per')
+                    item_expiry = request.POST.getlist('item_expiry')
 
 
                     try:
@@ -3771,7 +3855,7 @@ def purchaseinvoice_update(request , id):
                         )
 
 
-                    for pid , did , st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , fillvalue=None):
+                    for pid , did , st, pd , q1 , q2 , rt , dis , slt , ex in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , item_expiry , fillvalue=None):
                         
                             try:
                                 get_item = data_filter_user_wise(request, ProductMaster, id=pd , status="Active").get(id=pd , status="Active")
@@ -3799,6 +3883,19 @@ def purchaseinvoice_update(request , id):
                                     except:
                                         get_old_item = None
 
+                                    if ex and ex.strip():
+                                        try:
+                                            # case 1: dd/mm/yyyy
+                                            ex_formatted_date = datetime.strptime(ex, '%d/%m/%Y').date()
+                                        except ValueError:
+                                            try:
+                                                # case 2: yyyy-mm-dd (already correct)
+                                                ex_formatted_date = datetime.strptime(ex, '%Y-%m-%d').date()
+                                            except ValueError:
+                                                ex_formatted_date = None
+                                    else:
+                                        ex_formatted_date = None
+
                                     update_item ,  create_item = PurchaseInvoiceItem.objects.update_or_create(
                                         id=pid,
                                         inovice=get_invoice,
@@ -3815,12 +3912,25 @@ def purchaseinvoice_update(request , id):
                                         'Rate':irate,
                                         'Discount_Percentage':dis_per,
                                         'Sale_Tax_Percentage':sale_tax_per,
+                                        'Expiry_date':ex_formatted_date
             
 
                                         }
 
                                     )
 
+                                    
+                                    current_demand_order = float(get_item.demand_order) + float(get_old_item.Quantity_Primary)
+                                    if iqty <= current_demand_order:
+                                        update_demand_order = current_demand_order - float(iqty)
+                                    else:
+                                        update_demand_order = 0
+
+                                    get_update_item = data_filter_user_wise(request, ProductMaster , id=pd , status="Active").get(id=pd , status="Active")
+                                    get_update_item.demand_order = Decimal(update_demand_order) 
+                                    get_update_item.save()
+
+                                    
 
                                     # data_filter_user_wise(request , PurchaseInvoiceItem , id=pid, inovice=get_invoice,).get(id=pid,  inovice=get_invoice,).save()
 
@@ -4034,7 +4144,9 @@ def saleinvoice_add(request):
                             else:
                                 items_sec_uom = None
 
-                            if iqty <= get_item.current_stock():
+                            avaliable = float(item_store_wise_current_stock(request , get_item , store_filter=get_store.id))
+
+                            if iqty <= avaliable:
 
                                 create_item = SaleInvoiceItem.objects.create(
                                     user=request.user,
@@ -4059,7 +4171,7 @@ def saleinvoice_add(request):
                                     message=f"Added By {create_item.user}"
                                 )
                             else:
-                                messages.error(request , f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}')
+                                messages.error(request , f'Only {avaliable} {get_item.pri_uom} Stock Available for {get_item.item_name}')
 
                         except Exception as e:
                             messages.error(request , e)
@@ -4265,13 +4377,18 @@ def saleinvoice_update(request , id):
 
                                     # OLD QTY
                                     old_qty = 0
+                                    old_item_id = None
                                     if get_old_item:
                                         old_qty = float(get_old_item.Quantity_Primary)
+                                        old_item_id = get_old_item.Product.id
 
-                                    current_stock = float(get_item.current_stock())
+                                    current_stock = float(item_store_wise_current_stock(request , get_item , store_filter=get_store.id))
 
                                     # FINAL AVAILABLE
-                                    available_stock = current_stock + old_qty
+                                    if old_item_id and old_item_id == get_item.id:
+                                        available_stock = current_stock + old_qty
+                                    else:
+                                        available_stock = current_stock
 
 
                                     if iqty <= available_stock:
@@ -4319,7 +4436,7 @@ def saleinvoice_update(request , id):
                                                         message=change_msg,
                                                     )
                                     else:
-                                        messages.error(request , f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}')
+                                        messages.error(request , f'Only {available_stock} {get_item.pri_uom} Stock Available for {get_item.item_name}')
                                         continue
 
 
@@ -4453,7 +4570,7 @@ def internal_challan_add(request):
                     for pd , q1 , q2 , pdesc , il , mid in itertools.zip_longest(
                         product , qty_pri , qty_sec , product_desc , item_lot_no , machine , fillvalue=None):
 
-                        get_item = ProductMaster.objects.get(id=pd , status="Active")
+                        get_item = data_filter_user_wise(request , ProductMaster ,id=pd , status="Active").get(id=pd , status="Active")
 
                         if mid:
                             get_machine = data_filter_user_wise(request , MachineMaster , id=mid).get(id=mid)
@@ -4466,10 +4583,12 @@ def internal_challan_add(request):
                         items_sec_uom = get_item.sec_uom if get_item.sec_uom else None
 
                         # 🔥 Stock Validation (important)
+                        current_stock = item_store_wise_current_stock(request, get_item , store_filter=store.id)
+
                         if challan_type == "Delivery":
-                            if iqty > get_item.current_stock():
+                            if iqty > current_stock:
                                 raise ValueError(
-                                    f'Only {get_item.current_stock()} {get_item.pri_uom} Stock Available for {get_item.item_name}'
+                                    f'Only {current_stock} {get_item.pri_uom} Stock Available for {get_item.item_name}'
                                 )
 
                         InternalChallanLineItem.objects.create(
@@ -4641,12 +4760,20 @@ def internal_challan_update(request, pk):
                                     if challan_type == "Delivery":
                                         # Get old quantity if exists
                                         old_qty = 0
+                                        old_prodid = None
                                         if get_old_item:
                                             old_qty = float(get_old_item.quantity_1)
+                                            old_prodid = get_old_item.product.id
                                         
-                                        current_stock = float(get_item.current_stock())
-                                        available_stock = current_stock + old_qty
-                                        
+                                  
+                                        current_stock = float(item_store_wise_current_stock(request , get_item , store_filter=store.id))
+
+                                        if old_prodid and old_prodid == get_item.id:
+                                            available_stock = current_stock + old_qty
+                                        else:
+                                            available_stock = current_stock
+
+
                                         if iqty > available_stock:
                                             raise ValueError(
                                                 f'Only {available_stock} {get_item.pri_uom.unit_value} Stock Available for {get_item.item_name}'
@@ -5214,6 +5341,11 @@ def process_pos_sale(request):
                     get_sale_acc = OpenAccount.objects.get(id=data.get('sale_ac_id'))
                 except:
                     return JsonResponse({'success': False, 'message': 'Sale Account Not Found'})
+
+                try:
+                    get_tax_acc = OpenAccount.objects.get(id=data.get('tax_acc_id'))
+                except:
+                    return JsonResponse({'success': False, 'message': 'Tax Account Not Found'})
                 
                 try:
                     get_cash_acc = OpenAccount.objects.get(id=data.get('cash_account_id'))
@@ -5234,6 +5366,7 @@ def process_pos_sale(request):
                     session=session,
                     customer=get_customer,
                     Pos_Sale_Ac=get_sale_acc,
+                    Pos_Tax_Ac=get_tax_acc,
                     Pos_Cash_Ac=get_cash_acc,
                     Pos_Bank_Ac=get_bank_acc,
                     customer_name=data.get('customer_name', ''),
@@ -5698,6 +5831,8 @@ def stock_report_view(request):
 def get_store_products(request):
     if request.user.is_authenticated and request.user.is_staff:
 
+        store_id = request.GET.get('store_id')
+
         try:
             get_emp = Employee.objects.get(user=request.user)
         except Employee.DoesNotExist:
@@ -5705,7 +5840,6 @@ def get_store_products(request):
 
         # try:
 
-        #     store_id = request.GET.get('store_id')
         #     get_store = CompanyUnits.objects.get(id=store_id , branche=get_emp.branche)
 
         # except CompanyUnits.DoesNotExist:
@@ -5721,7 +5855,7 @@ def get_store_products(request):
                 "id": p.id,
                 "name": p.item_name,
                 "code": p.Code,
-                'stock': numberformet(p.current_stock()),
+                'stock': numberformet(item_store_wise_current_stock(request, p , store_filter=store_id)),
                 'uom': p.pri_uom.unit_value if p.pri_uom else ''
             })
 
@@ -5736,12 +5870,14 @@ class ProductStockAPIView(View):
         if request.user.is_authenticated and request.user.is_staff:
             product_id = request.GET.get('product_id')
 
+            store_id = request.GET.get('store_id')
+
             if not product_id:
                 return JsonResponse({'error': 'Product ID required'}, status=400)
 
             try:
-                product = ProductMaster.objects.get(id=product_id)
-                current_stock = product.current_stock()
+                product = data_filter_user_wise(request , ProductMaster , id=product_id).get(id=product_id)
+                current_stock = item_store_wise_current_stock(request,  product , store_filter=store_id)
 
                 return JsonResponse({
                     'product_id': product.id,
@@ -6401,11 +6537,17 @@ def _build_product_ledger(request , product, date_from, date_to, store_filter=No
     qs = data_filter_user_wise(request , StockLadger , item=product ).select_related(
         "Store", "voucher_type"
     )
+    
+    item_opening = UnitListProductMaster.objects.filter(product_master=product)
+    
     if store_filter:
         qs = qs.filter(Store=store_filter)
+        item_opening = item_opening.filter(unit=store_filter)
+    
+    item_opening = item_opening.aggregate(total_opening=Sum('Opening_Balance_1'))['total_opening'] or 0
 
     # ── opening balance (product master + all movements BEFORE date_from) ──
-    opening = Decimal(str(product.Opening_Balance))
+    opening = item_opening
     if date_from:
         pre = qs.filter(date__lt=date_from).aggregate(
             pre_in=Sum("Stock_In"), pre_out=Sum("Stock_Out")
@@ -6507,6 +6649,8 @@ def stock_ledger_report(request):
         opening, rows, totals = _build_product_ledger(
              request , product, date_from, date_to, store_obj
         )
+
+      
         # skip products with zero activity (optional — remove if you want all)
         if not rows and opening == 0:
             continue
@@ -8483,3 +8627,288 @@ def _generate_voucher_book_excel(buf, transactions, company, report_title,
 
 
 # end cash book report function 
+
+
+
+
+
+# ── helper: get company info for export headers ──
+def get_company_info(request):
+    """Return company name / address from the employee's branch."""
+    try:
+        from .models import Employee
+        emp  = Employee.objects.get(user=request.user)
+        comp = emp.branche.Branch_Company if emp.branche else None
+        if comp:
+            return {
+                "name":    getattr(comp, "company_name", str(comp)),
+                "address": getattr(comp, "address", ""),
+                "phone":   getattr(comp, "phone",   ""),
+            }
+    except Exception:
+        pass
+    return {"name": "Company", "address": "", "phone": ""}
+
+
+# ============================================================
+# MAIN REPORT VIEW
+# ============================================================
+
+
+def item_expiry_report(request):
+    today = date.today()
+
+    expiry_from = request.GET.get("expiry_from", "")
+    expiry_to   = request.GET.get("expiry_to",   "")
+    store_id    = request.GET.get("store",        "")
+    item_id     = request.GET.get("item",         "")
+    export      = request.GET.get("export",       "")
+    page_number = request.GET.get("page")  # 👈 NEW
+
+    qs = data_filter_user_wise(request, StockLadger)
+    qs = qs.filter(Expiry_date__isnull=False)
+
+    if expiry_from:
+        qs = qs.filter(Expiry_date__gte=expiry_from)
+    if expiry_to:
+        qs = qs.filter(Expiry_date__lte=expiry_to)
+    if store_id:
+        qs = qs.filter(Store__id=store_id)
+    if item_id:
+        qs = qs.filter(item__id=item_id)
+
+    from django.db.models import F
+    rows = (
+        qs.values(
+            "item__id",
+            "item__item_name",
+            "item__Code",
+            "Expiry_date",
+            "Store__unit_name",
+            "Store__id",
+        )
+        .annotate(
+            total_stock_in  = Sum("Stock_In"),
+            total_stock_out = Sum("Stock_Out"),
+        )
+        .order_by("item__item_name", "Expiry_date")
+    )
+
+    report_rows = []
+    for r in rows:
+        expired_qty = (r["total_stock_in"] or 0) - (r["total_stock_out"] or 0)
+        if expired_qty <= 0:
+            continue
+
+        exp_date = r["Expiry_date"]
+        days_left = (exp_date - today).days
+
+        if days_left < 0:
+            status_label = "Expired"
+            status_class = "badge-danger"
+        elif days_left <= 30:
+            status_label = f"Expires in {days_left}d"
+            status_class = "badge-warning"
+        else:
+            status_label = f"{days_left}d left"
+            status_class = "badge-success"
+
+        current = item_store_wise_current_stock(
+            request,
+            ProductMaster.objects.get(id=r["item__id"]),
+            store_filter=r["Store__id"],
+        )
+
+        report_rows.append({
+            "item_id":      r["item__id"],
+            "item_code":    r["item__Code"] or "",
+            "item_name":    r["item__item_name"],
+            "store":        r["Store__unit_name"] or "—",
+            "expiry_date":  exp_date,
+            "expired_qty":  round(expired_qty, 2),
+            "current_stock": current,
+            "days_left":    days_left,
+            "status_label": status_label,
+            "status_class": status_class,
+        })
+
+    # ✅ PAGINATION (100 per page)
+    paginator = Paginator(report_rows, 100)
+    page_obj = paginator.get_page(page_number)
+
+    stores = data_filter_user_wise(request, CompanyUnits)
+    items  = data_filter_user_wise(request, ProductMaster)
+
+    company = get_company_info(request)
+
+    if export == "excel":
+        return _export_excel(report_rows, company, expiry_from, expiry_to)
+    if export == "pdf":
+        return _export_pdf(report_rows, company, expiry_from, expiry_to)
+
+    context = {
+        "report_rows": page_obj,   # 👈 IMPORTANT CHANGE
+        "page_obj": page_obj,
+        "stores": stores,
+        "items": items,
+        "expiry_from": expiry_from,
+        "expiry_to": expiry_to,
+        "store_id": store_id,
+        "item_id": item_id,
+        "today": today,
+        "total_rows": paginator.count,
+        "company": company,
+    }
+
+    return render(request, "admin/item_expiry_report.html", context)
+
+# ============================================================
+# EXCEL EXPORT
+# ============================================================
+def _export_excel(rows, company, expiry_from, expiry_to):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Expiry Report"
+
+    # colour palette
+    HDR_FILL  = PatternFill("solid", fgColor="1A3C5E")
+    HDR_FONT  = Font(bold=True, color="FFFFFF", size=11)
+    ALT_FILL  = PatternFill("solid", fgColor="EBF3FB")
+    TITLE_FONT = Font(bold=True, size=14, color="1A3C5E")
+    CENTER    = Alignment(horizontal="center", vertical="center")
+    thin      = Side(style="thin", color="CCCCCC")
+    BORDER    = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    # company header block
+    ws.merge_cells("A1:H1")
+    ws["A1"] = company["name"]
+    ws["A1"].font = TITLE_FONT
+    ws["A1"].alignment = CENTER
+
+    ws.merge_cells("A2:H2")
+    ws["A2"] = company["address"]
+    ws["A2"].alignment = CENTER
+
+    ws.merge_cells("A3:H3")
+    period = f"Expiry Period: {expiry_from or 'All'} → {expiry_to or 'All'}"
+    ws["A3"] = period
+    ws["A3"].alignment = CENTER
+
+    ws.append([])  # blank row
+
+    # column headers
+    headers = ["#", "Item Code", "Item Name", "Store",
+               "Expiry Date", "Expired Qty", "Current Stock", "Status"]
+    ws.append(headers)
+    for cell in ws[5]:
+        cell.fill   = HDR_FILL
+        cell.font   = HDR_FONT
+        cell.alignment = CENTER
+        cell.border = BORDER
+
+    # data rows
+    for i, r in enumerate(rows, 1):
+        ws.append([
+            i,
+            r["item_code"],
+            r["item_name"],
+            r["store"],
+            r["expiry_date"].strftime("%d-%m-%Y") if r["expiry_date"] else "",
+            float(r["expired_qty"]),
+            float(r["current_stock"]),
+            r["status_label"],
+        ])
+        row_num = ws.max_row
+        fill = ALT_FILL if i % 2 == 0 else None
+        for cell in ws[row_num]:
+            cell.border = BORDER
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+            if fill:
+                cell.fill = fill
+        # colour status cell
+        status_cell = ws.cell(row=row_num, column=8)
+        if r["days_left"] < 0:
+            status_cell.font = Font(color="C0392B", bold=True)
+        elif r["days_left"] <= 30:
+            status_cell.font = Font(color="D68910", bold=True)
+
+    # column widths
+    col_widths = [5, 14, 30, 20, 15, 14, 16, 18]
+    for idx, w in enumerate(col_widths, 1):
+        ws.column_dimensions[openpyxl.utils.get_column_letter(idx)].width = w
+
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = 'attachment; filename="item_expiry_report.xlsx"'
+    wb.save(response)
+    return response
+
+
+# ============================================================
+# PDF EXPORT
+# ============================================================
+def _export_pdf(rows, company, expiry_from, expiry_to):
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = 'attachment; filename="item_expiry_report.pdf"'
+
+    doc = SimpleDocTemplate(response, pagesize=landscape(A4),
+                            leftMargin=15*mm, rightMargin=15*mm,
+                            topMargin=15*mm, bottomMargin=15*mm)
+    styles = getSampleStyleSheet()
+    story  = []
+
+    # title block
+    title_style = ParagraphStyle("title", parent=styles["Title"],
+                                 fontSize=16, textColor=colors.HexColor("#1A3C5E"),
+                                 spaceAfter=4)
+    sub_style   = ParagraphStyle("sub", parent=styles["Normal"],
+                                 fontSize=9, textColor=colors.grey, spaceAfter=2)
+
+    story.append(Paragraph(company["name"], title_style))
+    if company["address"]:
+        story.append(Paragraph(company["address"], sub_style))
+    story.append(Paragraph(
+        f"<b>Item Expiry Report</b>  |  Period: {expiry_from or 'All'} → {expiry_to or 'All'}",
+        sub_style))
+    story.append(Spacer(1, 6*mm))
+
+    # table
+    col_headers = ["#", "Code", "Item Name", "Store",
+                   "Expiry Date", "Expired Qty", "Curr. Stock", "Status"]
+    data = [col_headers]
+    for i, r in enumerate(rows, 1):
+        data.append([
+            str(i),
+            r["item_code"],
+            r["item_name"],
+            r["store"],
+            r["expiry_date"].strftime("%d-%m-%Y") if r["expiry_date"] else "",
+            str(r["expired_qty"]),
+            str(r["current_stock"]),
+            r["status_label"],
+        ])
+
+    col_widths_pdf = [10*mm, 20*mm, 70*mm, 40*mm, 25*mm, 25*mm, 25*mm, 30*mm]
+    tbl = Table(data, colWidths=col_widths_pdf, repeatRows=1)
+
+    tbl_style = TableStyle([
+        # header
+        ("BACKGROUND",  (0,0), (-1,0),  colors.HexColor("#1A3C5E")),
+        ("TEXTCOLOR",   (0,0), (-1,0),  colors.white),
+        ("FONTNAME",    (0,0), (-1,0),  "Helvetica-Bold"),
+        ("FONTSIZE",    (0,0), (-1,0),  9),
+        ("ALIGN",       (0,0), (-1,-1), "CENTER"),
+        ("VALIGN",      (0,0), (-1,-1), "MIDDLE"),
+        # rows
+        ("FONTSIZE",    (0,1), (-1,-1), 8),
+        ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#EBF3FB")]),
+        ("GRID",        (0,0), (-1,-1), 0.4, colors.HexColor("#CCCCCC")),
+        ("TOPPADDING",  (0,0), (-1,-1), 4),
+        ("BOTTOMPADDING",(0,0),(-1,-1), 4),
+    ])
+    tbl.setStyle(tbl_style)
+    story.append(tbl)
+
+    doc.build(story)
+    return response

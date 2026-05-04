@@ -1,8 +1,10 @@
 {% for product in products %}
 <div class="col-xl-3 col-lg-4 col-md-6 mb-3">
-    <div class="card product-card h-100 shadow-sm" data-product-id="{{ product.id }}">
+    <div class="card product-card h-100 shadow-sm" >
         <div class="card-body p-3 text-center">
-            <div class="product-image mb-3">
+            <div class="item_details_body product-card-add-to-cart" data-product-id="{{ product.id }}">
+
+            <div class="product-image mb-3 ">
                 {% if product.Item_Image.url != "/media/app/image/default_img.jpg" %}
                 <img src="{{ product.Item_Image.url }}" class="img-fluid rounded" style="max-height:80px;">
                 {% else %}
@@ -11,12 +13,31 @@
                 </div>
                 {% endif %}
             </div>
-            <h6 class="card-title text-dark mb-1">{{ product.item_name }}</h6>
+            <h6 class="card-title text-dark mb-1 ">{{ product.item_name }}</h6>
             <p class="card-text text-muted small mb-1">{{ product.Code }} | {{ product.category }}</p>
             <p class="card-text text-success font-weight-bold mb-1">{{comp_currency}}{{ product.sales_Price }}</p>
-            <span class="badge {% if product.current_stock > product.re_order_level %}badge-success{% else %}badge-danger{% endif %}">
+            <span class="badge {% if product.current_stock > product.re_order_level %}badge-success{% else %}badge-danger{% endif %} ">
                 Stock: {{ product.store_current_stock }}
             </span>
+
+            </div>
+            
+            <hr>
+            <div class="demand_and_stock_flex">
+
+                <div class="add-to-cart_btn product-card-add-to-cart" data-product-id="{{ product.id }}">
+                    Add <i class="fas fa-plus"></i>
+                </div>
+
+                <div class="demand_order_btn">
+                    <a href="/api/demand-order-report/?filter_models=%2Fapi%2Fdemand-order-report%2F&purchase_party_filter=&low_stock_filter=&code_filter={{product.Code}}&item_name_filter=&store_filter=&popup=yes" onclick="let w=600,h=300;
+let left=(screen.width/2)-(w/2);
+let top=(screen.height/2)-(h/2);
+window.open(this.href,'popup',`width=${w},height=${h},top=${top},left=${left}`);
+return false;"><i class="fa fa-file-text" aria-hidden="true"></i></a>
+                </div>
+
+            </div>
         </div>
     </div>
 </div>

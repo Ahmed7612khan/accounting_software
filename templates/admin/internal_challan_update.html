@@ -149,7 +149,7 @@
 
                                             <td>
                                                 <div class="color_td">
-                                                    <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="{{forloop.counter}}" name="product" id="product_name_id_{{forloop.counter}}">
+                                                    <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="{{forloop.counter}}" name="product" id="product_name_id_{{forloop.counter}}" data-selected="{{item.product.id}}">
                                                         <option value="" disabled>---------</option>
                                                         {% for i in all_products %}
                                                         <option value="{{i.id}}" {% if item.product.id == i.id %}selected{% endif %}>
@@ -177,7 +177,7 @@
                                             </td>
                                             <td>
                                                 <div class="size_td">
-                                                    <input type="number" class="qty_pri_change common_inp_change" value="{{item.quantity_1}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}" pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}" step="any">
+                                                    <input type="number" class="qty_pri_change common_inp_change" value="{{item.quantity_1}}" min="0" name="qty_pri" data-oldstock="{{item.quantity_1}}"  data-prodid="{{item.product.id}}"  id="qty_pri_id_{{forloop.counter}}" pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}" step="any">
                                                 </div>
                                             </td>
                                             <td>
@@ -281,7 +281,7 @@ function add_more() {
             </td>
             <td>
                 <div class="color_td">
-                    <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}">
+                    <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}" data-selected="">
                         <option value="" selected disabled>---------</option>
                         {% for i in all_products %}
                         <option value="{{i.id}}">{{i.item_name}} | {{i.Code}} | Stock:{{i.current_stock|intcomma}} {{i.pri_uom.unit_value}}</option>
@@ -302,7 +302,7 @@ function add_more() {
             </td>
             <td>
                 <div class="size_td">
-                    <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}" pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}" step="any">
+                    <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}" pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}" step="any" data-oldstock="" data-prodid="">
                 </div>
             </td>
             <td>
@@ -335,6 +335,8 @@ function add_more() {
     
     $('#apend_container').append(add_more_table);
     $(`#product_name_id_${length + 1}`).select2();
+
+    loadStoreProducts($(`#order_row_${length + 1}`));
 }
 
 function deleteForm(rowId) {
@@ -347,19 +349,31 @@ $(document).on('input', '.qty_pri_change', function(){
     if ("{{get_challan_type}}" == "Delivery") {
         var qty = parseFloat($(this).val()) || 0;
         var row_id = $(this).data('rowid');
+        var oldstock = parseFloat($(this).data('oldstock')) || 0;
+        var prodid = $(this).data('prodid') || null;
         var product_id = $("#product_name_id_" + row_id).val();
+        var store_id = $("#store_select").val();
         
         if(!product_id) return;
         
         $.ajax({
             url: "/api/ajax/get-product-stock/",
             data: {
-                product_id: product_id
+                product_id: product_id,
+                store_id:store_id
             },
             success: function(res){
-                if(qty > res.current_stock){
+
+                if (prodid && prodid == product_id){
+                var available = Number(res.current_stock) + Number(oldstock);
+                }
+                else{
+                var available = Number(res.current_stock)
+                }
+
+                if(qty > available){
                     alert("Stock not available! Available stock: " + res.current_stock);
-                    $("#qty_pri_id_" + row_id).val(res.current_stock);
+                    $("#qty_pri_id_" + row_id).val(available.toFixed(2));
                 }
             }
         });
@@ -370,6 +384,83 @@ function goBack() {
     window.history.back();
 }
 </script>
+
+
+<script>
+
+
+
+  function loadStoreProducts(row=null){
+
+    var store_id = $('#store_select').val();
+
+    console.log(row , 'row')
+
+    if (row){
+        var product_select = row.find('.product_select');
+        var selected_product = product_select.data('selected');
+    }else{
+        var product_select = $('.product_td_inp');
+        var selected_product = null
+    }   
+
+    if(!store_id){
+        product_select.html('<option value="">------</option>');
+        return;
+    }
+
+    $.ajax({
+        url: "/api/ajax/get-store-products/",
+        data:{
+            store_id: store_id
+        },
+        success:function(data){
+
+            var options = '<option value="">Select Product</option>';
+
+            data.products.forEach(function(p){
+
+                var selected = "";
+           
+                if(selected_product == p.id){
+                    selected = "selected";
+                }
+
+                options += `<option value="${p.id}" ${selected}>
+                            ${p.name} | ${p.code} | Stock: ${p.stock} ${p.uom}
+                           </option>`;
+            });
+
+            product_select.html(options);
+
+        }
+    });
+}
+
+
+
+
+$(document).on('change', '#store_select', function(){
+    loadStoreProducts();
+});
+
+
+
+$(document).ready(function(){
+
+    $('.order_tr_row').each(function(){
+
+        loadStoreProducts($(this));
+
+    });
+
+});
+
+
+
+</script>
+
+
 
 {% endblock %}
 {% block pagination %}{% endblock %}

@@ -138,7 +138,7 @@ details[open] > summary {
               class="tabbed-changeform-tablink"
               onclick="AdminInterface.tabbedChangeForm.openTab(event, 'unit-list')"
             >
-              Unit and Department
+              Store Opening
             </button>
 
  
@@ -590,22 +590,75 @@ details[open] > summary {
 
                   <input type="hidden" name="departmentlistproductmaster_set-MAX_NUM_FORMS" value="1000" id="id_departmentlistproductmaster_set-MAX_NUM_FORMS" autocomplete="off">
 
-               
-                  {% for i in all_unit %}
-                    <div class="flex_checked_box">
-                      <label for="unit_list_id_{{i.id}}">{{i.unit_name}}</label>
-                      <input type="checkbox" class="unit_checked_check" data-dataid="{{i.id}}" id="unit_list_id_{{i.id}}" onclick="checkedsetvalue(this)">
-                    </div>
-                    {% for x in i.department_set.all %}
+                  
+                  <table class="opening_store_table"> 
+             
+                    <thead>
+                      <tr class="form-row-cus-header">
+                        <th>Store</th>
+                        <th>Opening Bal 1</th>
+                        <th>Opening Bal 2</th>
+                        <th>Opening Amt</th>
+                        <th>Closing Bal</th>
+                        <th>Closing Amt</th>
+        
+                      </tr>
 
-                   
+                    </thead>
+                    
+                    <tbody>
+                
 
-                      <div class="flex_checked_box mx-inner">
-                        <label for="depart_list_id_{{x.id}}">{{x.department_name}}</label>
-                        <input  type="checkbox"  class="depart_checked_check" data-dataid="{{x.id}}"  id="depart_list_id_{{x.id}}" onclick="checkedsetvalue(this)">
-                      </div>
-                    {% endfor %}
-                  {% endfor %}
+                       {% for i in all_unit %}
+
+
+                          <tr class="form-row has_original dynamic-unitlistproductmaster_set" id="unitlistproductmaster_set-{{forloop.counter0}}">
+
+                            <td class="original">
+          
+                              <input type="hidden" name="unitlistproductmaster_set-{{ forloop.counter0 }}-id" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-id">
+                              <input type="hidden" name="unitlistproductmaster_set-{{ forloop.counter0 }}-product_master" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-product_master">
+                              
+                            </td>
+            
+
+                            <td class="field-unit">
+                                <label for="unit_list_id_{{i.id}}">{{i.unit_name}}</label>
+                                <input type="hidden" class="unit_checked_check" data-dataid="{{i.id}}" id="unit_list_id_{{i.id}}"  name="unitlistproductmaster_set-{{ forloop.counter0 }}-unit" value="{{i.id}}">
+                            </td>
+                      
+
+                            <td class="field-Opening_Balance_1">
+                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_1" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_1">
+                            </td>
+                    
+                            <td class="field-Opening_Balance_2">
+                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_2" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_2">
+                            </td>
+                            
+                            <td class="field-Opening_Amount">
+                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Amount" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Amount">
+                            </td>
+                            
+                            <td class="field-Closing_Balance">
+                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Balance" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Balance">
+                            </td>
+                            
+                            <td class="field-Closing_Amount">
+                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Amount" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Amount">
+                            </td>
+                            
+                
+                          </tr>
+                            
+                          {% endfor %}
+                          
+
+
+
+                    </tbody>
+                  </table>
+                 
                 </div>
               </div>
             </div>

@@ -2,7 +2,7 @@ from collections import OrderedDict
 from django.db.models import Sum, Q
 from django.db.models.functions import Coalesce
 
-from app.models import ProductMaster, StockLadger, CompanyUnits , Branche , data_filter_user_wise , data_filter_branch_data
+from app.models import ProductMaster, StockLadger, CompanyUnits , Branche , data_filter_user_wise , data_filter_branch_data , UnitListProductMaster
 
 
 def store_stock_report(request ,as_of_date=None, branch=None, category=None , search=None):
@@ -69,26 +69,29 @@ def store_stock_report(request ,as_of_date=None, branch=None, category=None , se
         for i, store in enumerate(stores):
 
             qty = stock_map.get((product.id, store.id), 0)
+            item_store_opening =  UnitListProductMaster.objects.filter(unit__id=store.id , product_master=product).aggregate(total_opening=Sum('Opening_Balance_1'))['total_opening'] or 0
+            
+            store_qty = qty + item_store_opening
+            store_values.append(store_qty)
+            row_total += store_qty
 
-            store_values.append(qty)
-            row_total += qty
-
-            report[category_name]["totals"]['cate_store_total'][i] += qty
+            report[category_name]["totals"]['cate_store_total'][i] += store_qty
            
-            overall_total['store_total'][i] += qty
+            overall_total['store_total'][i] += store_qty
 
-        overall_total['opening'] += product.Opening_Balance
-        overall_total['qty_in_hand'] += round(row_total + product.Opening_Balance , 2)
-        report[category_name]["totals"]['cate_opening'] += product.Opening_Balance
-        report[category_name]["totals"]['cate_qty_in_hand'] += round(row_total + product.Opening_Balance , 2) 
+        product_opening  = UnitListProductMaster.objects.filter(product_master=product).aggregate(total_opening=Sum('Opening_Balance_1'))['total_opening'] or 0
+        overall_total['opening'] += product_opening
+        overall_total['qty_in_hand'] += round(row_total + product_opening , 2)
+        report[category_name]["totals"]['cate_opening'] += product_opening
+        report[category_name]["totals"]['cate_qty_in_hand'] += round(row_total + product_opening , 2) 
         
         report[category_name]["products"].append({
             "code": product.Code,
             "name": product.item_name,
             "uom": product.pri_uom.unit_value,
-            'opening': product.Opening_Balance,
+            'opening': product_opening,
             "stores": store_values,
-            "total": round(row_total + product.Opening_Balance, 2),
+            "total": round(row_total + product_opening, 2),
             'item_restock': product.re_order_level,
      
             

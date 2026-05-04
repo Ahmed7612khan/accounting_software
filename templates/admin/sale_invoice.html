@@ -200,7 +200,7 @@
               </div>
             </div>
 
-<!-- 
+
             <div class="left_side_reseller_detail">
               <div class="details">
 
@@ -249,7 +249,7 @@
 
 
               </div>
-            </div> -->
+            </div>
             
             <div class="left_side_reseller_detail">
               <div class="details" style="display: flex;">
@@ -753,8 +753,6 @@ $(`#product_name_id_${length + 1}`).select2();
 
 });
 
-
-
 </script>
 
 
@@ -769,13 +767,15 @@ $(document).on('input', '.qty_pri_change', function(){
     var qty = parseFloat($(this).val()) || 0;
     var row_id = $(this).data('rowid');
     var product_id = $("#product_name_id_" + row_id).val();
+    var store_id = $("#items_store_id_" + row_id).val();
 
     if(!product_id) return;
 
     $.ajax({
         url: "/api/ajax/get-product-stock/",
         data: {
-            product_id: product_id
+            product_id: product_id,
+            store_id:store_id
         },
         success: function(res){
 
@@ -790,6 +790,14 @@ $(document).on('input', '.qty_pri_change', function(){
 
 
 });
+
+
+
+
+$("body").on('change' , '.product_code_select_change' , function(){
+  var row = $(this).data('rowid')
+  $("#qty_pri_id_"+row+"").val(0)
+})
 
 </script>
 

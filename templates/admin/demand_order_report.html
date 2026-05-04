@@ -238,6 +238,7 @@
             align-items: center;
             gap: 8px;
             flex-wrap: wrap;
+          
         }
         
         .demand-order-value {
@@ -437,6 +438,7 @@
             
             .demand-order-cell {
                 gap: 5px;
+                   width: 176px;
             }
             
             .demand-order-btn {
@@ -849,6 +851,16 @@
             e.preventDefault();
             window.location.href = window.location.pathname + '?clear=1';
         });
+
+
+        const params = new URLSearchParams(window.location.search);
+        const popup = params.get('popup');
+
+        if (popup === 'yes') {
+            $(".filters-sidebar").css({"display":"none"})
+            $(".export-buttons").css({"display":"none"})
+        }
+
     </script>
 </body>
 </html>
