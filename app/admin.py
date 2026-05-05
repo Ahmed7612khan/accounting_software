@@ -867,6 +867,7 @@ class OpeningBillsInline(admin.TabularInline):
     ]
 
 
+custom_admin_site.register(OpeningBills)
 
 class OpenAccountAdmin(admin.ModelAdmin):
     fieldsets = [
@@ -944,8 +945,16 @@ class OpenAccountAdmin(admin.ModelAdmin):
         instances = formset.save(commit=False)
 
         for obj in instances:
-            set_com_user = user_branch_save(request, obj, form, change)
-            if set_com_user:
+            is_new = obj.pk is None   # ya: obj._state.adding
+
+            
+            if is_new:
+                set_com_user = user_branch_save(request, obj, form, False)
+                # New record → always save
+                obj.save()
+            else:
+                # Existing record → save only if condition true
+                set_com_user = user_branch_save(request, obj, form, change)
                 obj.save()
 
         formset.save_m2m()
