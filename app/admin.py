@@ -1491,12 +1491,15 @@ class DepartmentAdmin(admin.ModelAdmin):
         return data
 
     def save_model(self,  request, obj, form, change):
-        if change:
-            super(DepartmentAdmin, self).save_model(request, obj, form, change)
+        if request.user.is_superuser:
+            super(DepartmentAdmin, self).save_model(request, obj, form, change)      
         else:
-            set_com_user =  user_branch_save(request, obj, form, change)
-            if set_com_user == True:
+            if change:
                 super(DepartmentAdmin, self).save_model(request, obj, form, change)
+            else:
+                set_com_user =  user_branch_save(request, obj, form, change)
+                if set_com_user == True:
+                    super(DepartmentAdmin, self).save_model(request, obj, form, change)
 
 
     def has_view_permission(self, request, obj=None):
@@ -3362,7 +3365,7 @@ try:
 except:
     com = None
 
-version = "v10.1"
+version = "v11.0"
 
 if com:
     custom_admin_site.site_header = com.Company_Name
