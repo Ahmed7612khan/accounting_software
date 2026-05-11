@@ -10,7 +10,7 @@ def my_scheduled_job():
     ).exclude(Q(Status="Delivered") | Q(Status="RTS Parcel") | Q(Status="Return Received"))
 
 
-    company = Company.objects.last()
+    company = Company.objects.all().first()
 
     success_CN, error_CN = [], []
     total_done = 0
@@ -151,7 +151,7 @@ def my_scheduled_job_payment():
     
 
     try:
-        get_com = Company.objects.all().last().CornJob_Logs
+        get_com = Company.objects.all().first().CornJob_Logs
     except:
         get_com = "No"
 

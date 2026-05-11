@@ -1277,7 +1277,7 @@ from django.http import HttpResponse
 def export_invoice_aging_pdf(request):
 
     response = invoice_aging_reports(request)
-    last_com = Company.objects.all().last()
+    last_com = data_filter_user_wise(request, Company).last()
     context = response
     context['request'] = request
     context['company'] = last_com
@@ -1380,7 +1380,7 @@ def adjustment_invoice_pdf(request, adjustment_id):
         adjustment = get_object_or_404(AdjustmentInvoice, id=adjustment_id)
         
         # Get company details
-        company = Company.objects.first()
+        company = data_filter_user_wise(request, Company).last()
         
         # Get adjustment details
         adjustment_details = AdjustmentDetail.objects.filter(adjustment=adjustment)
@@ -2448,7 +2448,7 @@ def profit_loss_report(request):
             prev_net_profit = prev_total_income - prev_total_expense
             
             # Get company details
-            company = Company.objects.first()
+            company = data_filter_user_wise(request, Company).last()
             
             report_data = {
                 'income_accounts': income_data,
@@ -2525,7 +2525,7 @@ def export_profit_loss_excel(request, report_data, summary):
     ws.title = "Profit & Loss Report"
     
     # Company Info
-    company = report_data.get('company', Company.objects.first())
+    company = report_data.get('company', data_filter_user_wise(request, Company).last())
     ws.merge_cells('A1:F1')
     title_cell = ws['A1']
     title_cell.value = f"{company.Company_Name if company else 'Company'} - Profit & Loss Report"
@@ -2634,7 +2634,7 @@ def export_profit_loss_pdf(request, report_data, summary):
     context = {
         'report_data': report_data,
         'summary': summary,
-        'company': report_data.get('company', Company.objects.first()),
+        'company': report_data.get('company', data_filter_user_wise(request, Company).last()),
         'request': request
     }
     
@@ -2777,7 +2777,7 @@ def balance_sheet_report(request):
                 total_equity += abs(net_profit) if net_profit < 0 else net_profit
             
             # Get company details
-            company = Company.objects.first()
+            company = data_filter_user_wise(request, Company).last()
             
             report_data = {
                 'assets': assets,
@@ -2851,7 +2851,7 @@ def export_balance_sheet_excel(request, report_data):
     ws.title = "Balance Sheet"
     
     # Company Info
-    company = report_data.get('company', Company.objects.first())
+    company = report_data.get('company', data_filter_user_wise(request, Company).last())
     ws.merge_cells('A1:D1')
     title_cell = ws['A1']
     title_cell.value = f"{company.Company_Name if company else 'Company'} - Balance Sheet"
@@ -2972,7 +2972,7 @@ def export_balance_sheet_pdf(request, report_data):
     """Export Balance Sheet to PDF"""
     context = {
         'report_data': report_data,
-        'company': report_data.get('company', Company.objects.first()),
+        'company': report_data.get('company', data_filter_user_wise(request, Company).last()),
         'request': request
     }
     
@@ -3089,7 +3089,7 @@ def export_trail_balance(request):
 
 
 
-    get_com = Company.objects.first()
+    get_com = data_filter_user_wise(request, Company).last()
     
     request_data = accounts_tree_api(request)
 
@@ -3261,7 +3261,7 @@ def export_stock_balance(request):
 
 
 
-    get_com = Company.objects.first()
+    get_com = data_filter_user_wise(request, Company).last()
     
     request_data = stock_accounts_tree_api(request)
 
@@ -3424,7 +3424,7 @@ def format_excel_sheet(worksheet, workbook):
     #     'border': 1
     # })
 
-    get_com = Company.objects.first()
+    get_com =  data_filter_user_wise(request, Company).last()
      # Styles
     header_fill = PatternFill(start_color=get_com.Color.replace('#' , ''), end_color=get_com.Color.replace('#' , ''), fill_type='solid')
     header_font = Font(color='FFFFFF', bold=True)
@@ -5609,7 +5609,7 @@ def get_pos_products(request):
         i.store_current_stock = item_store_wise_current_stock(request , i , store_filter=store_id)
 
     try:
-        comp_currency = Company.objects.all().last().currency_type
+        comp_currency = data_filter_user_wise(request, Company).last().currency_type
     except:
         comp_currency = "Rs."
 
@@ -5715,7 +5715,7 @@ def multiply_address_label(request):
             params = {'parcel_list':label_list , 'page':range(per_p) , '3PL_label':tpl_is}
             
             
-            get_awb_design = Company.objects.all().last().AWB_design
+            get_awb_design = data_filter_user_wise(request, Company).last().AWB_design
 
             if get_awb_design == '1':
                 return render(request , 'admin/multiple_address_label.html' , params)
@@ -6088,7 +6088,7 @@ def export_demand_order_pdf(request):
     """Export Demand Order Report to PDF"""
     
     # Get company details
-    company = Company.objects.first()
+    company = data_filter_user_wise(request, Company).last()
     
     # Get filtered products (same logic as main view)
     products = get_filtered_products(request)
@@ -6216,7 +6216,7 @@ def export_demand_order_excel(request):
     from openpyxl.utils import get_column_letter
     
     # Get company details
-    company = Company.objects.first()
+    company = data_filter_user_wise(request, Company).last()
     
     # Get filtered products
     products = get_filtered_products(request)
@@ -6672,7 +6672,7 @@ def stock_ledger_report(request):
 
     # ── company info for header ─────────────────────────────────────────────
     try:
-        company = Company.objects.first()
+        company =  data_filter_user_wise(request, Company).last()
     except Exception:
         company = None
 
@@ -6744,7 +6744,7 @@ def stock_ledger_export_excel(request):
 
 
     try:
-        company = Company.objects.first()
+        company = data_filter_user_wise(request, Company).last()
     except Exception:
         company = None
 
@@ -6968,7 +6968,7 @@ def stock_ledger_export_pdf(request):
         products_qs = products_qs.filter(pk__in=product_ids)
 
     try:
-        company = Company.objects.first()
+        company = data_filter_user_wise(request, Company).last()
     except Exception:
         company = None
 
@@ -7174,7 +7174,7 @@ def _get_company(request):
         emp = Employee.objects.select_related('branche__Branch_Company').get(user=request.user)
         return emp.branche.Branch_Company if emp.branche else None
     except Exception:
-        return Company.objects.first()
+        return data_filter_user_wise(request, Company).last()
 
 
 def _build_queryset(request, filters: dict):
@@ -7691,7 +7691,7 @@ def get_company(request):
     except Exception:
         pass
     try:
-        return Company.objects.first()
+        return data_filter_user_wise(request, Company).last()
     except Exception:
         return None
 

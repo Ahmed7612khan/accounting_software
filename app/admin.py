@@ -304,7 +304,7 @@ def invoice_total_filter_paid_or_unpaid(request , status , invoice_filters , vou
 
 def calc_sum_of_receivable_and_payable(request , invoice_filters , voucher_filters , shipment_filter):
     
-    com = Company.objects.all().last()
+    com = data_filter_user_wise(request , Company).last()
 
     all_invoice_amounts = invoice_total_filter_paid_or_unpaid(request , 'all' , invoice_filters , voucher_filters , shipment_filter)
     
@@ -3361,7 +3361,7 @@ custom_admin_site.register(InternalChallan , InternalChallanAdmin)
 
 
 try:
-    com  = Company.objects.all().last()
+    com  = Company.objects.all().first()
 except:
     com = None
 
