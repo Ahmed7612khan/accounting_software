@@ -3176,7 +3176,7 @@ def export_trail_balance(request):
             worksheet.cell(row=total_row, column=col).border = border
 
         
-        format_excel_sheet(worksheet, workbook)
+        format_excel_sheet(request , worksheet, workbook)
 
         # Apply formatting
     
@@ -3347,7 +3347,7 @@ def export_stock_balance(request):
             worksheet.cell(row=total_row, column=col).border = border
 
         
-        format_excel_sheet(worksheet, workbook)
+        format_excel_sheet(request , worksheet, workbook)
 
         # Apply formatting
     
@@ -3413,7 +3413,7 @@ def stock_flatten_data(accounts, data=None ,  level=0, flattened=None ,  With_Op
 
 
 
-def format_excel_sheet(worksheet, workbook):
+def format_excel_sheet(request , worksheet, workbook):
     # Apply basic formatting
     # header_fill = workbook.add_format({
     #     'bold': True,
