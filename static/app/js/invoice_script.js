@@ -91,14 +91,21 @@ function deleteForm(length) {
       var row_qty = $('#apend_container #qty_pri_id_' + row_id + '').val()
       var rate_val = getNumericValue($('#apend_container #rate_id_'+row_id+'').val())
 
-      var gross_amo_num = Number(parseFloat(parseFloat(row_qty) * Number(parseFloat(rate_val))).toFixed(3))
+      var gross_amo_num = Number(parseFloat(parseFloat(row_qty) * Number(parseFloat(rate_val))).toFixed(2))
     
       var gross_amo = $('#apend_container #gross_amount_id_' + row_id + '').val(formatNumberValue(`${gross_amo_num}`))
       var dis_per = $('#apend_container #discount_percentage_id_' + row_id + '').val()
 
-      var dis_amo_num =  Number((gross_amo_num * parseFloat(dis_per)) / 100)
-      var dis_amo  = $('#apend_container #disc_amount_id_' + row_id + '').val(formatNumberValue(`${dis_amo_num.toFixed(2)}`))
-      var excl_amo_num = gross_amo_num - dis_amo_num
+      if (dis_per == undefined || dis_per == '' || dis_per == null || dis_per == 0){
+        var dis_amo = Number(parseFloat($('#apend_container #disc_amount_id_' + row_id + '').val() || 0))
+        
+      }else{
+        var dis_amo_num =  Number((gross_amo_num * parseFloat(dis_per)) / 100)
+        var set_dis_amo  = $('#apend_container #disc_amount_id_' + row_id + '').val(dis_amo_num.toFixed(2))
+        var dis_amo = Number(parseFloat($('#apend_container #disc_amount_id_' + row_id + '').val() || 0))
+      }
+
+      var excl_amo_num = gross_amo_num - dis_amo
       var excl_sale_tax = $('#apend_container #excl_sale_tax_id_' + row_id + '').val(formatNumberValue(`${excl_amo_num.toFixed(2)}`))
 
       // check_tax_type 
@@ -124,10 +131,22 @@ function deleteForm(length) {
         $('#apend_container #sale_tax_per_id_' + row_id + '').val(0)
       }
 
-      var sale_tax_amo_num =  Number((excl_amo_num * parseFloat(sale_tax_per)) / 100)
+      // var sale_tax_amo_num =  Number((excl_amo_num * parseFloat(sale_tax_per)) / 100)
+      var sale_tax_amo_num = ((excl_amo_num * parseFloat(sale_tax_per)) / 100);
+      sale_tax_amo_num = parseFloat(sale_tax_amo_num.toFixed(2));
+
       var sale_tax_amo = $('#apend_container #sale_tax_amo_id_' + row_id + '').val(formatNumberValue(`${sale_tax_amo_num.toFixed(2)}`))
 
-      var row_net_total_amo = excl_amo_num + sale_tax_amo_num
+
+      var further_tax_per = $('#apend_container #further_tax_per_id_' + row_id + '').val()
+
+      var further_tax_amo_num = ((excl_amo_num * parseFloat(further_tax_per)) / 100);
+      further_tax_amo_num = parseFloat(further_tax_amo_num.toFixed(2));
+
+      var further_tax_amo = $('#apend_container #further_tax_amount_id_' + row_id + '').val(formatNumberValue(`${further_tax_amo_num.toFixed(2)}`))
+
+
+      var row_net_total_amo = excl_amo_num + sale_tax_amo_num + further_tax_amo_num
       var row_net_total = $('#apend_container #net_total_id_' + row_id + '').val(formatNumberValue(`${row_net_total_amo.toFixed(2)}`))
       
 
@@ -408,7 +427,7 @@ function formatNumberInput(input) {
 
 
 function numberblur(input){
-  input.value = parseFloat(input.value.replace(/,/g, '')).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  input.value = parseFloat(input.value.replace(/,/g, '')).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 

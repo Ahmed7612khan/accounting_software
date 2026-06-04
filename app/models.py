@@ -24,7 +24,7 @@ from tablib import Dataset
 
 from django.contrib.admin.models import LogEntry, CHANGE, ADDITION, DELETION
 from django.utils.encoding import force_str
-from decimal import Decimal
+from decimal import Decimal , ROUND_HALF_UP , ROUND_DOWN
 
 import requests
 from ibp.settings import MEDIA_ROOT  , DOMAIN , ADMIN_LINK
@@ -39,6 +39,13 @@ from django.db.models import Func , OuterRef, Subquery
 
 DEVELOPED_BY = "IEPS NETWORK"
 DEVELOPED_BY_URL = "https://iepsnetwork.com/"
+
+
+def clean_decimal(val):
+    if val == 0:
+        return 0
+    else:
+        return format(val.normalize(), 'f').rstrip('0').rstrip('.')
 
 def create_request(url):
     factory = RequestFactory()
@@ -1279,6 +1286,7 @@ ACC_TYPE = (
     ('Purchase' , 'Purchase'),
     ('Expense' , 'Expense'),
     ('Tax' , 'Tax'),
+    ('Further_Tax' , 'Further_Tax'),
     ('Other' , 'Other')
 )
 
@@ -2653,6 +2661,7 @@ class PurchaseInvoice(models.Model):
     Purchase_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Purchase_Ac")
     Party = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None )
     Purchase_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Purchase_Tax_Ac" , blank=True , null=True)
+    Purchase_further_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Purchase_further_Tax_Ac" , blank=True , null=True)
     Sale_Tax_type = models.CharField(max_length=255 , choices=INVOICE_TAX_TYPE ,  default="Item Wise Tax" , blank=True , null=True)
     invoice_date = models.DateField(auto_now_add=False)
     invoice_due_date = models.DateField(auto_now_add=False)
@@ -2728,13 +2737,16 @@ class PurchaseInvoice(models.Model):
         invoice_Excl_total = 0
         invoice_Sale_Tax_Amount_Total = 0
         invoice_Net_Total = 0
+        invoice_further_Tax_Amount_Total = 0
 
         for i in get_all_parcel:
             invoice_Gross_total += i.Total_Gross_Amount_num()
             invoice_Discount_Amount_Total += i.Total_Discount_Amount_num()
             invoice_Excl_total += i.Total_Val_Excl_Sale_Tax_num()
             invoice_Sale_Tax_Amount_Total += i.Total_Sale_tax_Amount_num()
+            invoice_further_Tax_Amount_Total += i.Total_further_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
+
             
         return {
             'invoice_Gross_total':numberformet(invoice_Gross_total),
@@ -2745,6 +2757,8 @@ class PurchaseInvoice(models.Model):
             "invoice_Excl_total_num":invoice_Excl_total,
             'invoice_Sale_Tax_Amount_Total':numberformet(invoice_Sale_Tax_Amount_Total),
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
+            'invoice_further_Tax_Amount_Total':numberformet(invoice_further_Tax_Amount_Total),
+            "invoice_further_Tax_Amount_Total_num":invoice_further_Tax_Amount_Total,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
             "invoice_Net_Total_num":invoice_Net_Total,
             } 
@@ -2798,17 +2812,24 @@ class PurchaseInvoice(models.Model):
         net_total_amount = self.Total_Get()['invoice_Net_Total_num']
         excl_total_amount = self.Total_Get()['invoice_Excl_total_num']
         tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
+        further_tax_total_amount = self.Total_Get()['invoice_further_Tax_Amount_Total_num']
+
+
 
         if self.Invoice_Type == "PURCHASE":
             purchase_credit = 0
             purchase_debit = excl_total_amount 
             tax_credit = 0
             tax_debit = tax_total_amount
+            further_credit = 0
+            further_debit = further_tax_total_amount
         elif self.Invoice_Type == "PURCHASE RETURN":
             purchase_credit = excl_total_amount 
             purchase_debit = 0
             tax_credit = tax_total_amount
             tax_debit = 0
+            further_credit = further_tax_total_amount
+            further_debit = 0
         else:
             raise ValueError("Error In Invoice Type")
         
@@ -2863,25 +2884,57 @@ class PurchaseInvoice(models.Model):
         )
 
 
-        #Purchase Tax  A/C
-        JournalEntry.objects.update_or_create(
-            voucher_type=purchase_ct,
-            voucher_id=self.id,
-            create_index=3,
-            defaults={
-                'user': self.user,
-                'branche': self.branche,
-                'account':self.Purchase_Tax_Ac,
-                'party_account':self.Party,
-                'voucher_type':purchase_ct,
-                'voucher_id':self.id,
-                'create_index':3,
-                'description': f"{self.Comments}",
-                'debit': tax_debit,
-                'credit': tax_credit,
-                'created_at':self.invoice_date
-            }
-        )
+        if tax_debit > 0 or tax_credit > 0:
+            if self.Purchase_Tax_Ac:
+                tax_account = self.Purchase_Tax_Ac
+            else:
+                tax_account = OpenAccount.objects.filter(branche__Branch_Company=self.branche.Branch_Company , Account_type="Tax" , Status="Active").first()
+            #Purchase Tax  A/C
+            JournalEntry.objects.update_or_create(
+                voucher_type=purchase_ct,
+                voucher_id=self.id,
+                create_index=3,
+                defaults={
+                    'user': self.user,
+                    'branche': self.branche,
+                    'account':tax_account,
+                    'party_account':self.Party,
+                    'voucher_type':purchase_ct,
+                    'voucher_id':self.id,
+                    'create_index':3,
+                    'description': f"{self.Comments}",
+                    'debit': tax_debit,
+                    'credit': tax_credit,
+                    'created_at':self.invoice_date
+                }
+            )
+        
+
+        if further_debit > 0 or further_credit > 0:
+            if self.Purchase_further_Tax_Ac:
+                further_tax_account = self.Purchase_further_Tax_Ac
+            else:
+                further_tax_account = OpenAccount.objects.filter(branche__Branch_Company=self.branche.Branch_Company , Account_type="Further_Tax" , Status="Active").first()
+
+            #Purchase further Tax  A/C
+            JournalEntry.objects.update_or_create(
+                voucher_type=purchase_ct,
+                voucher_id=self.id,
+                create_index=4,
+                defaults={
+                    'user': self.user,
+                    'branche': self.branche,
+                    'account':further_tax_account,
+                    'party_account':self.Party,
+                    'voucher_type':purchase_ct,
+                    'voucher_id':self.id,
+                    'create_index':4,
+                    'description': f"{self.Comments}",
+                    'debit': further_debit,
+                    'credit': further_credit,
+                    'created_at':self.invoice_date
+                }
+            )
 
 
 
@@ -2891,9 +2944,9 @@ class PurchaseInvoiceItem(models.Model):
     inovice = models.ForeignKey(PurchaseInvoice, on_delete=models.CASCADE)
     Store = models.ForeignKey(CompanyUnits, on_delete=models.CASCADE)
     Product = models.ForeignKey(ProductMaster ,on_delete=models.CASCADE)
-    Quantity_Primary = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    Quantity_Primary = models.DecimalField(max_digits=18, decimal_places=3 , default=0.00)
     UOM_Primary = models.ForeignKey(Units , related_name='UOM_First', on_delete=models.SET_DEFAULT , default=None , blank=True, null=True)
-    Quantity_Sec = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    Quantity_Sec = models.DecimalField(max_digits=18, decimal_places=3 , default=0.00)
     UOM_Sec  = models.ForeignKey(Units , related_name='UOM_Sec', on_delete=models.SET_DEFAULT , default=None , blank=True, null=True)
     Rate = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Gross_Amount = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
@@ -2902,6 +2955,8 @@ class PurchaseInvoiceItem(models.Model):
     Val_Excl_Sale_Tax = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Sale_Tax_Percentage = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Sale_Tax_Amount = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    further_Tax_Percentage = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    further_Tax_Amount = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Net_total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     date = models.DateTimeField(auto_now_add=True)
     Expiry_date = models.DateField(auto_now_add=False , default=None , blank=True , null=True)
@@ -2924,12 +2979,10 @@ class PurchaseInvoiceItem(models.Model):
         return multiply_total
     
     def Total_Discount_Amount(self):
-        discount_amount = self.Total_Gross_Amount_num() * self.Discount_Percentage / 100 
-        return numberformet(discount_amount)
+        return numberformet(self.Discount_Amount)
     
     def Total_Discount_Amount_num(self):
-        discount_amount = self.Total_Gross_Amount_num() * self.Discount_Percentage / 100 
-        return discount_amount
+        return self.Discount_Amount
     
     def Total_Val_Excl_Sale_Tax(self):
         val_excl_sale_tax = self.Total_Gross_Amount_num() - self.Total_Discount_Amount_num() 
@@ -2939,20 +2992,57 @@ class PurchaseInvoiceItem(models.Model):
         val_excl_sale_tax = self.Total_Gross_Amount_num() - self.Total_Discount_Amount_num() 
         return val_excl_sale_tax
     
+    # def Total_Sale_tax_Amount(self):
+    #     sale_tax_amount = self.Total_Val_Excl_Sale_Tax_num() * self.Sale_Tax_Percentage / 100 
+    #     return numberformet(sale_tax_amount)
+
+    # def Total_Sale_tax_Amount_num(self):
+    #     sale_tax_amount = self.Total_Val_Excl_Sale_Tax_num() * self.Sale_Tax_Percentage / 100 
+    #     return sale_tax_amount
+
     def Total_Sale_tax_Amount(self):
-        sale_tax_amount = self.Total_Val_Excl_Sale_Tax_num() * self.Sale_Tax_Percentage / 100 
+        sale_tax_amount = (
+            Decimal(self.Total_Val_Excl_Sale_Tax_num()) *
+            Decimal(self.Sale_Tax_Percentage) /
+            Decimal('100')
+        ).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+        
         return numberformet(sale_tax_amount)
 
     def Total_Sale_tax_Amount_num(self):
-        sale_tax_amount = self.Total_Val_Excl_Sale_Tax_num() * self.Sale_Tax_Percentage / 100 
+        sale_tax_amount = (
+            Decimal(self.Total_Val_Excl_Sale_Tax_num()) *
+            Decimal(self.Sale_Tax_Percentage) /
+            Decimal('100')
+        ).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+
         return sale_tax_amount
+
     
+    def Total_further_tax_Amount(self):
+        further_tax_amount = (
+            Decimal(self.Total_Val_Excl_Sale_Tax_num()) *
+            Decimal(self.further_Tax_Percentage) /
+            Decimal('100')
+        ).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+        
+        return numberformet(further_tax_amount)
+
+    def Total_further_tax_Amount_num(self):
+        further_tax_amount = (
+            Decimal(self.Total_Val_Excl_Sale_Tax_num()) *
+            Decimal(self.further_Tax_Percentage) /
+            Decimal('100')
+        ).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+
+        return further_tax_amount
+
     def Total_Net_total(self):
-        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num()
+        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num() + self.Total_further_tax_Amount_num()
         return numberformet(net_total) 
     
     def Total_Net_total_num(self):
-        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num()
+        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num() + self.Total_further_tax_Amount_num()
         return net_total
 
         
@@ -3013,6 +3103,7 @@ class SaleInvoice(models.Model):
     Sale_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Sale_Ac")
     Party = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None)
     Sale_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Sale_Tax_Ac" , blank=True , null=True)
+    Sale_further_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Sale_further_Tax_Ac" , blank=True , null=True)
     Sale_Tax_type = models.CharField(max_length=255 , choices=INVOICE_TAX_TYPE ,  default="Item Wise Tax" , blank=True , null=True)
     invoice_date = models.DateField(auto_now_add=False)
     invoice_due_date = models.DateField(auto_now_add=False)
@@ -3118,12 +3209,14 @@ class SaleInvoice(models.Model):
         invoice_Excl_total = 0
         invoice_Sale_Tax_Amount_Total = 0
         invoice_Net_Total = 0
+        invoice_further_Tax_Amount_Total = 0
 
         for i in get_all_parcel:
             invoice_Gross_total += i.Total_Gross_Amount_num()
             invoice_Discount_Amount_Total += i.Total_Discount_Amount_num()
             invoice_Excl_total += i.Total_Val_Excl_Sale_Tax_num()
             invoice_Sale_Tax_Amount_Total += i.Total_Sale_tax_Amount_num()
+            invoice_further_Tax_Amount_Total += i.Total_further_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
             
         return {
@@ -3135,6 +3228,8 @@ class SaleInvoice(models.Model):
             "invoice_Excl_total_num":invoice_Excl_total,
             'invoice_Sale_Tax_Amount_Total':numberformet(invoice_Sale_Tax_Amount_Total),
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
+            'invoice_further_Tax_Amount_Total':numberformet(invoice_further_Tax_Amount_Total),
+            "invoice_further_Tax_Amount_Total_num":invoice_further_Tax_Amount_Total,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
             "invoice_Net_Total_num":invoice_Net_Total,
             } 
@@ -4887,6 +4982,7 @@ class SaleInvoice(models.Model):
         net_total_amount = self.Total_Get()['invoice_Net_Total_num']
         excl_total_amount = self.Total_Get()['invoice_Excl_total_num']
         tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
+        further_tax_total_amount = self.Total_Get()['invoice_further_Tax_Amount_Total_num']
         
 
         if self.Invoice_Type == "SALE":
@@ -4894,11 +4990,15 @@ class SaleInvoice(models.Model):
             sale_debit = 0
             tax_credit = tax_total_amount
             tax_debit = 0
+            further_tax_credit = further_tax_total_amount
+            further_tax_debit = 0
         elif self.Invoice_Type == "SALE RETURN":
             sale_credit = 0
             sale_debit = excl_total_amount
             tax_credit = 0
             tax_debit = tax_total_amount
+            further_tax_credit = 0
+            further_tax_debit = further_tax_total_amount
         else:
             raise ValueError("Error In Invoice Type")
         
@@ -4953,26 +5053,57 @@ class SaleInvoice(models.Model):
             }
         )
 
+        if tax_debit > 0 or tax_credit > 0:
+            if self.Sale_Tax_Ac:
+                tax_account = self.Sale_Tax_Ac
+            else:
+                tax_account = OpenAccount.objects.filter(branche__Branch_Company=self.branche.Branch_Company , Account_type="Tax" , Status="Active").first()
 
-        #Tax A/C credit
-        JournalEntry.objects.update_or_create(
-            voucher_type=sale_ct,
-            voucher_id=self.id,
-            create_index=3,
-            defaults={
-                'user': self.user,
-                'branche': self.branche,
-                'account':self.Sale_Tax_Ac,
-                'party_account':self.Party,
-                'voucher_type':sale_ct,
-                'voucher_id':self.id,
-                'create_index':3,
-                'description': f"{self.Comments}",
-                'debit': tax_debit,
-                'credit': tax_credit,
-                'created_at':self.invoice_date
-            }
-        )
+            #Tax A/C credit
+            JournalEntry.objects.update_or_create(
+                voucher_type=sale_ct,
+                voucher_id=self.id,
+                create_index=3,
+                defaults={
+                    'user': self.user,
+                    'branche': self.branche,
+                    'account':tax_account,
+                    'party_account':self.Party,
+                    'voucher_type':sale_ct,
+                    'voucher_id':self.id,
+                    'create_index':3,
+                    'description': f"{self.Comments}",
+                    'debit': tax_debit,
+                    'credit': tax_credit,
+                    'created_at':self.invoice_date
+                }
+            )
+        
+        if further_tax_debit > 0 or further_tax_credit > 0:
+            if self.Sale_further_Tax_Ac:
+                further_tax_account = self.Sale_further_Tax_Ac
+            else:
+                further_tax_account = OpenAccount.objects.filter(branche__Branch_Company=self.branche.Branch_Company , Account_type="Further_Tax" , Status="Active").first()
+
+            #Tax A/C credit
+            JournalEntry.objects.update_or_create(
+                voucher_type=sale_ct,
+                voucher_id=self.id,
+                create_index=4,
+                defaults={
+                    'user': self.user,
+                    'branche': self.branche,
+                    'account':further_tax_account,
+                    'party_account':self.Party,
+                    'voucher_type':sale_ct,
+                    'voucher_id':self.id,
+                    'create_index':4,
+                    'description': f"{self.Comments}",
+                    'debit': further_tax_debit,
+                    'credit': further_tax_credit,
+                    'created_at':self.invoice_date
+                }
+            )
 
 
 class SaleInvoiceItem(models.Model):
@@ -4981,9 +5112,9 @@ class SaleInvoiceItem(models.Model):
     inovice = models.ForeignKey(SaleInvoice, on_delete=models.CASCADE)
     Store = models.ForeignKey(CompanyUnits, on_delete=models.CASCADE)
     Product = models.ForeignKey(ProductMaster ,on_delete=models.CASCADE)
-    Quantity_Primary = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    Quantity_Primary = models.DecimalField(max_digits=18, decimal_places=3 , default=0.00)
     UOM_Primary = models.ForeignKey(Units , related_name='Sale_UOM_First', on_delete=models.SET_DEFAULT , default=None , blank=True, null=True)
-    Quantity_Sec = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    Quantity_Sec = models.DecimalField(max_digits=18, decimal_places=3 , default=0.00)
     UOM_Sec  = models.ForeignKey(Units , related_name='Sale_UOM_Sec', on_delete=models.SET_DEFAULT , default=None , blank=True, null=True)
     Rate = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Gross_Amount = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
@@ -4992,6 +5123,8 @@ class SaleInvoiceItem(models.Model):
     Val_Excl_Sale_Tax = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Sale_Tax_Percentage = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Sale_Tax_Amount = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    further_Tax_Percentage = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    further_Tax_Amount = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Net_total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     date = models.DateTimeField(auto_now_add=True)
 
@@ -5012,12 +5145,10 @@ class SaleInvoiceItem(models.Model):
         return multiply_total
     
     def Total_Discount_Amount(self):
-        discount_amount = self.Total_Gross_Amount_num() * self.Discount_Percentage / 100 
-        return numberformet(discount_amount)
+        return numberformet(self.Discount_Amount)
     
     def Total_Discount_Amount_num(self):
-        discount_amount = self.Total_Gross_Amount_num() * self.Discount_Percentage / 100 
-        return discount_amount
+        return self.Discount_Amount
     
     def Total_Val_Excl_Sale_Tax(self):
         val_excl_sale_tax = self.Total_Gross_Amount_num() - self.Total_Discount_Amount_num() 
@@ -5028,19 +5159,59 @@ class SaleInvoiceItem(models.Model):
         return val_excl_sale_tax
     
     def Total_Sale_tax_Amount(self):
-        sale_tax_amount = self.Total_Val_Excl_Sale_Tax_num() * self.Sale_Tax_Percentage / 100 
+        sale_tax_amount = (
+            Decimal(self.Total_Val_Excl_Sale_Tax_num()) *
+            Decimal(self.Sale_Tax_Percentage) /
+            Decimal('100')
+        ).quantize(
+            Decimal('0.01'),
+            rounding=ROUND_DOWN
+        )
+
         return numberformet(sale_tax_amount)
 
+    # def Total_Sale_tax_Amount_num(self):
+    #     sale_tax_amount = self.Total_Val_Excl_Sale_Tax_num() * self.Sale_Tax_Percentage / 100 
+    #     return sale_tax_amount
+
     def Total_Sale_tax_Amount_num(self):
-        sale_tax_amount = self.Total_Val_Excl_Sale_Tax_num() * self.Sale_Tax_Percentage / 100 
+        sale_tax_amount = (
+            Decimal(self.Total_Val_Excl_Sale_Tax_num()) *
+            Decimal(self.Sale_Tax_Percentage) /
+            Decimal('100')
+        ).quantize(
+            Decimal('0.01'),
+            rounding=ROUND_DOWN
+        )
+
         return sale_tax_amount
+
+    
+    def Total_further_tax_Amount(self):
+        further_tax_amount = (
+            Decimal(self.Total_Val_Excl_Sale_Tax_num()) *
+            Decimal(self.further_Tax_Percentage) /
+            Decimal('100')
+        ).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+        
+        return numberformet(further_tax_amount)
+
+    def Total_further_tax_Amount_num(self):
+        further_tax_amount = (
+            Decimal(self.Total_Val_Excl_Sale_Tax_num()) *
+            Decimal(self.further_Tax_Percentage) /
+            Decimal('100')
+        ).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+
+        return further_tax_amount
+    
     
     def Total_Net_total(self):
-        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num()
+        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num() + self.Total_further_tax_Amount_num()
         return numberformet(net_total) 
     
     def Total_Net_total_num(self):
-        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num()
+        net_total = self.Total_Val_Excl_Sale_Tax_num() + self.Total_Sale_tax_Amount_num() + self.Total_further_tax_Amount_num()
         return net_total
 
 
@@ -5059,7 +5230,7 @@ class SaleInvoiceItem(models.Model):
             stock_In = 0
             stock_out = self.Quantity_Primary
         elif self.inovice.Invoice_Type == "SALE RETURN":
-            stock_In = self.Quantity_Primary 
+            stock_In = self.Quantity_Primary
             stock_out = 0
         else:
             raise ValueError("Error In Invoice Type")
@@ -5092,8 +5263,8 @@ class StockLadger(models.Model):
     voucher_id = models.PositiveIntegerField()
     voucher = GenericForeignKey('voucher_type', 'voucher_id')
     description = models.CharField(max_length=255 , default='' , blank=True , null=True)
-    Stock_In = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
-    Stock_Out = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    Stock_In = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    Stock_Out = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
     date = models.DateField(default=timezone.now)
     Expiry_date = models.DateField(auto_now_add=False ,  default=None , blank=True , null=True)
 
@@ -5102,14 +5273,14 @@ class StockLadger(models.Model):
 
 
     def Stock_in(self):
-        return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_up"> Stock In {self.Stock_In} <i style="margin-left:4px;" class="fa fa-arrow-up" aria-hidden="true"></i></div>') 
+        return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_up"> Stock In {clean_decimal(self.Stock_In)} <i style="margin-left:4px;" class="fa fa-arrow-up" aria-hidden="true"></i></div>') 
     
     def Stock_out(self):
-        return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_down"> Stock Out {self.Stock_Out} <i style="margin-left:4px;" class="fa fa-arrow-down" aria-hidden="true"></i> </div>')
+        return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_down"> Stock Out {clean_decimal(self.Stock_Out)} <i style="margin-left:4px;" class="fa fa-arrow-down" aria-hidden="true"></i> </div>')
         
 
     def __str__(self):
-        return f"{self.item.item_name}: Stock In {self.Stock_In}, Stock Out {self.Stock_Out}"
+        return f"{self.item.item_name}: Stock In {clean_decimal(self.Stock_In)}, Stock Out {clean_decimal(self.Stock_Out)}"
     
 
 
@@ -6223,9 +6394,9 @@ class InternalChallanLineItem(models.Model):
     product_description = models.CharField(default="" , max_length=255 , blank=True , null=True)
     machine_no = models.ForeignKey(MachineMaster, on_delete=models.SET_NULL, default=None, blank=True, null=True)
     lot_no = models.CharField(default="" , max_length=255 , blank=True , null=True)
-    quantity_1 = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    quantity_1 = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
     UOM_1 = models.ForeignKey(Units , related_name='Challan_UOM_Primary', on_delete=models.SET_DEFAULT , default=None , blank=True, null=True)
-    quantity_2 = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+    quantity_2 = models.DecimalField(max_digits=18, decimal_places=3 , default=0.00)
     UOM_2  = models.ForeignKey(Units , related_name='Challan_UOM_Sec', on_delete=models.SET_DEFAULT , default=None , blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -6302,8 +6473,8 @@ class DepartmentStockLadger(models.Model):
     voucher_id = models.PositiveIntegerField()
     voucher = GenericForeignKey('voucher_type', 'voucher_id')
     description = models.CharField(max_length=255 , default='' , blank=True , null=True)
-    Stock_In = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
-    Stock_Out = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    Stock_In = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    Stock_Out = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
     date = models.DateField(default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True) 

@@ -209,7 +209,8 @@ Generate by: {{request.user.username}} <br>
 <th>Disc Amt</th>
 {% comment %} <th>Val Excl</th> {% endcomment %}
 {% comment %} <th>Tax %</th> {% endcomment %}
-<th>Tax Amt</th>
+<th>Sale Tax</th>
+<th>Further Tax</th>
 <th>Net</th>
 </tr>
 
@@ -232,7 +233,8 @@ Generate by: {{request.user.username}} <br>
 <td>{{i.Total_Discount_Amount}}</td>
 {% comment %} <td>{{i.Total_Val_Excl_Sale_Tax}}</td> {% endcomment %}
 {% comment %} <td>{{i.Sale_Tax_Percentage}}</td> {% endcomment %}
-<td>{{i.Total_Sale_tax_Amount}}</td>
+<td>{{i.Sale_Tax_Percentage}}% | {{i.Total_Sale_tax_Amount}}</td>
+<td>{{i.further_Tax_Percentage}}% | {{i.Total_further_tax_Amount}}</td>
 <td>{{i.Total_Net_total}}</td>
 
 </tr>
@@ -258,6 +260,11 @@ Generate by: {{request.user.username}} <br>
 <tr>
     <td>Sale Tax Total</td>
     <td>{{tax_total}}</td>
+</tr>
+
+<tr>
+    <td>Further Tax Total</td>
+    <td>{{further_tax_total}}</td>
 </tr>
 
 </table>

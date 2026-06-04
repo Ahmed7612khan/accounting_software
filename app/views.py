@@ -31,7 +31,7 @@ from app.cron import my_scheduled_job , my_scheduled_job_payment
 
 # Add these imports at the top if not already present
 from django.db.models import Sum, Q, F, Value, DecimalField, Case, When, OuterRef, Subquery
-from decimal import Decimal
+from decimal import Decimal , ROUND_DOWN
 
 from django.template.loader import render_to_string
 from xhtml2pdf import pisa
@@ -1945,6 +1945,7 @@ def calculate_open_account_debit_credit(open_account=None, from_date=None, as_of
     )
 
     if create_opening_for == "All":
+        
         opening_balance = (
             + data['opening_debit']
             - data['opening_credit']
@@ -3568,6 +3569,7 @@ def purchaseinvoice_add(request):
                     due_date = request.POST.get('due_date')
                     invoice_date = request.POST.get('invoice_date')
                     tax_ac_id = request.POST.get('tax_ac_id')
+                    further_tax_ac_id = request.POST.get('further_tax_ac_id')
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days =  float(request.POST.get('credit_days' , 0))
@@ -3583,7 +3585,9 @@ def purchaseinvoice_add(request):
                     qty_sec = request.POST.getlist('qty_sec')
                     rate = request.POST.getlist('rate')
                     discount_percentage = request.POST.getlist('discount_percentage')
+                    discount_amount = request.POST.getlist('disc_amount')
                     sale_tax_per = request.POST.getlist('sale_tax_per')
+                    further_tax_per = request.POST.getlist('further_tax_per')
                     item_expiry = request.POST.getlist('item_expiry')
                     
 
@@ -3608,8 +3612,13 @@ def purchaseinvoice_add(request):
                         messages.error(request , 'Tax A/C Not Found!')
                         return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
                     
+                    try:
+                        get_further_tax_acc = data_filter_user_wise(request , OpenAccount , id=further_tax_ac_id , Status="Active").get(id=further_tax_ac_id , Status="Active")
 
-
+                    except:
+                        messages.error(request , 'Further Tax A/C Not Found!')
+                        return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+                    
                     invoice_created =  PurchaseInvoice.objects.create(
                         user=request.user,
                         branche=get_user.branche,
@@ -3617,6 +3626,7 @@ def purchaseinvoice_add(request):
                         Purchase_Ac=get_purchase,
                         Party=get_party,
                         Purchase_Tax_Ac=get_tax_acc,
+                        Purchase_further_Tax_Ac=get_further_tax_acc,
                         Sale_Tax_type=sale_tax_type,
                         invoice_date=invoice_date,
                         invoice_due_date=due_date,
@@ -3637,16 +3647,25 @@ def purchaseinvoice_add(request):
 
 
 
-                    for st, pd , q1 , q2 , rt , dis , slt , ex in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , item_expiry):
+                    for st, pd , q1 , q2 , rt , dis , slt , ex , damt , ftt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage ,  sale_tax_per , item_expiry , discount_amount , further_tax_per):
                         try:
                             get_item = data_filter_user_wise(request, ProductMaster , id=pd , status="Active").get(id=pd , status="Active")
                             get_store = data_filter_user_wise(request , CompanyUnits , id=st).get(id=st)
                         
-                            iqty = float("{0:.2f}".format(float(q1)))
-                            iqty2 = float("{0:.2f}".format(float(q2)))
-                            irate = float("{0:.2f}".format(float(rt.replace(',' , ''))))
-                            dis_per = float("{0:.2f}".format(float(dis)))
-                            sale_tax_per = float("{0:.3f}".format(float(slt))) 
+                            # iqty = float("{0:.3f}".format(float(q1)))
+                            # iqty2 = float("{0:.3f}".format(float(q2)))
+                            # irate = float("{0:.2f}".format(float(rt.replace(',' , ''))))
+                            # dis_per = float("{0:.2f}".format(float(dis)))
+                            # dis_amt = float("{0:.2f}".format(float(damt)))
+                            # sale_tax_per = float("{0:.3f}".format(float(slt))) 
+
+                            iqty = Decimal(str(q1)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                            iqty2 = Decimal(str(q2)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                            irate = Decimal(str(rt).replace(',', '')).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+                            dis_per = Decimal(str(dis)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+                            dis_amt = Decimal(str(damt)).quantize( Decimal('0.01'),rounding=ROUND_DOWN)
+                            sale_tax_per = Decimal(str(slt)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+                            further_tax_per = Decimal(str(ftt)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
 
                             if get_item.sec_uom:
                                 items_sec_uom = get_item.sec_uom
@@ -3678,10 +3697,13 @@ def purchaseinvoice_add(request):
                                 UOM_Sec=items_sec_uom,
                                 Rate=irate,
                                 Discount_Percentage=dis_per,
+                                Discount_Amount=dis_amt,
                                 Sale_Tax_Percentage=sale_tax_per,
+                                further_Tax_Percentage=further_tax_per,
                                 Expiry_date=ex_formatted_date,
 
                             )
+
 
                             if iqty <= get_item.demand_order:
                                 update_demand_order = float(get_item.demand_order) - float(iqty)
@@ -3775,6 +3797,7 @@ def purchaseinvoice_update(request , id):
                     due_date = request.POST.get('due_date')
                     invoice_date = request.POST.get('invoice_date')
                     tax_ac_id = request.POST.get('tax_ac_id')
+                    further_tax_ac_id = request.POST.get('further_tax_ac_id')
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days = request.POST.get('credit_days' , 0)
@@ -3791,7 +3814,9 @@ def purchaseinvoice_update(request , id):
                     qty_sec = request.POST.getlist('qty_sec')
                     rate = request.POST.getlist('rate')
                     discount_percentage = request.POST.getlist('discount_percentage')
+                    discount_amount = request.POST.getlist('disc_amount')
                     sale_tax_per = request.POST.getlist('sale_tax_per')
+                    further_tax_per = request.POST.getlist('further_tax_per')
                     item_expiry = request.POST.getlist('item_expiry')
 
 
@@ -3814,6 +3839,11 @@ def purchaseinvoice_update(request , id):
                         messages.error(request , 'Tax A/C Not Found!')
                         return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
 
+                    try:
+                        get_further_tax_acc = data_filter_user_wise(request , OpenAccount , id=further_tax_ac_id , Status="Active").get(id=further_tax_ac_id , Status="Active")
+                    except: 
+                        messages.error(request , 'Further Tax A/C Not Found!')
+                        return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
 
                     if attachment:
                         fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
@@ -3826,6 +3856,7 @@ def purchaseinvoice_update(request , id):
                     get_invoice.Purchase_Ac = get_purchase
                     get_invoice.Party = get_party
                     get_invoice.Purchase_Tax_Ac=get_tax_acc
+                    get_invoice.Purchase_further_Tax_Ac=get_further_tax_acc
                     get_invoice.Sale_Tax_type = sale_tax_type
                     get_invoice.invoice_date = invoice_date
                     get_invoice.invoice_due_date = due_date
@@ -3855,23 +3886,31 @@ def purchaseinvoice_update(request , id):
                         )
 
 
-                    for pid , did , st, pd , q1 , q2 , rt , dis , slt , ex in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , item_expiry , fillvalue=None):
+                    for pid , did , st, pd , q1 , q2 , rt , dis , slt , ex , damt , ftt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , item_expiry , discount_amount , further_tax_per , fillvalue=None):
                         
                             try:
                                 get_item = data_filter_user_wise(request, ProductMaster, id=pd , status="Active").get(id=pd , status="Active")
                                 get_store = data_filter_user_wise(request , CompanyUnits , id=st).get(id=st)
 
                                 if pid not in del_row:
-                                    iqty = float("{0:.3f}".format(float(q1)))
-                                    iqty2 = float("{0:.3f}".format(float(q2)))
-                                    irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
-                                    dis_per = float("{0:.3f}".format(float(dis)))
-                                    sale_tax_per = float("{0:.3f}".format(float(slt))) 
+                                    # iqty = float("{0:.3f}".format(float(q1)))
+                                    # iqty2 = float("{0:.3f}".format(float(q2)))
+                                    # irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
+                                    # dis_per = float("{0:.3f}".format(float(dis)))
+                                    # sale_tax_per = float("{0:.3f}".format(float(slt))) 
                                     # gross_amt = float("{0:.2f}".format(float(iqty) * float(irate)))
                                     # dis_amo_num = float("{0:.2f}".format((gross_amt * dis_per) / 100))
                                     # excl_amo_num = float("{0:.2f}".format(gross_amt - dis_amo_num)) 
                                     # sale_tax_amt = float("{0:.2f}".format((excl_amo_num * sale_tax_per) / 100))
                                     # net_amt = float("{0:.2f}".format(excl_amo_num - sale_tax_amt)) 
+
+                                    iqty = Decimal(str(q1)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                                    iqty2 = Decimal(str(q2)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                                    irate = Decimal(str(rt).replace(',', '')).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+                                    dis_per = Decimal(str(dis)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+                                    dis_amt = Decimal(str(damt)).quantize( Decimal('0.01'),rounding=ROUND_DOWN)
+                                    sale_tax_per = Decimal(str(slt)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+                                    further_tax_per = Decimal(str(ftt)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
 
                                     if get_item.sec_uom:
                                         items_sec_uom = get_item.sec_uom
@@ -3912,6 +3951,8 @@ def purchaseinvoice_update(request , id):
                                         'Rate':irate,
                                         'Discount_Percentage':dis_per,
                                         'Sale_Tax_Percentage':sale_tax_per,
+                                        'Discount_Amount':dis_amt,
+                                        'further_Tax_Percentage':further_tax_per,
                                         'Expiry_date':ex_formatted_date
             
 
@@ -3920,7 +3961,10 @@ def purchaseinvoice_update(request , id):
                                     )
 
                                     
-                                    current_demand_order = float(get_item.demand_order) + float(get_old_item.Quantity_Primary)
+                                    if get_old_item:
+                                        current_demand_order = float(get_item.demand_order) + float(get_old_item.Quantity_Primary)
+                                    else:
+                                        current_demand_order = float(get_item.demand_order)
                                     if iqty <= current_demand_order:
                                         update_demand_order = current_demand_order - float(iqty)
                                     else:
@@ -3965,8 +4009,8 @@ def purchaseinvoice_update(request , id):
                                         data_filter_user_wise(request , PurchaseInvoiceItem , id=pid, inovice=get_invoice).delete()
                                     except:
                                         pass
-                                    
-                                    # StockLadger.objects.filter(voucher_id=pid).delete()
+                                        
+                                        # StockLadger.objects.filter(voucher_id=pid).delete()
 
 
                             except Exception as e:
@@ -4040,6 +4084,7 @@ def saleinvoice_add(request):
                     invoice_date = request.POST.get('invoice_date')
 
                     tax_ac_id = request.POST.get('tax_ac_id')
+                    further_tax_ac_id = request.POST.get('further_tax_ac_id')
 
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
@@ -4061,7 +4106,9 @@ def saleinvoice_add(request):
                     qty_sec = request.POST.getlist('qty_sec')
                     rate = request.POST.getlist('rate')
                     discount_percentage = request.POST.getlist('discount_percentage')
+                    discount_amount = request.POST.getlist('disc_amount')
                     sale_tax_per = request.POST.getlist('sale_tax_per')
+                    further_tax_per = request.POST.getlist('further_tax_per')
 
 
                     try: 
@@ -4084,6 +4131,13 @@ def saleinvoice_add(request):
                         messages.error(request , 'Tax A/C Not Found!')
                         return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
                     
+                    try:
+                        get_further_tax_acc = data_filter_user_wise(request , OpenAccount , id=further_tax_ac_id , Status="Active").get(id=further_tax_ac_id , Status="Active")
+
+                    except:
+                        messages.error(request , 'Further Tax A/C Not Found!')
+                        return redirect(f'/app/saleinvoice/add/?invoice_type={invoice_type}')
+
 
                     try:
                         get_destination = Destination.objects.get(id=destination_id)
@@ -4103,6 +4157,7 @@ def saleinvoice_add(request):
                         Sale_Ac=sale_ac_id, 
                         Party=get_party,
                         Sale_Tax_Ac=tax_ac_id,
+                        Sale_further_Tax_Ac=get_further_tax_acc,
                         DELIVERY_RIDER=get_courier,
                         Api_Sp_Type=service_type_id,
                         destination=get_destination,
@@ -4127,16 +4182,24 @@ def saleinvoice_add(request):
 
 
 
-                    for st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per):
+                    for st, pd , q1 , q2 , rt , dis , slt , damt , ftt in itertools.zip_longest(store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , discount_amount , further_tax_per):
                         try:
                             get_item = data_filter_user_wise(request , ProductMaster , id=pd , status="Active").get(id=pd , status="Active")
                             get_store = data_filter_user_wise(request, CompanyUnits , id=st).get(id=st)
                         
-                            iqty = float("{0:.3f}".format(float(q1)))
-                            iqty2 = float("{0:.3f}".format(float(q2)))
-                            irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
-                            dis_per = float("{0:.3f}".format(float(dis)))
-                            sale_tax_per = float("{0:.3f}".format(float(slt))) 
+                            # iqty = float("{0:.3f}".format(float(q1)))
+                            # iqty2 = float("{0:.3f}".format(float(q2)))
+                            # irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
+                            # dis_per = float("{0:.3f}".format(float(dis)))
+                            # sale_tax_per = float("{0:.3f}".format(float(slt))) 
+                            iqty = Decimal(str(q1)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                            iqty2 = Decimal(str(q2)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                            irate = Decimal(str(rt).replace(',', '')).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+                            dis_per = Decimal(str(dis)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+                            dis_amt = Decimal(str(damt)).quantize( Decimal('0.01'),rounding=ROUND_DOWN)
+                            sale_tax_per = Decimal(str(slt)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+                            further_tax_per = Decimal(str(ftt)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+
 
 
                             if get_item.sec_uom:
@@ -4160,8 +4223,9 @@ def saleinvoice_add(request):
                                     UOM_Sec=items_sec_uom,
                                     Rate=irate,
                                     Discount_Percentage=dis_per,
+                                    Discount_Amount=dis_amt,
                                     Sale_Tax_Percentage=sale_tax_per,
-
+                                    further_Tax_Percentage=further_tax_per,
                                 )
 
                                 log_action(
@@ -4250,7 +4314,7 @@ def saleinvoice_update(request , id):
                     invoice_date = request.POST.get('invoice_date')
 
                     tax_ac_id = request.POST.get('tax_ac_id')
-
+                    further_tax_ac_id = request.POST.get('further_tax_ac_id')
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days =  float(request.POST.get('credit_days' , 0))
@@ -4273,7 +4337,9 @@ def saleinvoice_update(request , id):
                     qty_sec = request.POST.getlist('qty_sec')
                     rate = request.POST.getlist('rate')
                     discount_percentage = request.POST.getlist('discount_percentage')
+                    discount_amount = request.POST.getlist('disc_amount')
                     sale_tax_per = request.POST.getlist('sale_tax_per')
+                    further_tax_per = request.POST.getlist('further_tax_per')
 
 
                     try:
@@ -4295,6 +4361,13 @@ def saleinvoice_update(request , id):
                         messages.error(request , 'Tax A/C Not Found!')
                         return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
                     
+                    try:
+                        get_further_tax_acc = data_filter_user_wise(request , OpenAccount , id=further_tax_ac_id , Status="Active").get(id=further_tax_ac_id , Status="Active")
+                    except: 
+                        messages.error(request , 'Further Tax A/C Not Found!')
+                        return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
+
+                        
                     
                     if attachment:
                         fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
@@ -4317,6 +4390,7 @@ def saleinvoice_update(request , id):
 
                     get_invoice.Sale_Ac = sale_ac_id
                     get_invoice.Sale_Tax_Ac = tax_ac_id
+                    get_invoice.Sale_further_Tax_Ac=get_further_tax_acc
                     get_invoice.Party = get_party
                     get_invoice.DELIVERY_RIDER = get_courier
                     get_invoice.Api_Sp_Type = service_type_id
@@ -4351,18 +4425,26 @@ def saleinvoice_update(request , id):
                         )
 
 
-                    for pid , did , st, pd , q1 , q2 , rt , dis , slt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , fillvalue=None):
+                    for pid , did , st, pd , q1 , q2 , rt , dis , slt , damt , ftt in itertools.zip_longest(productitem_id , del_row , store_name , product , qty_pri , qty_sec , rate , discount_percentage , sale_tax_per , discount_amount , further_tax_per ,  fillvalue=None):
                         
                             try:
                                 get_item = data_filter_user_wise(request, ProductMaster , id=pd , status="Active").get(id=pd , status="Active")
                                 get_store = data_filter_user_wise(request, CompanyUnits , id=st).get(id=st)
 
                                 if pid not in del_row:
-                                    iqty = float("{0:.3f}".format(float(q1)))
-                                    iqty2 = float("{0:.3f}".format(float(q2)))
-                                    irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
-                                    dis_per = float("{0:.3f}".format(float(dis)))
-                                    sale_tax_per = float("{0:.3f}".format(float(slt))) 
+                                    # iqty = float("{0:.3f}".format(float(q1)))
+                                    # iqty2 = float("{0:.3f}".format(float(q2)))
+                                    # irate = float("{0:.3f}".format(float(rt.replace(',' , ''))))
+                                    # dis_per = float("{0:.3f}".format(float(dis)))
+                                    # sale_tax_per = float("{0:.3f}".format(float(slt))) 
+
+                                    iqty = Decimal(str(q1)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                                    iqty2 = Decimal(str(q2)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                                    irate = Decimal(str(rt).replace(',', '')).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+                                    dis_per = Decimal(str(dis)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+                                    dis_amt = Decimal(str(damt)).quantize( Decimal('0.01'),rounding=ROUND_DOWN)
+                                    sale_tax_per = Decimal(str(slt)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
+                                    further_tax_per = Decimal(str(ftt)).quantize(Decimal('0.01'),rounding=ROUND_DOWN)
 
                                     if get_item.sec_uom:
                                         items_sec_uom = get_item.sec_uom
@@ -4407,6 +4489,8 @@ def saleinvoice_update(request , id):
                                             'UOM_Sec':items_sec_uom,
                                             'Rate':irate,
                                             'Discount_Percentage':dis_per,
+                                            'Discount_Amount':dis_amt,
+                                            'further_Tax_Percentage':further_tax_per,
                                             'Sale_Tax_Percentage':sale_tax_per,
 
                                             }
@@ -4577,8 +4661,10 @@ def internal_challan_add(request):
                         else:
                             get_machine = None
 
-                        iqty = float("{0:.3f}".format(float(q1)))
-                        iqty2 = float("{0:.3f}".format(float(q2)))
+                        iqty = Decimal(str(q1)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                        iqty2 = Decimal(str(q2)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+
+
 
                         items_sec_uom = get_item.sec_uom if get_item.sec_uom else None
 
@@ -4745,8 +4831,8 @@ def internal_challan_update(request, pk):
                                 else:
                                     get_machine = None
 
-                                iqty = float("{0:.3f}".format(float(q1 or 0)))
-                                iqty2 = float("{0:.3f}".format(float(q2 or 0)))
+                                iqty = Decimal(str(q1)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
+                                iqty2 = Decimal(str(q2)).quantize(Decimal('0.001'), rounding=ROUND_DOWN)
                                 items_sec_uom = get_item.sec_uom if get_item.sec_uom else None
 
                                 # Check if this is an existing item or new item
@@ -5944,8 +6030,8 @@ def print_invoice_pdf(request, pk , inv_type):
         "gross_total": invoice.Total_Get()['invoice_Gross_total'],
         "disc_total": invoice.Total_Get()['invoice_Discount_Amount_Total'],
         "tax_total": invoice.Total_Get()['invoice_Sale_Tax_Amount_Total'],
+        "further_tax_total": invoice.Total_Get()['invoice_further_Tax_Amount_Total'],
         "net_total": invoice.Total_Get()['invoice_Net_Total'],
-
         'inv_obj_type':inv_type
     }
 
@@ -8912,3 +8998,40 @@ def _export_pdf(rows, company, expiry_from, expiry_to):
 
     doc.build(story)
     return response
+
+
+
+def invoice_ledger_view(request):
+    get_all_purchases = data_filter_user_wise(request, PurchaseInvoice)
+    get_all_sales = data_filter_user_wise(request, SaleInvoice)
+
+    purchase_ledger_entries = []
+    sale_ledger_entries = []
+
+    for instance in get_all_purchases:
+        purchase_ct = ContentType.objects.get_for_model(PurchaseInvoice)
+        single_invoice_entries = []
+        je_obj  = JournalEntry.objects.filter(voucher_type=purchase_ct, voucher_id=instance.id)
+        for i in je_obj:
+            single_invoice_entries.append({"id": i.id, "account": i.account.Account_Name if i.account else '—', "debit": i.debit, "credit": i.credit})
+
+        purchase_ledger_entries.append(
+            {'instance': instance, "details":{'gross_total': instance.Total_Get()['invoice_Gross_total'], 'tax_total': instance.Total_Get()['invoice_Sale_Tax_Amount_Total'], 'net_total': instance.Total_Get()['invoice_Net_Total']} , "entries": single_invoice_entries}
+        )
+
+    for instance in get_all_sales:
+        sale_ct = ContentType.objects.get_for_model(SaleInvoice)
+        single_invoice_entries = []
+        je_obj = JournalEntry.objects.filter(voucher_type=sale_ct, voucher_id=instance.id)
+        for i in je_obj:
+            single_invoice_entries.append({"id": i.id, "account": i.account.Account_Name if i.account else '—', "debit": i.debit, "credit": i.credit})
+        sale_ledger_entries.append(
+            {'instance': instance, "details":{'gross_total': instance.Total_Get()['invoice_Gross_total'], 'tax_total': instance.Total_Get()['invoice_Sale_Tax_Amount_Total'], 'net_total': instance.Total_Get()['invoice_Net_Total']} , "entries": single_invoice_entries}
+        )
+
+    context = {
+        "purchase_ledger_entries": purchase_ledger_entries, 
+        "sale_ledger_entries": sale_ledger_entries,
+    }
+
+    return JsonResponse(str(context), safe=False)

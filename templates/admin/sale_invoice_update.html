@@ -188,17 +188,26 @@
                     </option>
                   </select>
                 </div>
+
+
+                <div class="invoice_number_input">
+                  <label for="">Further Tax A/C:</label>
+                  <select name="further_tax_ac_id" id="further_tax_select" required>
+                 
+                    {% for i in all_further_Tax_Ac %}
+                    <option value="{{i.id}}" {% if get_invoice.Sale_further_Tax_Ac.id == i.id %} selected {% endif %}> 
+                      {{i.Account_Name}} | {{i.Code}}
+                    </option>
+                    {% endfor %}
+                  </select>
+                </div>
+
                 <div class="sale_tax_type">
                   <label for="">Credit Days</label>
                   <input type="number" id="party_credits_day" name="credit_days" value="{{get_invoice.Credit_days}}">
                 </div>
 
 
-                <div class="Terms">
-                  <label for="">Terms</label>
-                  <input type="number" id="party_payment_trem" name="Terms" value="{{get_invoice.Terms}}"/>
-                </div>
-              
 
 
               </div>
@@ -259,10 +268,19 @@
             
             <div class="left_side_reseller_detail">
               <div class="details" style="display: flex;">
+
                 <div class="Comments">
                   <label for="">Comments</label>
                   <input type="text" name="Comments" value="{{get_invoice.Comments}}" />
                 </div>
+
+                
+                <div class="Terms">
+                  <label for="">Terms</label>
+                  <input type="number" id="party_payment_trem" name="Terms" value="{{get_invoice.Terms}}"/>
+                </div>
+              
+
               </div>
             </div>
 
@@ -295,7 +313,9 @@
                       <th>Discount Amount (-)</th>
                       <th>Val Excl Sale Tax</th>
                       <th>Sale Tax (%)</th>
-                      <th>Sale Tax Amount (+)</th>
+                      <th>Sale Tax Amt (+)</th>
+                      <th>Further Tax (%)</th>
+                      <th>Further Tax Amt (+)</th>
                       <th>Net Total</th>
                       
                     </tr>
@@ -340,7 +360,7 @@
 
                       <td>
                         <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="{{i.Quantity_Primary}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}" data-oldstock="{{i.Quantity_Primary}}" data-prodid="{{i.Product.id}}"  pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}"  step="any">
+                          <input type="number" class="qty_pri_change common_inp_change" value="{{i.Quantity_Primary|floatformat:-3}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}" data-oldstock="{{i.Quantity_Primary|floatformat:-3}}" data-prodid="{{i.Product.id}}"  pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}"  step="any">
                         </div>
                       </td>
 
@@ -354,7 +374,7 @@
                       <td>
                         <div class="qty_td">
                           <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_{{forloop.counter}}"
-                            value="{{i.Quantity_Sec}}"  pattern="^\d*(\.\d{0,3})?$"  data-rowid="{{forloop.counter}}"  step="any"/>
+                            value="{{i.Quantity_Sec|floatformat:-3}}"  pattern="^\d*(\.\d{0,3})?$"  data-rowid="{{forloop.counter}}"  step="any"/>
                         </div>
                       </td>
 
@@ -388,13 +408,13 @@
                       <td>
                         <div class="item_total_td">
                           <input type="number" class="item_total_td_inp discount_percentage_change common_inp_change"
-                            name="discount_percentage"  data-rowid="{{forloop.counter}}" id="discount_percentage_id_{{forloop.counter}}"  min="0" value="{{i.Discount_Percentage}}" placeholder="0%" pattern="^\d*(\.\d{0,3})?$"  />
+                            name="discount_percentage"  data-rowid="{{forloop.counter}}" id="discount_percentage_id_{{forloop.counter}}"  min="0" value="{{i.Discount_Percentage|floatformat:-2}}" placeholder="0%" pattern="^\d*(\.\d{0,2})?$" step="any" />
                         </div>
                       </td>
                       <td>
                         <div class="item_total_td">
-                          <input type="text" data-rowid="{{forloop.counter}}" readonly  class="item_total_td_inp disc_amount_change"
-                            name="disc_amount" id="disc_amount_id_{{forloop.counter}}" value="{{i.Total_Discount_Amount}}" />
+                          <input type="number" data-rowid="{{forloop.counter}}"  class="item_total_td_inp disc_amount_change common_inp_change"
+                            name="disc_amount" id="disc_amount_id_{{forloop.counter}}" value="{{i.Total_Discount_Amount|floatformat:-2}}" min="0" step="any" pattern="^\d*(\.\d{0,2})?$"/>
                         </div>
                       </td>
                       <td>
@@ -406,7 +426,7 @@
                       <td>
                         <div class="item_total_td">
                           <input type="number" data-rowid="{{forloop.counter}}" class="item_total_td_inp sale_tax_per_change common_inp_change"
-                            name="sale_tax_per" id="sale_tax_per_id_{{forloop.counter}}" placeholder="0%" pattern="^\d*(\.\d{0,3})?$"  min="0" value="{{i.Sale_Tax_Percentage}}"/>
+                            name="sale_tax_per" id="sale_tax_per_id_{{forloop.counter}}" placeholder="0%" pattern="^\d*(\.\d{0,2})?$"  min="0" value="{{i.Sale_Tax_Percentage|floatformat:-2}}" step="any"/>
                         </div>
                       </td>
                       <td>
@@ -415,6 +435,21 @@
                             name="sale_tax_amount" id="sale_tax_amo_id_{{forloop.counter}}" value="{{i.Total_Sale_tax_Amount}}" readonly />
                         </div>
                       </td>
+
+
+                       <td>
+                        <div class="item_total_td">
+                          <input type="number" data-rowid="{{forloop.counter}}" class="item_total_td_inp further_tax_per_change common_inp_change"
+                            name="further_tax_per" id="further_tax_per_id_{{forloop.counter}}" placeholder="0%" pattern="^\d*(\.\d{0,2})?$"  min="0" value="{{i.further_Tax_Percentage|floatformat:-2}}" step="any"/>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="item_total_td">
+                          <input type="text" min="0"  data-rowid="{{forloop.counter}}" class="item_total_td_inp further_tax_amount_change"
+                            name="further_tax_amount" id="further_tax_amount_id_{{forloop.counter}}" value="{{i.Total_further_tax_Amount}}" readonly />
+                        </div>
+                      </td>
+
                       <td>
                         <div class="item_total_td">
                           <input type="text" readonly  data-rowid="{{forloop.counter}}" class="item_total_td_inp"
@@ -665,18 +700,20 @@ let add_more_table = `
                         name="gross_amount"  data-rowid="${length + 1}" id="gross_amount_id_${length + 1}" value="0" />
                     </div>
                   </td>
+                 
                   <td>
                     <div class="item_total_td">
                       <input type="number" class="item_total_td_inp discount_percentage_change common_inp_change"
-                        name="discount_percentage"  data-rowid="${length + 1}" id="discount_percentage_id_${length + 1}"  min="0" value="0" pattern="^\\d*(\\.\\d{0,3})?$"  placeholder="0%" />
+                        name="discount_percentage"  data-rowid="${length + 1}" id="discount_percentage_id_${length + 1}"  min="0" value="0" pattern="^\\d*(\\.\\d{0,2})?$"  placeholder="0%" step="any"/>
                     </div>
                   </td>
                   <td>
                     <div class="item_total_td">
-                      <input type="text" data-rowid="${length + 1}" readonly  class="item_total_td_inp disc_amount_change"
-                        name="disc_amount" id="disc_amount_id_${length + 1}" value="0" />
+                      <input type="number" data-rowid="${length + 1}"  class="item_total_td_inp disc_amount_change common_inp_change"
+                        name="disc_amount" id="disc_amount_id_${length + 1}" value="0" min="0" pattern="^\\d*(\\.\\d{0,2})?$" step="any" />
                     </div>
                   </td>
+                  
                   <td>
                     <div class="item_total_td">
                       <input type="text" data-rowid="${length + 1}" class="item_total_td_inp"
@@ -695,6 +732,22 @@ let add_more_table = `
                         name="sale_tax_amount" id="sale_tax_amo_id_${length + 1}" value="0" readonly />
                     </div>
                   </td>
+
+
+                  <td>
+                    <div class="item_total_td">
+                      <input type="number" data-rowid="${length + 1}" class="item_total_td_inp further_tax_per_change common_inp_change"
+                        name="further_tax_per" id="further_tax_per_id_${length + 1}" placeholder="0%" pattern="^\\d*(\\.\\d{0,2})?$"   min="0" value="0" step="any"/>
+                    </div>
+                  </td>
+                  
+                  <td>
+                    <div class="item_total_td">
+                      <input type="text" min="0"  data-rowid="${length + 1}" class="item_total_td_inp further_tax_amount_change"
+                        name="further_tax_amount" id="further_tax_amount_id_${length + 1}" value="0" readonly />
+                    </div>
+                  </td>
+
                   <td>
                     <div class="item_total_td">
                       <input type="text" readonly  data-rowid="${length + 1}" class="item_total_td_inp"

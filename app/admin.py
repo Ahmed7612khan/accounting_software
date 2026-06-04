@@ -99,7 +99,7 @@ def export_all_to_excel(modeladmin, request, queryset):
     ws.append(headers)
 
     # Fetch **all objects**, ignoring queryset
-    all_data = model.objects.all()
+    all_data = data_filter_user_wise(request, model)
 
     for obj in all_data:
         row = []
@@ -2077,6 +2077,11 @@ custom_admin_site.register(ProductMaster , ProductMasterAdmin)
 
 
 
+def resave_entries(modeladmin, request, queryset):
+    for obj in queryset:
+        print(obj , 'resaved...')
+        obj.save()
+resave_entries.short_description = "Resave selected entries"
 
 class PurchaseInvoiceAdmin(admin.ModelAdmin):
 
@@ -2086,7 +2091,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
 
     add_form_template = 'admin/purchase_invoice.html'
     change_form_template = 'admin/purchase_invoice_update.html'
-
+    actions = [resave_entries]
 
     def get_queryset(self, request):
         qs = super(PurchaseInvoiceAdmin, self).get_queryset(request)
@@ -2113,6 +2118,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Vendor" , Status="Active")
         all_purchase_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Purchase" , Status="Active")
         all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
+        all_further_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Further_Tax" , Status="Active")
             
        
         get_invoice_type = request.GET.get("invoice_type" , '')
@@ -2131,7 +2137,8 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
             "all_vendors":all_vendors,
             "all_purchase_Ac":all_purchase_Ac,
             "invoice_number":invoice_number,
-            "get_invoice_type":get_invoice_type
+            "get_invoice_type":get_invoice_type,
+            "all_further_Tax_Ac":all_further_Tax_Ac
            
         }
         return super(PurchaseInvoiceAdmin , self).add_view(request, form_url, extra_context)
@@ -2150,6 +2157,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Vendor" , Status="Active")
         all_purchase_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Purchase" , Status="Active")
         all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
+        all_further_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Further_Tax" , Status="Active")
         
 
         invoice_number = get_invoice.Voucher_Number
@@ -2163,7 +2171,8 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
             "all_purchase_Ac":all_purchase_Ac,
             "invoice_number":invoice_number,
             'get_invoice':get_invoice,
-            'object_id':object_id
+            'object_id':object_id,
+            "all_further_Tax_Ac":all_further_Tax_Ac
             # "get_invoice_type":get_invoice_type
            
         }
@@ -2300,7 +2309,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
     add_form_template = 'admin/sale_invoice.html'
     change_form_template = 'admin/sale_invoice_update.html'
 
-    actions  = [custom_action_with_modal , custom_action_with_modal_label  , export_all_to_excel , export_to_excel ]
+    actions  = [custom_action_with_modal , custom_action_with_modal_label  , export_all_to_excel , export_to_excel , resave_entries ]
 
 
     def get_queryset(self, request):
@@ -2338,6 +2347,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Customer" , Status="Active")
         all_sale_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Sale" , Status="Active")
         all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
+        all_further_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Further_Tax" , Status="Active")
 
         all_desti =  Destination.objects.filter(Status="Active")
         all_courier = CourierServiceProvider.objects.filter(Status="Active")
@@ -2363,7 +2373,8 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
             'all_tax_Ac':all_tax_Ac,
             "all_courier":all_courier,
             "all_desti":all_desti,
-            "all_service_list":all_service_list
+            "all_service_list":all_service_list,
+            "all_further_Tax_Ac":all_further_Tax_Ac
 
            
         }
@@ -2387,7 +2398,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
         all_desti =  Destination.objects.filter(Status="Active")
         all_courier = CourierServiceProvider.objects.filter(Status="Active")
         all_service_list = API_SHIPMENT_TYPE
-
+        all_further_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Further_Tax" , Status="Active")
         invoice_number = get_invoice.Voucher_Number
         
         
@@ -2402,7 +2413,8 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
             'all_sale_Ac':all_sale_Ac,
             "all_courier":all_courier,
             "all_desti":all_desti,
-            "all_service_list":all_service_list
+            "all_service_list":all_service_list,
+            "all_further_Tax_Ac":all_further_Tax_Ac
             # "get_invoice_type":get_invoice_type
            
         }

@@ -44,7 +44,7 @@ def store_stock_report(request ,as_of_date=None, branch=None, category=None , se
     )
 
     stock_map = {
-        (row["item_id"], row["Store_id"]): round(row["stock"] , 2) 
+        (row["item_id"], row["Store_id"]): round(row["stock"] , 3) 
         for row in stock_qs
     }
 
@@ -81,9 +81,9 @@ def store_stock_report(request ,as_of_date=None, branch=None, category=None , se
 
         product_opening  = UnitListProductMaster.objects.filter(product_master=product).aggregate(total_opening=Sum('Opening_Balance_1'))['total_opening'] or 0
         overall_total['opening'] += product_opening
-        overall_total['qty_in_hand'] += round(row_total + product_opening , 2)
+        overall_total['qty_in_hand'] += round(row_total + product_opening , 3)
         report[category_name]["totals"]['cate_opening'] += product_opening
-        report[category_name]["totals"]['cate_qty_in_hand'] += round(row_total + product_opening , 2) 
+        report[category_name]["totals"]['cate_qty_in_hand'] += round(row_total + product_opening , 3) 
         
         report[category_name]["products"].append({
             "code": product.Code,
@@ -91,7 +91,7 @@ def store_stock_report(request ,as_of_date=None, branch=None, category=None , se
             "uom": product.pri_uom.unit_value,
             'opening': product_opening,
             "stores": store_values,
-            "total": round(row_total + product_opening, 2),
+            "total": round(row_total + product_opening, 3),
             'item_restock': product.re_order_level,
      
             

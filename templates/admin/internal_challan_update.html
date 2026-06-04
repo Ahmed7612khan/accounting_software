@@ -177,7 +177,7 @@
                                             </td>
                                             <td>
                                                 <div class="size_td">
-                                                    <input type="number" class="qty_pri_change common_inp_change" value="{{item.quantity_1}}" min="0" name="qty_pri" data-oldstock="{{item.quantity_1}}"  data-prodid="{{item.product.id}}"  id="qty_pri_id_{{forloop.counter}}" pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}" step="any">
+                                                    <input type="number" class="qty_pri_change common_inp_change" value="{{item.quantity_1|floatformat:-3}}" min="0" name="qty_pri" data-oldstock="{{item.quantity_1|floatformat:-3}}"  data-prodid="{{item.product.id}}"  id="qty_pri_id_{{forloop.counter}}" pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}" step="any">
                                                 </div>
                                             </td>
                                             <td>
@@ -187,7 +187,7 @@
                                             </td>
                                             <td>
                                                 <div class="qty_td">
-                                                    <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_{{forloop.counter}}" value="{{item.quantity_2}}" pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}" step="any">
+                                                    <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_{{forloop.counter}}" value="{{item.quantity_2|floatformat:-3}}" pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}" step="any">
                                                 </div>
                                             </td>
                                             <td>

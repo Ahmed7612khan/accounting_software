@@ -530,22 +530,22 @@
   </div>
   <div class="summary-card amber">
     <div class="label">Grand Opening</div>
-    <div class="value">{{ grand_opening|floatformat:0|intcomma  }}</div>
+    <div class="value">{{ grand_opening|floatformat:2|intcomma  }}</div>
     <i class="fa fa-hourglass-start icon"></i>
   </div>
   <div class="summary-card green">
     <div class="label">Total Stock In</div>
-    <div class="value">{{ grand_in|floatformat:0|intcomma  }}</div>
+    <div class="value">{{ grand_in|floatformat:2|intcomma  }}</div>
     <i class="fa fa-arrow-down icon"></i>
   </div>
   <div class="summary-card red">
     <div class="label">Total Stock Out</div>
-    <div class="value">{{ grand_out|floatformat:0|intcomma  }}</div>
+    <div class="value">{{ grand_out|floatformat:2|intcomma  }}</div>
     <i class="fa fa-arrow-up icon"></i>
   </div>
   <div class="summary-card navy">
     <div class="label">Grand Closing</div>
-    <div class="value">{{ grand_closing|floatformat:0|intcomma }}</div>
+    <div class="value">{{ grand_closing|floatformat:2|intcomma }}</div>
     <i class="fa fa-balance-scale icon"></i>
   </div>
 </div>
@@ -568,19 +568,19 @@
       <div class="product-header-right">
         <div class="product-stat">
           <div class="stat-label">Opening</div>
-          <div class="stat-value">{{ item.opening|floatformat:2|intcomma  }}</div>
+          <div class="stat-value">{{ item.opening|floatformat:-3|intcomma  }}</div>
         </div>
         <div class="product-stat">
           <div class="stat-label">Stock In</div>
-          <div class="stat-value green">+{{ item.total_in|floatformat:2|intcomma  }}</div>
+          <div class="stat-value green">+{{ item.total_in|floatformat:-3|intcomma  }}</div>
         </div>
         <div class="product-stat">
           <div class="stat-label">Stock Out</div>
-          <div class="stat-value red">-{{ item.total_out|floatformat:2 }}</div>
+          <div class="stat-value red">-{{ item.total_out|floatformat:-3|intcomma  }}</div>
         </div>
         <div class="product-stat">
           <div class="stat-label">Closing</div>
-          <div class="stat-value">{{ item.closing|floatformat:2|intcomma  }}</div>
+          <div class="stat-value">{{ item.closing|floatformat:-3|intcomma  }}</div>
         </div>
         <i class="fa fa-chevron-up" style="margin-left:8px;opacity:.7;transition:.2s;"></i>
       </div>
@@ -612,7 +612,7 @@
             </td>
             <td class="right num"></td>
             <td class="right num"></td>
-            <td class="right num num-bal">{{ item.opening|floatformat:2|intcomma  }}</td>
+            <td class="right num num-bal">{{ item.opening|floatformat:-2|intcomma  }}</td>
           </tr>
 
           <!-- Ledger Rows -->
@@ -659,12 +659,12 @@
               {{ row.description|default:"—" }}
             </td>
             <td class="right num {% if row.stock_in %}num-in{% else %}num-zero{% endif %}">
-              {% if row.stock_in %}{{ row.stock_in|floatformat:2|intcomma  }}{% else %}—{% endif %}
+              {% if row.stock_in %}{{ row.stock_in|floatformat:-3|intcomma  }}{% else %}—{% endif %}
             </td>
             <td class="right num {% if row.stock_out %}num-out{% else %}num-zero{% endif %}">
-              {% if row.stock_out %}{{ row.stock_out|floatformat:2|intcomma  }}{% else %}—{% endif %}
+              {% if row.stock_out %}{{ row.stock_out|floatformat:-3|intcomma  }}{% else %}—{% endif %}
             </td>
-            <td class="right num num-bal">{{ row.balance|floatformat:2 }}</td>
+            <td class="right num num-bal">{{ row.balance|floatformat:-3|intcomma  }}</td>
           </tr>
           {% endfor %}
 
@@ -674,9 +674,9 @@
               <i class="fa fa-sigma" style="margin-right:6px;opacity:.7;"></i>
               Total — {{ item.product.item_name }}
             </td>
-            <td class="right num">{{ item.total_in|floatformat:2|intcomma  }}</td>
-            <td class="right num">{{ item.total_out|floatformat:2|intcomma  }}</td>
-            <td class="right num" style="font-size:.92rem;">{{ item.closing|floatformat:2|intcomma  }}</td>
+            <td class="right num">{{ item.total_in|floatformat:-3|intcomma  }}</td>
+            <td class="right num">{{ item.total_out|floatformat:-3|intcomma  }}</td>
+            <td class="right num" style="font-size:.92rem;">{{ item.closing|floatformat:-3|intcomma  }}</td>
           </tr>
 
         </tbody>
@@ -691,19 +691,19 @@
     <div class="grand-total-numbers">
       <div class="grand-num">
         <div class="label">Opening Balance</div>
-        <div class="value">{{ grand_opening|floatformat:2|intcomma  }}</div>
+        <div class="value">{{ grand_opening|floatformat:-3|intcomma  }}</div>
       </div>
       <div class="grand-num in">
         <div class="label">Total Stock In</div>
-        <div class="value">{{ grand_in|floatformat:2|intcomma  }}</div>
+        <div class="value">{{ grand_in|floatformat:-3|intcomma  }}</div>
       </div>
       <div class="grand-num out">
         <div class="label">Total Stock Out</div>
-        <div class="value">{{ grand_out|floatformat:2|intcomma  }}</div>
+        <div class="value">{{ grand_out|floatformat:-3|intcomma  }}</div>
       </div>
       <div class="grand-num close">
         <div class="label">Grand Closing Balance</div>
-        <div class="value">{{ grand_closing|floatformat:2|intcomma  }}</div>
+        <div class="value">{{ grand_closing|floatformat:-3|intcomma  }}</div>
       </div>
     </div>
   </div>

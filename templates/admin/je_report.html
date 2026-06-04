@@ -265,18 +265,18 @@
                                     <td style=" background: #aa3b2c;color: white;">{% if a.opening < 0 %}{{a.opening}}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="{{a.opening}}">{% else %}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="0">{% endif %}</td> -->
                                    
                             
-                                    <td class="open_bal_first" style="background: #004e83;color: white;">{{a.opening}} <input type="hidden"  id="account_opening_bal" value="{{a.opening}}"></td>
+                                    <td class="open_bal_first" style="background: #c4e8ff;color: rgb(0, 0, 0);">{{a.opening}} <input type="hidden"  id="account_opening_bal" value="{{a.opening}}"></td>
                                 </tr>
                                 {% for i in a.je_data %}
                               
                                     <tr>
-                                        <td style="background: #89d4d1;color: black;">{{i.created_at.date}}</td>
+                                        <td style="background: #c1fffe29;color: black;">{{i.created_at.date}}</td>
                                         <td>{{i.Voucher_No}}</td>
                                         <td>{{i.party_account }}</td>
                                         <td>{{i.description}}</td>
-                                        <td style="background: #88b84e;color: #ffffff;">{{currency}}{{i.DEBIT_TEXT}}<input type="hidden" class="all_debit_for_acc_id_{{a.id}}" value="{{i.debit}}"></td>
-                                        <td style=" background: #aa3b2c;color: white; ">{{currency}}{{i.CREDIT_TEXT}}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="{{i.credit}}"></td>
-                                        <td style="background: #004e83;color: white; "><div id="text_signle_row_bal_id_{{i.id}}" class="all_bal_for_acc_id_{{a.id}}"></div><input type="hidden" id="inp_signle_row_bal_id_{{i.id}}"  class="inp_all_bal_for_acc_id_{{a.id}}" ></td>
+                                        <td style="background: #88b84e29;color: #000000;">{{currency}}{{i.DEBIT_TEXT}}<input type="hidden" class="all_debit_for_acc_id_{{a.id}}" value="{{i.debit}}"></td>
+                                        <td style=" background: #aa3b2c4d;color: rgb(0, 0, 0); ">{{currency}}{{i.CREDIT_TEXT}}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="{{i.credit}}"></td>
+                                        <td style="background: #004e8354;color: rgb(0, 0, 0); "><div id="text_signle_row_bal_id_{{i.id}}" class="all_bal_for_acc_id_{{a.id}}"></div><input type="hidden" id="inp_signle_row_bal_id_{{i.id}}"  class="inp_all_bal_for_acc_id_{{a.id}}" ></td>
                                     </tr>
                                
                                 {% endfor %}
