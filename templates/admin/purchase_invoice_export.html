@@ -224,7 +224,7 @@ Generate by: {{request.user.username}} <br>
 
 <!-- <td>{{i.Store}}</td> -->
 <td>{{i.Product.Code}} | {{i.Product.item_name}}</td>
-<td>{{i.Quantity_Primary}} {{i.UOM_Primary}}</td>
+<td>{{i.Quantity_Primary|floatformat:-3}} {{i.UOM_Primary}}</td>
 {% comment %} <td>{{i.Quantity_Sec}}</td>
 <td>{{i.UOM_Sec}}</td> {% endcomment %}
 <td>{{i.Rate|intcomma}}</td>
@@ -266,6 +266,13 @@ Generate by: {{request.user.username}} <br>
     <td>Further Tax Total</td>
     <td>{{further_tax_total}}</td>
 </tr>
+
+{% if main_invoice.Party.Tax_236H == True or main_invoice.Party.Tax_236G == True %}
+<tr>
+    <td>Additional Tax {{main_invoice.Advance_Tax_236_percentage}}% {% if main_invoice.Party.Tax_236H == True %} (236H){% elif main_invoice.Party.Tax_236G == True %}(236G){% endif %} </td>
+    <td>{{sum_with_236_tax_amount}}</td>
+</tr>
+{% endif %}
 
 </table>
 

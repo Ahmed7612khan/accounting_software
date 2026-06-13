@@ -3570,6 +3570,8 @@ def purchaseinvoice_add(request):
                     invoice_date = request.POST.get('invoice_date')
                     tax_ac_id = request.POST.get('tax_ac_id')
                     further_tax_ac_id = request.POST.get('further_tax_ac_id')
+                    advance_tax_ac_id = request.POST.get('advance_tax_ac_id')
+                    advance_tax_ac_percentage = request.POST.get('advance_tax_ac_percentage')
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days =  float(request.POST.get('credit_days' , 0))
@@ -3618,7 +3620,18 @@ def purchaseinvoice_add(request):
                     except:
                         messages.error(request , 'Further Tax A/C Not Found!')
                         return redirect(f'/app/purchaseinvoice/add/?invoice_type={invoice_type}')
+
+                    try:
+                        get_advance_tax_acc = data_filter_user_wise(request , OpenAccount , id=advance_tax_ac_id , Status="Active").get(id=advance_tax_ac_id , Status="Active")
+                    except:
+                        get_advance_tax_acc = None
+
                     
+                    adv_tax_per_decimal = Decimal(str(advance_tax_ac_percentage)).quantize(
+                        Decimal('0.0'),
+                        rounding=ROUND_DOWN
+                    )
+
                     invoice_created =  PurchaseInvoice.objects.create(
                         user=request.user,
                         branche=get_user.branche,
@@ -3627,6 +3640,7 @@ def purchaseinvoice_add(request):
                         Party=get_party,
                         Purchase_Tax_Ac=get_tax_acc,
                         Purchase_further_Tax_Ac=get_further_tax_acc,
+                        Purchase_Advance_Tax_Ac=get_advance_tax_acc,
                         Sale_Tax_type=sale_tax_type,
                         invoice_date=invoice_date,
                         invoice_due_date=due_date,
@@ -3634,6 +3648,7 @@ def purchaseinvoice_add(request):
                         Credit_days=round(credit_days , 0),
                         Terms=round(Terms, 0),
                         Invoice_Type=auto_invoice_type,
+                        Advance_Tax_236_percentage=adv_tax_per_decimal,
                         Comments=Comments,
                         Attachment=attachment
                     )
@@ -3798,6 +3813,8 @@ def purchaseinvoice_update(request , id):
                     invoice_date = request.POST.get('invoice_date')
                     tax_ac_id = request.POST.get('tax_ac_id')
                     further_tax_ac_id = request.POST.get('further_tax_ac_id')
+                    advance_tax_ac_id = request.POST.get('advance_tax_ac_id')
+                    advance_tax_ac_percentage = request.POST.get('advance_tax_ac_percentage')
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days = request.POST.get('credit_days' , 0)
@@ -3845,6 +3862,13 @@ def purchaseinvoice_update(request , id):
                         messages.error(request , 'Further Tax A/C Not Found!')
                         return redirect(f'/app/purchaseinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
 
+
+                    try:
+                        get_advance_tax_acc = data_filter_user_wise(request , OpenAccount , id=advance_tax_ac_id , Status="Active").get(id=advance_tax_ac_id , Status="Active")
+                    except:
+                        get_advance_tax_acc = None
+
+
                     if attachment:
                         fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
                         filename = fss.save(attachment.name,attachment)
@@ -3852,11 +3876,17 @@ def purchaseinvoice_update(request , id):
                     else:
                         attachment = get_invoice.Attachment
 
+                    adv_tax_per_decimal = Decimal(str(advance_tax_ac_percentage)).quantize(
+                        Decimal('0.0'),
+                        rounding=ROUND_DOWN
+                    )
 
+                    
                     get_invoice.Purchase_Ac = get_purchase
                     get_invoice.Party = get_party
                     get_invoice.Purchase_Tax_Ac=get_tax_acc
                     get_invoice.Purchase_further_Tax_Ac=get_further_tax_acc
+                    get_invoice.Purchase_Advance_Tax_Ac=get_advance_tax_acc
                     get_invoice.Sale_Tax_type = sale_tax_type
                     get_invoice.invoice_date = invoice_date
                     get_invoice.invoice_due_date = due_date
@@ -3864,6 +3894,7 @@ def purchaseinvoice_update(request , id):
                     get_invoice.Credit_days = credit_days
                     get_invoice.Terms = Terms
                     get_invoice.Comments = Comments
+                    get_invoice.Advance_Tax_236_percentage=adv_tax_per_decimal
                     get_invoice.Attachment = attachment
 
                     get_invoice.save()
@@ -4085,6 +4116,8 @@ def saleinvoice_add(request):
 
                     tax_ac_id = request.POST.get('tax_ac_id')
                     further_tax_ac_id = request.POST.get('further_tax_ac_id')
+                    advance_tax_ac_id = request.POST.get('advance_tax_ac_id')
+                    advance_tax_ac_percentage = request.POST.get('advance_tax_ac_percentage')
 
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
@@ -4149,6 +4182,17 @@ def saleinvoice_add(request):
                     except:
                         get_courier = None
                     
+
+                    try:
+                        get_advance_tax_acc = data_filter_user_wise(request , OpenAccount , id=advance_tax_ac_id , Status="Active").get(id=advance_tax_ac_id , Status="Active")
+                    except:
+                        get_advance_tax_acc = None
+
+                    
+                    adv_tax_per_decimal = Decimal(str(advance_tax_ac_percentage)).quantize(
+                        Decimal('0.0'),
+                        rounding=ROUND_DOWN
+                    )
                 
                     invoice_created =  SaleInvoice.objects.create(
                         user=request.user,
@@ -4158,6 +4202,7 @@ def saleinvoice_add(request):
                         Party=get_party,
                         Sale_Tax_Ac=tax_ac_id,
                         Sale_further_Tax_Ac=get_further_tax_acc,
+                        Sale_Advance_Tax_Ac=get_advance_tax_acc,
                         DELIVERY_RIDER=get_courier,
                         Api_Sp_Type=service_type_id,
                         destination=get_destination,
@@ -4169,6 +4214,7 @@ def saleinvoice_add(request):
                         Credit_days=credit_days,
                         Terms=Terms,
                         Invoice_Type=auto_invoice_type,
+                        Advance_Tax_236_percentage=adv_tax_per_decimal,
                         Comments=Comments,
                         Attachment=attachment
                     )
@@ -4315,6 +4361,9 @@ def saleinvoice_update(request , id):
 
                     tax_ac_id = request.POST.get('tax_ac_id')
                     further_tax_ac_id = request.POST.get('further_tax_ac_id')
+                    advance_tax_ac_id = request.POST.get('advance_tax_ac_id')
+                    advance_tax_ac_percentage = request.POST.get('advance_tax_ac_percentage')
+
                     sale_tax_type = request.POST.get('sale_tax_type')
                     gst = request.POST.get('gst')
                     credit_days =  float(request.POST.get('credit_days' , 0))
@@ -4367,7 +4416,11 @@ def saleinvoice_update(request , id):
                         messages.error(request , 'Further Tax A/C Not Found!')
                         return redirect(f'/app/saleinvoice/{get_invoice.id}/change/?invoice_type={invoice_type}')
 
-                        
+                    try:
+                        get_advance_tax_acc = data_filter_user_wise(request , OpenAccount , id=advance_tax_ac_id , Status="Active").get(id=advance_tax_ac_id , Status="Active")
+                    except:
+                        get_advance_tax_acc = None
+
                     
                     if attachment:
                         fss = FileSystemStorage(location=settings.UPLOAD_ROOT , base_url='app/attachmnt')
@@ -4387,10 +4440,16 @@ def saleinvoice_update(request , id):
                     except:
                         get_courier = None
 
+                    adv_tax_per_decimal = Decimal(str(advance_tax_ac_percentage)).quantize(
+                        Decimal('0.0'),
+                        rounding=ROUND_DOWN
+                    )
+
 
                     get_invoice.Sale_Ac = sale_ac_id
                     get_invoice.Sale_Tax_Ac = tax_ac_id
                     get_invoice.Sale_further_Tax_Ac=get_further_tax_acc
+                    get_invoice.Sale_Advance_Tax_Ac=get_advance_tax_acc
                     get_invoice.Party = get_party
                     get_invoice.DELIVERY_RIDER = get_courier
                     get_invoice.Api_Sp_Type = service_type_id
@@ -4403,6 +4462,7 @@ def saleinvoice_update(request , id):
                     get_invoice.Credit_days = credit_days
                     get_invoice.Terms = Terms
                     get_invoice.Comments = Comments
+                    get_invoice.Advance_Tax_236_percentage=adv_tax_per_decimal
                     get_invoice.Attachment = attachment
 
                     get_invoice.save()
@@ -6031,6 +6091,7 @@ def print_invoice_pdf(request, pk , inv_type):
         "disc_total": invoice.Total_Get()['invoice_Discount_Amount_Total'],
         "tax_total": invoice.Total_Get()['invoice_Sale_Tax_Amount_Total'],
         "further_tax_total": invoice.Total_Get()['invoice_further_Tax_Amount_Total'],
+        "sum_with_236_tax_amount": invoice.Total_Get()['sum_with_236_tax_amount'],
         "net_total": invoice.Total_Get()['invoice_Net_Total'],
         'inv_obj_type':inv_type
     }

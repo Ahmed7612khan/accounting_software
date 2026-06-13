@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 {% load static %}
 {% now "dmY" as invocie_no %}
+{% load humanize %}
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -265,7 +266,7 @@
                                     <td style=" background: #aa3b2c;color: white;">{% if a.opening < 0 %}{{a.opening}}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="{{a.opening}}">{% else %}<input type="hidden"  class="all_credit_for_acc_id_{{a.id}}" value="0">{% endif %}</td> -->
                                    
                             
-                                    <td class="open_bal_first" style="background: #c4e8ff;color: rgb(0, 0, 0);">{{a.opening}} <input type="hidden"  id="account_opening_bal" value="{{a.opening}}"></td>
+                                    <td class="open_bal_first" style="background: #c4e8ff;color: rgb(0, 0, 0);">{{a.opening|floatformat:2|intcomma}} <input type="hidden"  id="account_opening_bal" value="{{a.opening}}"></td>
                                 </tr>
                                 {% for i in a.je_data %}
                               
@@ -286,18 +287,18 @@
                                     <td>--</td>
                         
                                     <td>--</td>
-                                    <td style="background: #318600;
-                                    color: white;">
+                                    <td style="background: #c8ffa8;
+                                    color: rgb(0, 0, 0);">
                                     <div id="overall_debit_acc_id_{{a.id}}"></div>
                                     <input type="hidden" id="overall_debit_acc_id_inp_{{a.id}}"  class="overall_debit_acc_id_inp" >
                                     </td>
-                                    <td style="    background: #a11200;
-                                    color: white;">
+                                    <td style="    background: #ffa599;
+                                    color: rgb(0, 0, 0);">
                                     <div id="overall_crebit_acc_id_{{a.id}}" ></div>
                                     <input type="hidden" id="overall_credit_acc_id_inp_{{a.id}}"  class="overall_credit_acc_id_inp" >
                                     </td>
-                                    <td  style="    background: #077ece;
-                                    color: white;">
+                                    <td  style="    background: #a3daff;
+                                    color: rgb(0, 0, 0);">
                                     <div id="overall_bal_acc_id_{{a.id}}"></div>
                                     <input type="hidden" id="overall_bal_acc_id_inp_{{a.id}}"  class="overall_bal_acc_id_inp" >
                                      </td>
@@ -324,13 +325,13 @@
                                <tbody>
                                 <tr>
                                     <td colspan="4"> Grand Total</td>
-                                    <td style="background: #318600;
-                                    color: white;">
+                                    <td style="background: #e0ff83;
+                                    color: rgb(0, 0, 0);">
                                       <div class="chart_card_number" id="grand_total_debit">0</div>
 
                                     </td>
-                                    <td style="    background: #a11200;
-                                    color: white;">
+                                    <td style="    background: #ff9f93;
+                                    color: rgb(0, 0, 0);">
 
                                     <div class="chart_card_number" id="grand_total_crebit">0</div>
 

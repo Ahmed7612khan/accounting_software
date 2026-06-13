@@ -892,6 +892,7 @@ class OpenAccountAdmin(admin.ModelAdmin):
             "fields": (
                 ('Payment_Term_days' , 'Credit_Limit'),
                 ('Opening_Date' , 'Opening_Balance' , 'Closing_Balance'),
+                ('Tax_236G' , 'Tax_236G_Percentage' , 'Tax_236H' , 'Tax_236H_Percentage')
                
             ),
         }),
@@ -2119,6 +2120,8 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         all_purchase_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Purchase" , Status="Active")
         all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
         all_further_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Further_Tax" , Status="Active")
+        all_236_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="236_Tax" , Status="Active")
+  
             
        
         get_invoice_type = request.GET.get("invoice_type" , '')
@@ -2138,7 +2141,8 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
             "all_purchase_Ac":all_purchase_Ac,
             "invoice_number":invoice_number,
             "get_invoice_type":get_invoice_type,
-            "all_further_Tax_Ac":all_further_Tax_Ac
+            "all_further_Tax_Ac":all_further_Tax_Ac,
+            "all_236_Tax_Ac":all_236_Tax_Ac
            
         }
         return super(PurchaseInvoiceAdmin , self).add_view(request, form_url, extra_context)
@@ -2158,6 +2162,7 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
         all_purchase_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Purchase" , Status="Active")
         all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
         all_further_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Further_Tax" , Status="Active")
+        all_236_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="236_Tax" , Status="Active")
         
 
         invoice_number = get_invoice.Voucher_Number
@@ -2172,7 +2177,8 @@ class PurchaseInvoiceAdmin(admin.ModelAdmin):
             "invoice_number":invoice_number,
             'get_invoice':get_invoice,
             'object_id':object_id,
-            "all_further_Tax_Ac":all_further_Tax_Ac
+            "all_further_Tax_Ac":all_further_Tax_Ac,
+            'all_236_Tax_Ac':all_236_Tax_Ac
             # "get_invoice_type":get_invoice_type
            
         }
@@ -2348,6 +2354,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
         all_sale_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Sale" , Status="Active")
         all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
         all_further_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Further_Tax" , Status="Active")
+        all_236_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="236_Tax" , Status="Active")
 
         all_desti =  Destination.objects.filter(Status="Active")
         all_courier = CourierServiceProvider.objects.filter(Status="Active")
@@ -2374,7 +2381,8 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
             "all_courier":all_courier,
             "all_desti":all_desti,
             "all_service_list":all_service_list,
-            "all_further_Tax_Ac":all_further_Tax_Ac
+            "all_further_Tax_Ac":all_further_Tax_Ac,
+            'all_236_Tax_Ac':all_236_Tax_Ac
 
            
         }
@@ -2394,6 +2402,7 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
         all_vendors = data_filter_user_wise(request , OpenAccount , Account_type="Customer" , Status="Active")
         all_sale_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Sale" , Status="Active")
         all_tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="Tax" , Status="Active")
+        all_236_Tax_Ac = data_filter_user_wise(request , OpenAccount , Account_type="236_Tax" , Status="Active")
 
         all_desti =  Destination.objects.filter(Status="Active")
         all_courier = CourierServiceProvider.objects.filter(Status="Active")
@@ -2414,7 +2423,8 @@ class SaleInvoiceAdmin(admin.ModelAdmin):
             "all_courier":all_courier,
             "all_desti":all_desti,
             "all_service_list":all_service_list,
-            "all_further_Tax_Ac":all_further_Tax_Ac
+            "all_further_Tax_Ac":all_further_Tax_Ac,
+            'all_236_Tax_Ac':all_236_Tax_Ac
             # "get_invoice_type":get_invoice_type
            
         }

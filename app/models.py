@@ -1287,6 +1287,7 @@ ACC_TYPE = (
     ('Expense' , 'Expense'),
     ('Tax' , 'Tax'),
     ('Further_Tax' , 'Further_Tax'),
+    ('236_Tax' , '236_Tax'),
     ('Other' , 'Other')
 )
 
@@ -1336,7 +1337,13 @@ class OpenAccount(models.Model):
     Opening_Date = models.DateField(auto_now_add=False , default=timezone.now)
     Opening_Balance = models.FloatField(default=0.0)
     Closing_Balance = models.FloatField(default=0.0)
-   
+
+    Tax_236G = models.BooleanField(default=False)
+    Tax_236G_Percentage = models.DecimalField(max_digits=18, decimal_places=1 , default=0.5)
+
+    Tax_236H = models.BooleanField(default=False)
+    Tax_236H_Percentage = models.DecimalField(max_digits=18, decimal_places=1 , default=0.5)
+
     Status = models.CharField(max_length=255 , default='Active' , choices=STATUS)
     Created_date = models.DateTimeField(auto_now_add=True)
 
@@ -2662,6 +2669,7 @@ class PurchaseInvoice(models.Model):
     Party = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None )
     Purchase_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Purchase_Tax_Ac" , blank=True , null=True)
     Purchase_further_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Purchase_further_Tax_Ac" , blank=True , null=True)
+    Purchase_Advance_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Purchase_Advance_Tax_Ac" , blank=True , null=True)
     Sale_Tax_type = models.CharField(max_length=255 , choices=INVOICE_TAX_TYPE ,  default="Item Wise Tax" , blank=True , null=True)
     invoice_date = models.DateField(auto_now_add=False)
     invoice_due_date = models.DateField(auto_now_add=False)
@@ -2673,6 +2681,9 @@ class PurchaseInvoice(models.Model):
     Gross_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Discount_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Sale_Tax_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+
+    Advance_Tax_236_percentage = models.DecimalField(max_digits=18, decimal_places=1 , default=0.0)
+
     Net_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
 
     Attachment = models.ImageField( upload_to="app/attachmnt", max_length=1000 , default=None , blank=True , null=True)
@@ -2736,8 +2747,8 @@ class PurchaseInvoice(models.Model):
         invoice_Discount_Amount_Total = 0
         invoice_Excl_total = 0
         invoice_Sale_Tax_Amount_Total = 0
-        invoice_Net_Total = 0
         invoice_further_Tax_Amount_Total = 0
+        invoice_Net_Total = 0
 
         for i in get_all_parcel:
             invoice_Gross_total += i.Total_Gross_Amount_num()
@@ -2746,6 +2757,15 @@ class PurchaseInvoice(models.Model):
             invoice_Sale_Tax_Amount_Total += i.Total_Sale_tax_Amount_num()
             invoice_further_Tax_Amount_Total += i.Total_further_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
+
+
+        sum_with_236_tax_amount = (
+            Decimal(invoice_Net_Total) *
+            Decimal(self.Advance_Tax_236_percentage) /
+            Decimal('100')
+        ).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+
+        invoice_Net_Total += sum_with_236_tax_amount
 
             
         return {
@@ -2759,6 +2779,8 @@ class PurchaseInvoice(models.Model):
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
             'invoice_further_Tax_Amount_Total':numberformet(invoice_further_Tax_Amount_Total),
             "invoice_further_Tax_Amount_Total_num":invoice_further_Tax_Amount_Total,
+            'sum_with_236_tax_amount':numberformet(sum_with_236_tax_amount),
+            'sum_with_236_tax_amount_num':sum_with_236_tax_amount,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
             "invoice_Net_Total_num":invoice_Net_Total,
             } 
@@ -2813,6 +2835,7 @@ class PurchaseInvoice(models.Model):
         excl_total_amount = self.Total_Get()['invoice_Excl_total_num']
         tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
         further_tax_total_amount = self.Total_Get()['invoice_further_Tax_Amount_Total_num']
+        addtional_236_tax_amount = self.Total_Get()['sum_with_236_tax_amount_num']
 
 
 
@@ -2823,6 +2846,9 @@ class PurchaseInvoice(models.Model):
             tax_debit = tax_total_amount
             further_credit = 0
             further_debit = further_tax_total_amount
+            addtional_credit = 0
+            addtional_debit = addtional_236_tax_amount
+
         elif self.Invoice_Type == "PURCHASE RETURN":
             purchase_credit = excl_total_amount 
             purchase_debit = 0
@@ -2830,6 +2856,8 @@ class PurchaseInvoice(models.Model):
             tax_debit = 0
             further_credit = further_tax_total_amount
             further_debit = 0
+            addtional_credit = addtional_236_tax_amount
+            addtional_debit = 0
         else:
             raise ValueError("Error In Invoice Type")
         
@@ -2936,6 +2964,32 @@ class PurchaseInvoice(models.Model):
                 }
             )
 
+
+        if addtional_debit > 0 or addtional_credit > 0:
+            if self.Purchase_Advance_Tax_Ac:
+                addti_tax_account = self.Purchase_Advance_Tax_Ac
+            else:
+                addti_tax_account = OpenAccount.objects.filter(branche__Branch_Company=self.branche.Branch_Company , Account_type="236_Tax"  , Status="Active").first()
+
+            #Purchase further Tax  A/C
+            JournalEntry.objects.update_or_create(
+                voucher_type=purchase_ct,
+                voucher_id=self.id,
+                create_index=5,
+                defaults={
+                    'user': self.user,
+                    'branche': self.branche,
+                    'account':addti_tax_account,
+                    'party_account':self.Party,
+                    'voucher_type':purchase_ct,
+                    'voucher_id':self.id,
+                    'create_index':5,
+                    'description': f"{self.Comments}",
+                    'debit': addtional_debit,
+                    'credit': addtional_credit,
+                    'created_at':self.invoice_date
+                }
+            )
 
 
 class PurchaseInvoiceItem(models.Model):
@@ -3104,6 +3158,7 @@ class SaleInvoice(models.Model):
     Party = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None)
     Sale_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Sale_Tax_Ac" , blank=True , null=True)
     Sale_further_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Sale_further_Tax_Ac" , blank=True , null=True)
+    Sale_Advance_Tax_Ac = models.ForeignKey(OpenAccount, on_delete=models.CASCADE , default=None , related_name="Sale_Advance_Tax_Ac" , blank=True , null=True)
     Sale_Tax_type = models.CharField(max_length=255 , choices=INVOICE_TAX_TYPE ,  default="Item Wise Tax" , blank=True , null=True)
     invoice_date = models.DateField(auto_now_add=False)
     invoice_due_date = models.DateField(auto_now_add=False)
@@ -3132,6 +3187,9 @@ class SaleInvoice(models.Model):
     Gross_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Discount_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Sale_Tax_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
+
+    Advance_Tax_236_percentage = models.DecimalField(max_digits=18, decimal_places=1 , default=0.0)
+
     Net_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
 
     Attachment = models.ImageField( upload_to="app/attachmnt", max_length=1000 , default=None , blank=True , null=True)
@@ -3219,6 +3277,16 @@ class SaleInvoice(models.Model):
             invoice_further_Tax_Amount_Total += i.Total_further_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
             
+        
+        sum_with_236_tax_amount = (
+            Decimal(invoice_Net_Total) *
+            Decimal(self.Advance_Tax_236_percentage) /
+            Decimal('100')
+        ).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+
+        invoice_Net_Total += sum_with_236_tax_amount
+
+
         return {
             'invoice_Gross_total':numberformet(invoice_Gross_total),
             "invoice_Gross_total_num":invoice_Gross_total,
@@ -3230,10 +3298,13 @@ class SaleInvoice(models.Model):
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
             'invoice_further_Tax_Amount_Total':numberformet(invoice_further_Tax_Amount_Total),
             "invoice_further_Tax_Amount_Total_num":invoice_further_Tax_Amount_Total,
+            'sum_with_236_tax_amount':numberformet(sum_with_236_tax_amount),
+            'sum_with_236_tax_amount_num':sum_with_236_tax_amount,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
             "invoice_Net_Total_num":invoice_Net_Total,
             } 
     
+
 
     def Invoice_Amount(self):
         return numberformet(self.Total_Get()['invoice_Net_Total_num'])
@@ -4983,6 +5054,7 @@ class SaleInvoice(models.Model):
         excl_total_amount = self.Total_Get()['invoice_Excl_total_num']
         tax_total_amount = self.Total_Get()['invoice_Sale_Tax_Amount_Total_num']
         further_tax_total_amount = self.Total_Get()['invoice_further_Tax_Amount_Total_num']
+        addtional_236_tax_amount = self.Total_Get()['sum_with_236_tax_amount_num']
         
 
         if self.Invoice_Type == "SALE":
@@ -4992,6 +5064,9 @@ class SaleInvoice(models.Model):
             tax_debit = 0
             further_tax_credit = further_tax_total_amount
             further_tax_debit = 0
+            addtional_credit = addtional_236_tax_amount
+            addtional_debit = 0
+
         elif self.Invoice_Type == "SALE RETURN":
             sale_credit = 0
             sale_debit = excl_total_amount
@@ -4999,6 +5074,8 @@ class SaleInvoice(models.Model):
             tax_debit = tax_total_amount
             further_tax_credit = 0
             further_tax_debit = further_tax_total_amount
+            addtional_credit = 0
+            addtional_debit = addtional_236_tax_amount
         else:
             raise ValueError("Error In Invoice Type")
         
@@ -5101,6 +5178,33 @@ class SaleInvoice(models.Model):
                     'description': f"{self.Comments}",
                     'debit': further_tax_debit,
                     'credit': further_tax_credit,
+                    'created_at':self.invoice_date
+                }
+            )
+
+        
+        if addtional_debit > 0 or addtional_credit > 0:
+            if self.Sale_Advance_Tax_Ac:
+                addti_tax_account = self.Sale_Advance_Tax_Ac
+            else:
+                addti_tax_account = OpenAccount.objects.filter(branche__Branch_Company=self.branche.Branch_Company , Account_type="236_Tax"  , Status="Active").first()
+
+            #Purchase further Tax  A/C
+            JournalEntry.objects.update_or_create(
+                voucher_type=sale_ct,
+                voucher_id=self.id,
+                create_index=5,
+                defaults={
+                    'user': self.user,
+                    'branche': self.branche,
+                    'account':addti_tax_account,
+                    'party_account':self.Party,
+                    'voucher_type':sale_ct,
+                    'voucher_id':self.id,
+                    'create_index':5,
+                    'description': f"{self.Comments}",
+                    'debit': addtional_debit,
+                    'credit': addtional_credit,
                     'created_at':self.invoice_date
                 }
             )

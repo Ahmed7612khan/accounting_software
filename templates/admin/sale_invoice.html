@@ -97,7 +97,7 @@
                   <select name="vendor_id" id="party_select" required>
                     <option value="" selected disabled>---------</option>
                     {% for i in all_vendors %}
-                    <option value="{{i.id}}" data-taxperc="{{i.Tax_Percentage}}" data-creditdata="{{i.Credit_Limit}}" data-trem="{{i.Payment_Term_days}}">
+                    <option value="{{i.id}}" data-taxperc="{{i.Tax_Percentage}}" data-creditdata="{{i.Credit_Limit}}" data-trem="{{i.Payment_Term_days}}"  data-advtaxh="{{i.Tax_236H}}" data-advtaxhper="{{i.Tax_236H_Percentage}}" data-advtaxg="{{i.Tax_236G}}" data-advtaxgper="{{i.Tax_236G_Percentage}}">
                       {{i.Account_Name}}
                     </option>
                     {% endfor %}
@@ -172,18 +172,7 @@
                  
                   </select>
                 </div>
-                <div class="reseller_name">
-                  <label for="">GST:</label>
-                  <select class="common_select_change" name="gst" id="gst" required>
-                    <option value="Yes" selected>
-                      Yes
-                    </option>
-                    <option value="No">
-                      No
-                    </option>
-                  </select>
-                </div>
-
+              
                 <div class="invoice_number_input">
                   <label for="">Further Tax A/C:</label>
    
@@ -196,11 +185,20 @@
                     {% endfor %}
                   </select>
                 </div>
+                  
+              <div class="invoice_number_input">
+                  <label for="">236 Tax A/C:</label>
+   
+                  <select name="advance_tax_ac_id" id="236_tax_select" required>
+           
+                    {% for i in all_236_Tax_Ac %}
+                    <option value="{{i.id}}" {% if forloop.counter == 1  %} selected {% endif %}> 
+                      {{i.Account_Name}} | {{i.Code}}
+                    </option>
+                    {% endfor %}
+                  </select>
 
-
-                <div class="sale_tax_type">
-                  <label for="">Credit Days</label>
-                  <input type="number" id="party_credits_day" name="credit_days" value="0">
+                  <input type="hidden" name="advance_tax_ac_percentage"  id="236_tax_per_inp" value="0" />
                 </div>
 
 
@@ -264,7 +262,20 @@
             
             <div class="left_side_reseller_detail">
               <div class="details" style="display: flex;">
-              
+                
+                 <div class="reseller_name">
+                  <label for="">GST:</label>
+                  <select class="common_select_change" name="gst" id="gst" required>
+                    <option value="Yes" selected>
+                      Yes
+                    </option>
+                    <option value="No">
+                      No
+                    </option>
+                  </select>
+                </div>
+
+
                 <div class="Comments">
                   <label for="">Comments</label>
                   <input type="text" name="Comments" />
@@ -275,6 +286,16 @@
                   <label for="">Terms</label>
                   <input type="number" id="party_payment_trem" name="Terms" value="0"/>
                 </div>
+
+                
+                <div class="sale_tax_type">
+                  <label for="">Credit Days</label>
+                  <input type="number" id="party_credits_day" name="credit_days" value="0">
+                </div>
+
+
+                 
+
 
               </div>
             </div>
@@ -511,6 +532,32 @@
                         </div>
                       </td>
                     </tr>
+
+                    <tr>
+                      <td>
+                        <div class="td_name_box">Further Tax Total (+)</div>
+                      </td>
+                      <td>
+                        <div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="further_tax_amount_total" value="0.00" readonly />
+
+                        </div>
+                      </td>
+                    </tr>
+
+                    <tr id="adv_tax_row" style="display: none;">
+                      <td>
+                        <div class="td_name_box">Advance Tax <span id="adv_tax_span"></span> <span id="adv_tax_type"></span> (+)</div>
+                      </td>
+                      <td>
+                        <div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="advance_tax_amount_total" value="0.00" readonly />
+
+                        </div>
+                      </td>
+                    </tr>
+
+                    
                   </table>
                 </div>
 

@@ -99,7 +99,7 @@
                     {% for i in all_vendors %}
                     <option {% if get_invoice.Party.id == i.id %}
                       selected
-                    {% endif %} value="{{i.id}}" data-taxperc="{{i.Tax_Percentage}}" data-creditdata="{{i.Credit_Limit}}" data-trem="{{i.Payment_Term_days}}">
+                    {% endif %} value="{{i.id}}" data-taxperc="{{i.Tax_Percentage}}" data-creditdata="{{i.Credit_Limit}}" data-trem="{{i.Payment_Term_days}}" data-advtaxh="{{i.Tax_236H}}" data-advtaxhper="{{i.Tax_236H_Percentage}}" data-advtaxg="{{i.Tax_236G}}" data-advtaxgper="{{i.Tax_236G_Percentage}}">
                       {{i.Account_Name}}
                     </option>
                     {% endfor %}
@@ -174,17 +174,7 @@
                   </select>
                 </div>
 
-                <div class="reseller_name">
-                  <label for="">GST:</label>
-                  <select class="common_select_change" name="gst" id="gst" required>
-                    <option  {% if get_invoice.GST == "Yes" %}selected{% endif %} value="Yes" >
-                      Yes
-                    </option>
-                    <option   {% if get_invoice.GST == "No" %}selected{% endif %} value="No">
-                      No
-                    </option>
-                  </select>
-                </div>
+                
 
 
                 <div class="invoice_number_input">
@@ -199,9 +189,21 @@
                   </select>
                 </div>
 
-                <div class="sale_tax_type">
-                  <label for="">Credit Days</label>
-                  <input type="number" id="party_credits_day" name="credit_days" value="{{get_invoice.Credit_days}}">
+
+
+                <div class="invoice_number_input">
+                  <label for="">236 Tax A/C:</label>
+   
+                  <select name="advance_tax_ac_id" id="236_tax_select" required>
+           
+                    {% for i in all_236_Tax_Ac %}
+                    <option value="{{i.id}}" {% if forloop.counter == 1  %} selected {% endif %}> 
+                      {{i.Account_Name}} | {{i.Code}}
+                    </option>
+                    {% endfor %}
+                  </select>
+
+                  <input type="hidden" name="advance_tax_ac_percentage"  id="236_tax_per_inp" value="{{get_invoice.Advance_Tax_236_percentage}}" />
                 </div>
 
           
@@ -211,7 +213,18 @@
 
             <div class="left_side_reseller_detail">
               <div class="details" style="display: flex;">
-                
+                <div class="reseller_name">
+                  <label for="">GST:</label>
+                  <select class="common_select_change" name="gst" id="gst" required>
+                    <option  {% if get_invoice.GST == "Yes" %}selected{% endif %} value="Yes" >
+                      Yes
+                    </option>
+                    <option   {% if get_invoice.GST == "No" %}selected{% endif %} value="No">
+                      No
+                    </option>
+                  </select>
+                </div>
+
                 <div class="Comments">
                   <label for="">Comments</label>
                   <input type="text" name="Comments" value="{{get_invoice.Comments}}" />
@@ -222,6 +235,13 @@
                 <div class="Terms">
                   <label for="">Terms</label>
                   <input type="number" id="party_payment_trem" name="Terms" value="{{get_invoice.Terms}}"/>
+                </div>
+
+
+                
+                <div class="sale_tax_type">
+                  <label for="">Credit Days</label>
+                  <input type="number" id="party_credits_day" name="credit_days" value="{{get_invoice.Credit_days}}">
                 </div>
 
               </div>
@@ -464,6 +484,40 @@
                         </div>
                       </td>
                     </tr>
+
+                    <tr>
+                      <td>
+                        <div class="td_name_box">Further Tax Total (+)</div>
+                      </td>
+                      <td>
+                        <div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="further_tax_amount_total" value="{{get_invoice.Total_Get.invoice_further_Tax_Amount_Total}}" readonly />
+
+                        </div>
+                      </td>
+                    </tr>
+
+                    <tr id="adv_tax_row" {% if get_invoice.Party.Tax_236H == True or get_invoice.Party.Tax_236G == True %} style="display: table-row;" {% else %} style="display: none;" {% endif %}>
+                      <td>
+                        <div class="td_name_box">Advance Tax <span id="adv_tax_span">{{get_invoice.Advance_Tax_236_percentage}}%</span> <span id="adv_tax_type">
+                          {% if get_invoice.Party.Tax_236H == True %}
+                            (236H)
+                          {% elif get_invoice.Party.Tax_236G == True %}
+                            (236G)
+
+                    
+                          {% endif %} 
+                        </span> (+)</div>
+                      </td>
+                      <td>
+                        <div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="advance_tax_amount_total" value="{{get_invoice.Total_Get.sum_with_236_tax_amount_num}}" readonly />
+
+                        </div>
+                      </td>
+                    </tr>
+
+
                   </table>
                 </div>
 
