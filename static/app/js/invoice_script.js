@@ -69,18 +69,21 @@ function deleteForm(length) {
 
     if (tax_236H == "True"){
       $("#adv_tax_row").css({"display" : "table-row"})
+      $("#sub_total_row").css({"display" : "table-row"})
       $("#adv_tax_span").text(tax_236H_per)
       $("#236_tax_per_inp").val(tax_236H_per)
       $("#adv_tax_type").text("(236H)")
     }
     else if (tax_236G == "True"){
         $("#adv_tax_row").css({"display" : "table-row"})
+        $("#sub_total_row").css({"display" : "table-row"})
         $("#adv_tax_span").text(tax_236G_per)
         $("#236_tax_per_inp").val(tax_236G_per)
         $("#adv_tax_type").text("(236G)")
     }
     else{
       $("#adv_tax_row").css({"display" : "none"})
+      $("#sub_total_row").css({"display" : "none"})
       $("#adv_tax_span").text(0)
       $("#236_tax_per_inp").val(0)
       $("#adv_tax_type").text("")
@@ -203,7 +206,7 @@ function deleteForm(length) {
     $("#disc_amount_total").val(dis_total.toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ","))
     $("#sale_tax_amount_total").val(sales_tax_total.toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ","))
     $("#further_tax_amount_total").val(further_tax_total.toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ","))
-    
+    $("#sub_amount_total").val(net_total.toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ","))
     net_with_advance_tax = net_total + advance_tax_amo_num
     $("#overall_net_total").text(net_with_advance_tax.toFixed(2).toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ","))
 

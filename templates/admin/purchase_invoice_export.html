@@ -269,7 +269,15 @@ Generate by: {{request.user.username}} <br>
 
 {% if main_invoice.Party.Tax_236H == True or main_invoice.Party.Tax_236G == True %}
 <tr>
-    <td>Additional Tax {{main_invoice.Advance_Tax_236_percentage}}% {% if main_invoice.Party.Tax_236H == True %} (236H){% elif main_invoice.Party.Tax_236G == True %}(236G){% endif %} </td>
+    <td>Sub Total</td>
+    <td>{{sub_total}}</td>
+</tr>
+{% endif %}
+
+
+{% if main_invoice.Party.Tax_236H == True or main_invoice.Party.Tax_236G == True %}
+<tr>
+    <td>Advance Tax {{main_invoice.Advance_Tax_236_percentage}}% {% if main_invoice.Party.Tax_236H == True %} (236H){% elif main_invoice.Party.Tax_236G == True %}(236G){% endif %} </td>
     <td>{{sum_with_236_tax_amount}}</td>
 </tr>
 {% endif %}

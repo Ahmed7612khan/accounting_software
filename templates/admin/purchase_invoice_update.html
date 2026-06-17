@@ -497,6 +497,20 @@
                       </td>
                     </tr>
 
+
+                    <tr id="sub_total_row" {% if get_invoice.Party.Tax_236H == True or get_invoice.Party.Tax_236G == True %} style="display: table-row;" {% else %} style="display: none;" {% endif %}>
+                      <td>
+                        <div class="td_name_box">Sub Total </div>
+                      </td>
+                      <td>
+                        <div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="sub_amount_total" value="{{get_invoice.Total_Get.invoice_sub_total}}" readonly />
+
+                        </div>
+                      </td>
+                    </tr>
+
+
                     <tr id="adv_tax_row" {% if get_invoice.Party.Tax_236H == True or get_invoice.Party.Tax_236G == True %} style="display: table-row;" {% else %} style="display: none;" {% endif %}>
                       <td>
                         <div class="td_name_box">Advance Tax <span id="adv_tax_span">{{get_invoice.Advance_Tax_236_percentage}}%</span> <span id="adv_tax_type">

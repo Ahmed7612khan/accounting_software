@@ -6091,7 +6091,10 @@ def print_invoice_pdf(request, pk , inv_type):
         "disc_total": invoice.Total_Get()['invoice_Discount_Amount_Total'],
         "tax_total": invoice.Total_Get()['invoice_Sale_Tax_Amount_Total'],
         "further_tax_total": invoice.Total_Get()['invoice_further_Tax_Amount_Total'],
+        "sub_total": invoice.Total_Get()['invoice_sub_total'],
+
         "sum_with_236_tax_amount": invoice.Total_Get()['sum_with_236_tax_amount'],
+
         "net_total": invoice.Total_Get()['invoice_Net_Total'],
         'inv_obj_type':inv_type
     }

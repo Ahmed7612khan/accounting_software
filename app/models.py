@@ -2758,6 +2758,8 @@ class PurchaseInvoice(models.Model):
             invoice_further_Tax_Amount_Total += i.Total_further_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
 
+        
+        invoice_sub_total = invoice_Net_Total
 
         sum_with_236_tax_amount = (
             Decimal(invoice_Net_Total) *
@@ -2779,10 +2781,13 @@ class PurchaseInvoice(models.Model):
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
             'invoice_further_Tax_Amount_Total':numberformet(invoice_further_Tax_Amount_Total),
             "invoice_further_Tax_Amount_Total_num":invoice_further_Tax_Amount_Total,
+            "invoice_sub_total": numberformet(invoice_sub_total),
+            "invoice_sub_total_num":invoice_sub_total,
             'sum_with_236_tax_amount':numberformet(sum_with_236_tax_amount),
             'sum_with_236_tax_amount_num':sum_with_236_tax_amount,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
             "invoice_Net_Total_num":invoice_Net_Total,
+
             } 
     
 
@@ -3277,6 +3282,7 @@ class SaleInvoice(models.Model):
             invoice_further_Tax_Amount_Total += i.Total_further_tax_Amount_num()
             invoice_Net_Total += i.Total_Net_total_num()
             
+        invoice_sub_total = invoice_Net_Total
         
         sum_with_236_tax_amount = (
             Decimal(invoice_Net_Total) *
@@ -3298,6 +3304,8 @@ class SaleInvoice(models.Model):
             "invoice_Sale_Tax_Amount_Total_num":invoice_Sale_Tax_Amount_Total,
             'invoice_further_Tax_Amount_Total':numberformet(invoice_further_Tax_Amount_Total),
             "invoice_further_Tax_Amount_Total_num":invoice_further_Tax_Amount_Total,
+            "invoice_sub_total": numberformet(invoice_sub_total),
+            "invoice_sub_total_num":invoice_sub_total,
             'sum_with_236_tax_amount':numberformet(sum_with_236_tax_amount),
             'sum_with_236_tax_amount_num':sum_with_236_tax_amount,
             'invoice_Net_Total':numberformet(invoice_Net_Total),
