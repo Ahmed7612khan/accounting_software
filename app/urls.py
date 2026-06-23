@@ -168,6 +168,9 @@ urlpatterns = [
         name="item_expiry_report",
     ),
 
+    path('upload_inventory_file/',  views.inventory_bulk_uploading,  name='inventory_bulk_uploading'),
+    
+
 
     # path('invoice_ledger_view_js/' , views.invoice_ledger_view , name="invoice_ledger_view"),
 

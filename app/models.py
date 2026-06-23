@@ -41,6 +41,25 @@ DEVELOPED_BY = "IEPS NETWORK"
 DEVELOPED_BY_URL = "https://iepsnetwork.com/"
 
 
+def code_increment(prefix , current_code , ctrl_obj , child_obj):
+
+    last_code = None
+
+    if ctrl_obj and child_obj:
+        last_code = max(ctrl_obj.Code, child_obj.Code)
+    elif ctrl_obj:
+        last_code = ctrl_obj.Code
+    elif child_obj:
+        last_code = child_obj.Code
+    else:
+        last_code = f"{current_code}01"
+        return last_code
+
+    num_part = last_code.replace(prefix, "")
+    new_num = int(num_part) + 1
+    return prefix + str(new_num).zfill(len(num_part))
+
+
 def clean_decimal(val):
     if val == 0:
         return 0

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <title>Inventory Items - Bulk Upload</title>
+
+    <style>
+        
+
+
+        body{
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f9f9f9;
+        }
+        #upload_file{
+            position: absolute;
+            z-index: 2;
+            background: #ffffff;
+            height: 142px;
+            width: 458px;
+            opacity: 0;
+        }
+        
+
+label{
+    width: 100%;
+}
+
+.upload_file {
+    width: 100%;
+    border: 2px dashed #004aad;
+    height: 145px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: sans-serif;
+    border-radius: 12px;
+    /* padding: 0px 11px; */
+    cursor: pointer;
+    background: #ebebeb;
+}
+
+.upload_icon {
+    text-align: center;
+}
+
+.upload_icon i {
+    font-size: 53px;
+    color: gray;
+}
+
+.main_upload label {
+    font-size: 16px;
+    font-weight: 600;
+    color: #545454;
+}
+
+.main_upload {
+    text-align: center;
+}
+
+.limit_input input {
+    width: 100%;
+    /* margin: 17px 0px; */
+    border: 2px dashed #fbd54f;
+    padding: 10px 11px;
+    border-radius: 6px;
+    background: transparent;
+}
+.limit_input input::placeholder{
+    color: #5f5f5f;
+}
+.limit_input input:focus{
+    outline: none;
+}
+
+.limit_input {
+    width: 100%;
+    padding: 0px 19px 0px 0px;
+}
+
+.input_and_btn {
+    display: flex;
+    justify-content: space-between;
+    margin: 14px 0px;
+    gap: 24px;
+}
+
+
+
+/* .input_and_btn button {
+    width: 30%;
+    background: #d5d5d5;
+    border: none;
+} */
+
+
+.btn_grp {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 14px 0px 0px 0px;
+}
+
+.btn_grp_cls {
+    width: 100%;
+}
+
+a.a_btn_download {
+    display: block;
+    background: #2f8b00;
+    text-align: center;
+    padding: 10px 0px;
+    border-radius: 9px;
+    color: white;
+}
+
+button.btn_btn_upload {
+    display: block;
+    background: {{web_color}} ;
+    text-align: center;
+    padding: 10px 0px;
+    border-radius: 9px;
+    color: white;
+    width: 100%;
+    border: none;
+}
+
+
+form.main_form h2 {
+    text-align: center;
+    color: #5e5e5e;
+    margin: 5px 0px 19px 0px;
+}
+
+.upload_button {
+    display: flex;
+    justify-content: center;
+}
+.msg-info {
+    text-align: center;
+    background: #bd000042;
+    color: #a70000;
+    padding: 8px 0px;
+    border-radius: 6px;
+}
+
+.msg-success {
+    text-align: center;
+    background: #0080002b;
+    color: green;
+    padding: 10px 0px;
+    border-radius: 8px;
+}
+.logo {
+    text-align: center;
+}
+
+.logo img {
+    width: 207px;
+}
+.svg-wrapper-1{
+    width: 28px;
+}
+
+
+h2.drag_msg {
+    margin: 0px 0px !important;
+    font-weight: bold;
+    color: #b2b2b2 !important;
+}
+
+
+.record_msg_limit > p {
+    margin: 12px 0px 0px 0px !important;
+    color: #008085;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+
+.upload_box {
+    width: 490px;
+    background: white;
+    padding: 15px 15px;
+    border-radius: 20px;
+    margin: 50px auto;
+}
+
+
+.table_container {
+    background: #ffffff;
+    width: 100%;
+    overflow-x: scroll;
+    padding: 12px 12px;
+    border-radius: 12px;
+}
+
+.table_container > table {
+    width: 100%;
+    overflow: scroll;
+}
+
+.read_excel_sheet_tabel {
+    width: 1200px;
+    margin: 15px auto;
+}
+
+.table_container input {
+    width: 160px;
+    height: 38px;
+    border: 1px solid #d4d4d4;
+    padding: 4px 6px;
+}
+
+
+.table_container select {
+    width: 160px;
+    height: 38px;
+    border: 1px solid #d4d4d4;
+    padding: 4px 6px;
+}
+
+
+.table_container > table > thead > tr > th {
+    color: white;
+    white-space: nowrap;
+    font-size: 12px;
+    text-align: center;
+    padding: 7px 6px;
+    background: {{web_color}};
+}
+
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    color: #444;
+    line-height: 14px;
+}
+
+
+td.tr_border {
+    border: 1px solid #d6d6d6;
+}
+
+.unselected_msg {
+    position: relative;
+    bottom: 27px;
+    height: 0px;
+    left: 7px;
+    color: red;
+}
+
+.del_row {
+    text-align: center;
+    color: #e80000;
+    cursor: pointer;
+    border: 1px;
+}
+
+.shipper_select > label {
+    display: block;
+    margin: 8px 0px;
+}
+
+
+span.select2.select2-container.select2-container--default {
+    width: 100% !important;
+}
+
+
+.select2-container .select2-selection--single {
+
+    height: 38px;
+ 
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    color: #444;
+    line-height: 35px;
+}
+
+
+.msg-error {
+    background: red;
+    padding: 10px 11px;
+    border-radius: 5px;
+    color: white;
+    text-align: center;
+}
+
+
+
+
+.msg-success {
+    background: rgb(0, 255, 85);
+    padding: 10px 11px;
+    border-radius: 5px;
+    color: white;
+    text-align: center;
+}
+
+
+@media screen and (max-width:700px){
+    .read_excel_sheet_tabel {
+        width: 700px;
+        
+    }
+}
+
+
+
+@media screen and (max-width:500px){
+    .main_form {
+        width: auto;
+        margin: auto 9px;
+    }
+    #upload_file {
+       
+        width: auto;
+
+
+    }
+
+    .upload_box {
+        width: 100%;
+    }
+    .read_excel_sheet_tabel {
+        width: 400px;
+        
+    }
+}
+
+
+
+@media screen and (max-width:360px){
+ 
+    .read_excel_sheet_tabel {
+        width: 350px;
+        
+    }
+}
+    </style>
+</head>
+<body>
+
+
+    
+<div class="main_container">
+
+
+    <form method="post" enctype="multipart/form-data" class="main_form">
+        {% if messages %}
+        {% for message in messages %}
+        <div class="message_div msg-{{message.tags}}">
+            {{ message }}
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        <div class="upload_box">
+
+       
+    
+        <h2>Upload Excel File</h2>
+        {% csrf_token %}
+        <div class="main_file_upload">
+
+        
+        <label for="upload_file">
+
+            <div class="upload_file">
+                <div class="main_upload">
+                    <div class="upload_icon">
+                        <i class="bi bi-cloud-arrow-up"></i>
+                    </div>
+        
+
+                    <label for="upload_file">
+                        <h2 id="drag_msg" class="drag_msg">Click or Drag</h2>
+                        <span id="file_name_set_msg">File Name: Unselected</span> 
+                    </label>
+                </div>
+                <input type="file" name="inventory_file" id="upload_file" required>
+            </div>
+        </label>
+
+      
+        <div class="record_msg_limit">
+            <p>Bulk Items Limit is 500</p>
+        </div>
+        <div class="btn_grp">
+            <div class="btn_grp_cls">
+                <a class="a_btn_download" href="/static/app/img/Inventory_Uploading_File.xlsx" download="download"> <i class="fa fa-download"></i> Download File</a>
+            </div>
+
+            <div class="btn_grp_cls">
+                <button class="btn_btn_upload" type="submit"><i class="fa fa-upload" aria-hidden="true"></i> Submit File</button>
+            </div>
+        </div>
+
+        </div>
+
+    </div>
+
+
+
+          
+        </form>
+       
+
+
+   
+</div>
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.8.0/jszip.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.8.0/xlsx.js"></script> 
+
+    
+ 
+  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+
+    <script>
+
+         $(document).ready(function() {
+            // initialize select2 for filter selects
+            $("select").select2();
+        })
+
+
+
+        function handleFileSelect(evt) {
+    
+        var files = evt.target.files; // FileList object
+        if (files[0]){
+            document.getElementById("file_name_set_msg").innerText = "File Name:" + " " + files[0].name
+            document.getElementById("drag_msg").innerText = "File Uploaded"
+        }else{
+            document.getElementById("file_name_set_msg").innerText = "File Name: Unselected"
+            document.getElementById("drag_msg").innerText = "Click or Drag"
+        }
+        var xl2json = new ExcelToJSON();
+        xl2json.parseExcel(files[0]);
+        }
+
+
+    </script>
+  
+
+  
+    <script>
+        document.getElementById('upload_file').addEventListener('change', handleFileSelect, false);
+    </script>
+
+
+
+    
+</body>
+</html>

@@ -81,7 +81,7 @@ def AccountCodeApi(request):
         except:
             return JsonResponse({"reponse_type":'error' , 'msg':'Account Not Found'})
         
-        count_Acc_obj = data_filter_user_wise(request, Accounts , Control_Account=get_acc).count()
+        count_Acc_obj = data_filter_user_wise(request, Accounts , Control_Account=get_acc).order_by('-Code').first()
         try:
             last_id = data_filter_user_wise(request , Accounts).last().id + 1
         except:
@@ -91,8 +91,10 @@ def AccountCodeApi(request):
             openacc_last_id = data_filter_user_wise(request , OpenAccount).last().id + 1
         except:
             openacc_last_id =  1
-        count_open_obj = data_filter_user_wise(request , OpenAccount , Nature=get_acc).count()
-        get_Code = settings.self_code_gen(get_acc.Code , count_Acc_obj + count_open_obj)
+        count_open_obj = data_filter_user_wise(request , OpenAccount , Nature=get_acc).order_by('-Code').first()
+
+
+        get_Code = code_increment("CA-" , get_acc.Code ,  count_Acc_obj , count_open_obj)
 
 
         return JsonResponse({'reponse_type':'success' ,  'data':{'id':get_acc.id , 'gencode':get_Code , 'nature_name':get_acc.Account_Title , 'parent_code':get_acc.Code , 'last_id':last_id , 'openacc_last_id':openacc_last_id} , 'msg':f'Request Success'})
@@ -3499,7 +3501,8 @@ def ProductMasterCodeApi(request):
         except:
             return JsonResponse({"reponse_type":'error' , 'msg':'Category Not Found'})
         
-        count_Acc_obj = data_filter_user_wise(request , Category , Control_Account=get_acc).count()
+        count_Acc_obj = data_filter_user_wise(request , Category , Control_Account=get_acc).order_by('-Code').first()
+
         try:
             last_id = data_filter_user_wise(request , Category).last().id + 1
         except:
@@ -3509,8 +3512,13 @@ def ProductMasterCodeApi(request):
             openacc_last_id = data_filter_user_wise(request , ProductMaster).last().id + 1
         except:
             openacc_last_id =  1
-        count_open_obj = data_filter_user_wise(request , ProductMaster , category=get_acc).count()
-        get_Code = settings.self_code_gen(get_acc.Code , count_Acc_obj + count_open_obj)
+
+        count_open_obj = data_filter_user_wise(request , ProductMaster , category=get_acc).order_by('-Code').first()
+
+
+        get_Code = code_increment("PM-" , get_acc.Code , count_Acc_obj , count_open_obj)
+
+        # get_Code = settings.self_code_gen(get_acc.Code , count_Acc_obj + count_open_obj)
 
 
         return JsonResponse({'reponse_type':'success' ,  'data':{'id':get_acc.id , 'gencode':get_Code , 'nature_name':get_acc.Account_Title , 'parent_code':get_acc.Code , 'last_id':last_id , 'openacc_last_id':openacc_last_id} , 'msg':f'Request Success'})
@@ -9099,3 +9107,190 @@ def invoice_ledger_view(request):
     }
 
     return JsonResponse(str(context), safe=False)
+
+
+
+def inventory_bulk_uploading(request):
+    if request.user.is_authenticated and request.user.is_staff:
+        try:
+            get_emp = Employee.objects.get(user=request.user , status="Active")
+        except:
+            return HttpResponse("Not Allow")
+
+        if request.method == "POST":
+
+            from tablib import Dataset
+            
+            limit = 500
+            dataset = Dataset()
+            new_file = request.FILES['inventory_file']
+
+    
+            if new_file.name.endswith('xlsx') or new_file.name.endswith('XLSX'):
+                file_format = 'xlsx'
+            elif new_file.name.endswith('xls') or new_file.name.endswith('XLS'):
+                file_format = 'xls'
+            elif new_file.name.endswith('csv') or new_file.name.endswith('CSV'):
+                file_format = 'csv'
+            else:
+                return HttpResponse("Wrong Format")
+            
+            imported_data = dataset.load(new_file.read() , format=file_format)
+
+            if len(imported_data) > limit:
+                messages.error(request, "only at a time 500 items upload")
+                return redirect('/api/upload_inventory_file/')
+            
+            for data in imported_data:
+                try:
+                    cate_code = data[0]
+                    prod_name = data[1]
+                    unit_1 = data[2]
+                    unit_2 = data[3]
+                    p_price = data[4]
+                    s_price = data[5]
+                    vendor_code = data[6]
+                    re_order = data[7]
+                    store_1 = data[8]
+                    store_1_open_bal = data[9]
+                    store_2 = data[10]
+                    store_2_open_bal = data[11]
+                    store_3 = data[12]
+                    store_3_open_bal = data[13]
+
+                    get_cate =  data_filter_user_wise(request , Category , Code=cate_code).get(Code=cate_code)
+
+                    if unit_1:
+                        get_unit_1 = data_filter_user_wise(request , Units , unit_value=unit_1 , unit_type="Primary UOM").last()
+                        if get_unit_1:
+                            pass
+                        else:
+                            get_unit_1 = Units.objects.create(user=request.user , branche=get_emp.branche , unit_value=unit_1 , unit_type="Primary UOM")
+                    else:
+                        messages.error(request , "Please Enter Unit 1")
+                        return redirect('/api/upload_inventory_file/')
+                    
+                    if unit_2:
+                        get_unit_2 = data_filter_user_wise(request , Units , unit_value=unit_2 , unit_type="Secondary UOM").last()
+                        if get_unit_2:
+                            pass
+                        else:
+                            get_unit_2 = Units.objects.create(user=request.user , branche=get_emp.branche , unit_value=unit_2 , unit_type="Secondary UOM")
+                    else:
+                        get_unit_2 = None
+                        
+
+                    if vendor_code:
+                        try:
+                            product_vendor = data_filter_user_wise(request , OpenAccount , Code=vendor_code).get(Code=vendor_code)
+                        except:
+                            product_vendor = None
+                    else:
+                        product_vendor = None
+
+                    if store_1:
+                        try:
+                            get_store_1  = data_filter_user_wise(request , CompanyUnits , id=store_1).get(id=store_1)
+                        except:
+                            messages.error(request , "Store not Found Please Enter Store ID")
+                            return redirect('/api/upload_inventory_file/')
+                    else:
+                        messages.error(request , "Store not Found Please Enter Store ID")
+                        return redirect('/api/upload_inventory_file/')
+                    
+                    if store_2:
+                        try:
+                            get_store_2 = data_filter_user_wise(request , CompanyUnits , id=store_2).get(id=store_2)
+                        except:
+                            get_store_2 = None
+                    else:
+                        get_store_2 = None
+
+                    if store_3:
+                        try:
+                            get_store_3 = data_filter_user_wise(request , CompanyUnits , id=store_3).get(id=store_3)
+                        except:
+                            get_store_3 = None
+                    else:
+                        get_store_3 = None
+
+
+
+                    if store_1_open_bal:
+                        store_bal_1 = Decimal(str(store_1_open_bal)).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+                    else:
+                        messages.error(request , "Please Enter Store Opening Stock")
+                        return redirect('/api/upload_inventory_file/')
+
+                    if store_2_open_bal:
+                        store_bal_2 = Decimal(str(store_2_open_bal)).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+                    else:
+                        store_bal_2 = Decimal("0.00")
+                    
+                    if store_3_open_bal:
+                        store_bal_3 = Decimal(str(store_3_open_bal)).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+                    else:
+                        store_bal_3 = Decimal("0.00")
+                    
+                    if re_order:
+                        re_stock_decimal = Decimal(str(re_order)).quantize(Decimal('0.01'), rounding=ROUND_DOWN)
+                    else:
+                        re_stock_decimal = Decimal("0.00")
+
+                    sum_of_opening = store_bal_1 + store_bal_2 + store_bal_3
+
+                    count_cate_obj = data_filter_user_wise(request, Category , Control_Account=get_cate).order_by('-Code').first()
+                    count_prodMaster_obj = data_filter_user_wise(request,  ProductMaster , category=get_cate).order_by('-Code').first()
+
+                    item_code = code_increment("PM-" , get_cate.Code , count_cate_obj , count_prodMaster_obj)
+                    
+                    create_items =  ProductMaster.objects.create(
+                        Code=item_code,
+                        user=request.user,
+                        branche=get_emp.branche,
+                        category=get_cate,
+                        item_name=prod_name,
+                        pri_uom=get_unit_1,
+                        sec_uom=get_unit_2,
+                        Purchase_Price=float(p_price),
+                        sales_Price=float(s_price),
+                        purchase_party=product_vendor,
+                        Opening_Balance=sum_of_opening,
+                        re_order_level=re_stock_decimal,
+                        price_list="Retail",
+                        status="Active",
+                        
+                    )
+
+                    if get_store_1:
+                        UnitListProductMaster.objects.create(
+                            product_master=create_items,
+                            unit=get_store_1,
+                            Opening_Balance_1=store_bal_1
+                        )
+
+                    if get_store_2:
+                        UnitListProductMaster.objects.create(
+                            product_master=create_items,
+                            unit=get_store_2,
+                            Opening_Balance_1=store_bal_2
+                        )
+
+                    if get_store_3:
+                        UnitListProductMaster.objects.create(
+                            product_master=create_items,
+                            unit=get_store_3,
+                            Opening_Balance_1=store_bal_3
+                        )
+
+                except Exception as e: 
+                    messages.error(request , f"{e}")
+                    return redirect('/api/upload_inventory_file/')
+
+
+            messages.success(request , 'Your Inventory File has been Successfully Uploaded')
+            return redirect(f'/app/category/')
+
+        return render(request , 'admin/bulk_upload_inventory.html' )
+    else:
+        return HttpResponse("Not Found")

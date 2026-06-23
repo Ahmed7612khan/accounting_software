@@ -771,9 +771,9 @@ class AccountsAdmin(admin.ModelAdmin):
         else:
             set_com_user =  user_company_save(request, obj, form, change)
             if obj.Control_Account:
-                Accounts_obj = data_filter_user_wise(request , Accounts , Control_Account=obj.Control_Account).count()
-                count_open_obj = data_filter_user_wise(request ,  OpenAccount , Nature=obj.Control_Account).count()
-                obj.Code = settings.self_code_gen(obj.Control_Account.Code , Accounts_obj+count_open_obj)
+                Accounts_obj = data_filter_user_wise(request , Accounts , Control_Account=obj.Control_Account).order_by('-Code').first()
+                count_open_obj = data_filter_user_wise(request ,  OpenAccount , Nature=obj.Control_Account).order_by('-Code').first()
+                obj.Code =  code_increment("CA-" , obj.Control_Account.Code , Accounts_obj , count_open_obj)
             else:
                 Accounts_obj = data_filter_user_wise(request , Accounts , Control_Account=None).count()
                 obj.Code =  settings.self_code_gen("CA-" , Accounts_obj)
@@ -932,10 +932,10 @@ class OpenAccountAdmin(admin.ModelAdmin):
         else:
             set_com_user =  user_branch_save(request, obj, form, change)
 
-            count_Acc_obj = data_filter_user_wise(request , Accounts , Control_Account=obj.Nature).count()
-            count_open_obj = data_filter_user_wise(request , OpenAccount , Nature=obj.Nature).count()
+            count_Acc_obj = data_filter_user_wise(request , Accounts , Control_Account=obj.Nature).order_by('-Code').first()
+            count_open_obj = data_filter_user_wise(request , OpenAccount , Nature=obj.Nature).order_by('-Code').first()
 
-            obj.Code = settings.self_code_gen(obj.Nature.Code , count_Acc_obj+count_open_obj)
+            obj.Code = code_increment("CA-" , obj.Nature.Code , count_Acc_obj , count_open_obj)
 
 
             if set_com_user == True:
@@ -1921,9 +1921,9 @@ class CategoryAdmin(admin.ModelAdmin):
             set_com_user =  user_branch_save(request, obj, form, change)
 
             if obj.Control_Account:
-                category_obj =  data_filter_user_wise(request , Category , Control_Account=obj.Control_Account ).count()
-                count_prodMaster_obj = data_filter_user_wise(request , ProductMaster , category=obj.Control_Account).count()
-                obj.Code = settings.self_code_gen(obj.Control_Account.Code , category_obj+count_prodMaster_obj)
+                category_obj =  data_filter_user_wise(request , Category , Control_Account=obj.Control_Account ).order_by('-Code').first()
+                count_prodMaster_obj = data_filter_user_wise(request , ProductMaster , category=obj.Control_Account).order_by('-Code').first()
+                obj.Code = code_increment("PM-" , obj.Control_Account.Code , category_obj ,  count_prodMaster_obj)
             else:
                 category_obj = data_filter_user_wise(request , Category , Control_Account=None).count()
                 obj.Code =  settings.self_code_gen("PM-" , category_obj)
@@ -2067,9 +2067,10 @@ class ProductMasterAdmin(admin.ModelAdmin):
         else:
             set_com_user =  user_branch_save(request, obj, form, change)
 
-            count_cate_obj = data_filter_user_wise(request, Category , Control_Account=obj.category).count()
-            count_prodMaster_obj = data_filter_user_wise(request,  ProductMaster , category=obj.category).count()
-            obj.Code = settings.self_code_gen(obj.category.Code , count_cate_obj+count_prodMaster_obj)
+            count_cate_obj = data_filter_user_wise(request, Category , Control_Account=obj.category).order_by('-Code').first()
+            count_prodMaster_obj = data_filter_user_wise(request,  ProductMaster , category=obj.category).order_by('-Code').first()
+            # obj.Code = settings.self_code_gen(obj.category.Code , count_cate_obj+count_prodMaster_obj)
+            obj.Code = code_increment("PM-" , obj.category.Code , count_cate_obj ,  count_prodMaster_obj)
 
             if set_com_user == True:
                 super(ProductMasterAdmin, self).save_model(request, obj, form, change)
@@ -2080,7 +2081,6 @@ custom_admin_site.register(ProductMaster , ProductMasterAdmin)
 
 def resave_entries(modeladmin, request, queryset):
     for obj in queryset:
-        print(obj , 'resaved...')
         obj.save()
 resave_entries.short_description = "Resave selected entries"
 

@@ -83,6 +83,29 @@ details[open] > summary {
         color: #009ac8;
         font-size: 23px;
     }
+
+}
+
+
+.inv_tabbing_flex {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+.file_upload_btn > a {
+    background: #00ac45;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    color: white;
+}
+
+.file_upload_btn > a:hover {
+    color: white;
 }
 
 </style>
@@ -114,6 +137,14 @@ details[open] > summary {
        
         <div>
           <div id="tabbed-changeform-tabs" class="tabbed-changeform-tabs">
+
+
+            <div class="inv_tabbing_flex">
+
+         
+            <div class="tabbing_buttons">
+
+   
             <button
               type="button"
               id="tablink-item-details"
@@ -141,9 +172,20 @@ details[open] > summary {
               Store Opening
             </button>
 
+            <span class="tabbed-changeform-tabs-remaining-space"></span>
+
+
+            </div>
+
+            <div class="file_upload_btn">
+              <a href="/api/upload_inventory_file/"><i class="fa fa-upload"></i> Upload Inventory File</a>
+
+            </div>
+
+               </div>
+
  
 
-            <span class="tabbed-changeform-tabs-remaining-space"></span>
           </div>
 
           <div
