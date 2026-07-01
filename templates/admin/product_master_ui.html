@@ -1,22 +1,19 @@
-{% extends "admin/base_site.html" %} {% load static %} {% block content_title %}
-<h1>Inventory Master</h1>
-{% endblock %} {% block extrastyle %} {{ block.super }}
+{% extends "admin/base_site.html" %} 
+{% load static %} 
 
-<link
-  rel="stylesheet"
-  type="text/css"
-  href="{% static 'admin/css/forms.css' %}"
-/>
-<link
-  rel="stylesheet"
-  type="text/css"
-  href="{% static 'app/css/chart_of_account.css' %}"
-/>
+{% block content_title %}
+<h1>Inventory Master</h1>
+{% endblock %} 
+
+{% block extrastyle %} 
+{{ block.super }}
+
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/forms.css' %}"/>
+<link rel="stylesheet" type="text/css" href="{% static 'app/css/chart_of_account.css' %}"/>
 
 <script src="{% static 'admin_interface/related-modal/related-modal.js' %}"></script>
 <script src="{% static 'admin/js/vendor/jquery/jquery.js' %}"></script>
 <script src="{% static 'admin/js/jquery.init.js' %}"></script>
-
 <script src="/static/admin/js/core.js"></script>
 <script src="/static/admin/js/admin/RelatedObjectLookups.js"></script>
 <script src="/static/admin/js/actions.js"></script>
@@ -24,7 +21,8 @@
 <script src="/static/admin/js/prepopulate.js"></script>
 <script src="/static/admin/js/vendor/xregexp/xregexp.js"></script>
 
-<link rel="shortcut icon" href="{% static '/shop/img/fav_icon.jpeg'%}" />
+<link rel="shortcut icon" href="{% static '/shop/img/fav_icon.jpeg'%}"/>
+
 
 <style>
 
@@ -110,1007 +108,1005 @@ details[open] > summary {
 
 </style>
 
-{% endblock %} {% block result_list %}
+
+
+{% endblock %}
+
+{% block result_list %}
 <!-- Our content goes here... -->
-{% endblock %} {% block content %}
+{% endblock %}
+
+{% block content %}
 
 <div class="main_container">
-  <div class="left_side_tree">
-    <div class="inner_nested_table">
-      <div class="nested_table">
-        <div class="tree">
-          <ul class="chart-of-accounts">
-            {% include 'admin/product_master_tree.html' with accounts=data %}
-          </ul>
+    <!-- ===== LEFT SIDE: TREE VIEW ===== -->
+    <div class="left_side_tree">
+        <div class="inner_nested_table">
+            <div class="nested_table">
+                <div class="tree">
+                    <ul class="chart-of-accounts" id="category-tree-root">
+                        {% if perms.app.view_category %}
+                            <!-- Only render top-level categories -->
+                            {% for account in data %}
+                                <li class="li_main_row" id="id_{{account.Code}}">
+                                    <details id="open_file_id_{{account.id}}">
+                                        <summary class="open_file" id="summary_open_close_id_{{account.id}}" data-state="{{account.id}}" folder_close>
+                                            <div class="folder_details_and_action">
+                                                <div class="folder_details">
+                                                    <i class="folder_icon fa fa-folder"></i> {{ account.Account_Title }}
+                                                    <span>{{account.Code}}</span>
+                                                </div>
+                                            </div>
+                                        </summary>
+                                        <ul id="id_ul_{{account.Code}}" class="category-children" data-category-id="{{account.id}}" data-loaded="false">
+                                            <!-- Will be loaded via AJAX -->
+                                            <div class="child-category-loading">
+                                                <span class="loader"></span> Loading...
+                                            </div>
+                                        </ul>
+                                    </details>
+                                    
+                                    <div class="folder_action">
+                                        <div class="action_btn_flex">
+                                            {% if perms.app.add_productmaster %}
+                                                <div class="act_btn act_btn_add add_open_account" data-id="{{account.id}}">
+                                                    <i class="fa fa-user-plus"></i>
+                                                </div>
+                                            {% endif %}
+                                            
+                                            {% if perms.app.add_category %}
+                                                <div class="act_btn act_btn_add add_Main_account" data-id="{{account.id}}">
+                                                    <i class="fa fa-plus"></i>
+                                                </div>
+                                            {% endif %}
+                                            
+                                            {% if perms.app.change_category %}
+                                                <div class="act_btn act_btn_edit" data-id="{{account.id}}">
+                                                    <a class="related-widget-wrapper-link change-related" 
+                                                       id="change_id_category"
+                                                       data-href-template="/app/category/__fk__/change/?_to_field=id&_popup=1" 
+                                                       href="/app/category/{{account.id}}/change/?_to_field=id&_popup=1"
+                                                       title="Change selected category">
+                                                        <i class="fa fa-edit"></i>
+                                                    </a>
+                                                </div>
+                                            {% endif %}
+                                            
+                                            {% if perms.app.delete_category %}
+                                                <div class="act_btn act_btn_trash" data-id="{{account.id}}">
+                                                    <a href="/app/category/{{account.id}}/delete/">
+                                                        <i class="fa fa-trash"></i>
+                                                    </a>
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
         </div>
-      </div>
     </div>
-  </div>
 
-  <div class="rigth_side_form">
-    <div class="add_form_container">
-      <form method="post" id="productmaster_form" novalidate="" enctype="multipart/form-data">
-        <input type="hidden" name="category" id="id_category" />
-        <input type="hidden" id="Parent_code" />
-        <input type="hidden" name="openacc_last" id="openacc_last_id" />
-        {% csrf_token %}
-       
-        <div>
-          <div id="tabbed-changeform-tabs" class="tabbed-changeform-tabs">
-
-
-            <div class="inv_tabbing_flex">
-
-         
-            <div class="tabbing_buttons">
-
-   
-            <button
-              type="button"
-              id="tablink-item-details"
-              class="tabbed-changeform-tablink active"
-              onclick="AdminInterface.tabbedChangeForm.openTab(event, 'item-details')"
-            >
-              Item Details
-            </button>
-
-            <button
-              type="button"
-              id="tablink-inventory"
-              class="tabbed-changeform-tablink 1"
-              onclick="AdminInterface.tabbedChangeForm.openTab(event, 'inventory')"
-            >
-              Inventory
-            </button>
-
-            <button
-              type="button"
-              id="tablink-unit-list"
-              class="tabbed-changeform-tablink"
-              onclick="AdminInterface.tabbedChangeForm.openTab(event, 'unit-list')"
-            >
-              Store Opening
-            </button>
-
-            <span class="tabbed-changeform-tabs-remaining-space"></span>
-
-
-            </div>
-
-            <div class="file_upload_btn">
-              <a href="/api/upload_inventory_file/"><i class="fa fa-upload"></i> Upload Inventory File</a>
-
-            </div>
-
-               </div>
-
- 
-
-          </div>
-
-          <div
-            id="tabcontent-item-details"
-            class="tabbed-changeform-tabcontent active"
-          >
-            <fieldset class="module aligned">
-              <div class="form-row field-Code field-category field-item_name">
-                <div class="fieldBox field-Code">
-                  <label>Code:</label>
-
-              
-                  <div id="Id_code" class="readonly">-------</div>
-                </div>
-
-                <div class="fieldBox field-category">
-                  <label >Category:</label>
-                  <div id="Id_category_name" class="readonly">-------</div>
-                  
-
-              
-                </div>
-
-                <div class="fieldBox field-item_name">
-                  <label class="required inline" for="id_item_name"
-                    >Item name:</label
-                  >
-
-                  <input
-                    type="text"
-                    name="item_name"
-                    class="vTextField"
-                    maxlength="255"
-                    required=""
-                    id="id_item_name"
-                  />
-                </div>
-              </div>
-
-
-              <div
-              class="form-row field-pri_uom field-sec_uom field-territory_uom"
-            >
-              <div class="fieldBox field-pri_uom">
-                <label class="required" for="id_pri_uom">Pri uom:</label>
-
-                <div class="related-widget-wrapper">
-                  <select name="pri_uom" required="" id="id_pri_uom">
-                    <option value="" selected="">---------</option>
-                    {% for i in all_uom %}
-                    {% if i.unit_type == 'Primary UOM' %}
-                    <option value="{{i.id}}">{{i.unit_value}}</option>
-                    {% endif %}
-                    {% endfor %}
-                  </select>
-
-                  <a
-                    class="related-widget-wrapper-link change-related"
-                    id="change_id_pri_uom"
-                    data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1"
-                    title="Change selected units"
-                    ><img
-                      src="/static/admin/img/icon-changelink.svg"
-                      alt="Change" /></a
-                  ><a
-                    class="related-widget-wrapper-link add-related"
-                    id="add_id_pri_uom"
-                    href="/app/units/add/?_to_field=id&amp;_popup=1"
-                    title="Add another units"
-                    ><img src="/static/admin/img/icon-addlink.svg" alt="Add"
-                  /></a>
-                </div>
-              </div>
-
-              <div class="fieldBox field-sec_uom">
-                <label for="id_sec_uom"
-                  >Sec uom:</label
-                >
-
-                <div class="related-widget-wrapper">
-                  <select name="sec_uom" id="id_sec_uom">
-                    <option value="" selected="">---------</option>
-
-                    {% for i in all_uom %}
-                    {% if i.unit_type == 'Secondary UOM' %}
-                    <option value="{{i.id}}">{{i.unit_value}}</option>
-                    {% endif %}
-                    {% endfor %}
-                  </select>
-
-                  <a
-                    class="related-widget-wrapper-link change-related"
-                    id="change_id_sec_uom"
-                    data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1"
-                    title="Change selected units"
-                    ><img
-                      src="/static/admin/img/icon-changelink.svg"
-                      alt="Change" /></a
-                  ><a
-                    class="related-widget-wrapper-link add-related"
-                    id="add_id_sec_uom"
-                    href="/app/units/add/?_to_field=id&amp;_popup=1"
-                    title="Add another units"
-                    ><img src="/static/admin/img/icon-addlink.svg" alt="Add"
-                  /></a>
-                </div>
-              </div>
-
-              <div class="fieldBox field-territory_uom">
-                <label for="id_territory_uom"
-                  >Territory uom:</label
-                >
-
-                <div class="related-widget-wrapper">
-                  <select
-                    name="territory_uom"
-                   
-                    id="id_territory_uom"
-                  >
-                    <option value="" selected="">---------</option>
-
-                    {% for i in all_uom %}
-                    {% if i.unit_type == 'Territory UOM' %}
-                    <option value="{{i.id}}">{{i.unit_value}}</option>
-                    {% endif %}
-                    {% endfor %}
-                  </select>
-
-                  <a
-                    class="related-widget-wrapper-link change-related"
-                    id="change_id_territory_uom"
-                    data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1"
-                    title="Change selected units"
-                    ><img
-                      src="/static/admin/img/icon-changelink.svg"
-                      alt="Change" /></a
-                  ><a
-                    class="related-widget-wrapper-link add-related"
-                    id="add_id_territory_uom"
-                    href="/app/units/add/?_to_field=id&amp;_popup=1"
-                    title="Add another units"
-                    ><img src="/static/admin/img/icon-addlink.svg" alt="Add"
-                  /></a>
-                </div>
-              </div>
-            </div>
-
-              <div class="form-row field-status field-price_list">
-                <div class="fieldBox field-status">
-                  <label class="required" for="id_status">Status:</label>
-
-                  <select name="status" required="" id="id_status">
+    <!-- ===== RIGHT SIDE: FORM ===== -->
+    <div class="rigth_side_form">
+        <div class="add_form_container">
+            <form method="post" id="productmaster_form" novalidate="" enctype="multipart/form-data">
+                <input type="hidden" name="category" id="id_category" />
+                <input type="hidden" id="Parent_code" />
+                <input type="hidden" name="openacc_last" id="openacc_last_id" />
+                {% csrf_token %}
                 
-
-                    <option value="Active" selected="">Active</option>
-
-                    <option value="In Active">In Active</option>
-                  </select>
-                </div>
-
-                <div class="fieldBox field-price_list">
-                  <label class="required inline" for="id_price_list"
-                    >Price list:</label
-                  >
-
-                  <select name="price_list" required="" id="id_price_list">
-                 
-
-                    <option selected value="Retail">Retail</option>
-                    <option  value="Whole Sale">Whole Sale</option>
-
-                  </select>
-                </div>
-
-
-                <div class="fieldBox field-purchase_party">
-                    
-                  
-                      <label class="inline" for="id_purchase_party">Purchase party:</label>
-                      
-                      <div class="related-widget-wrapper">
-
-                        <select name="purchase_party" id="id_purchase_party">
-                          <option value="" selected="">---------</option>
-                          {% for i in get_all_accounts %}
-                          <option value="{{i.id}}">{{i.Account_Name}} | {{i.Code}}</option>
-                          {% endfor %}
-                        </select>
-                          
-                        <a class="related-widget-wrapper-link change-related" id="change_id_purchase_party" data-href-template="/app/openaccount/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected open account"><img src="/static/admin/img/icon-changelink.svg" alt="Change"></a><a class="related-widget-wrapper-link add-related" id="add_id_purchase_party" href="/app/openaccount/add/?_to_field=id&amp;_popup=1" title="Add another open account"><img src="/static/admin/img/icon-addlink.svg" alt="Add"></a><a class="related-widget-wrapper-link delete-related" id="delete_id_purchase_party" data-href-template="/app/openaccount/__fk__/delete/?_to_field=id&amp;_popup=1" title="Delete selected open account"><img src="/static/admin/img/icon-deletelink.svg" alt="Delete"></a>
-                          
-                      </div>
-                                                              
-                      </div>
-
-              </div>
-
-              <div
-                class="form-row field-sales_Price field-sales_tax field-discount"
-              >
-
-
-                <div class="fieldBox field-Purchase_Price">
-                <label class="required" for="id_Purchase_Price">Purchase Price:</label>
-                <input type="number" name="Purchase_Price" value="0" step="any" required="" id="id_Purchase_Price">
-
-                </div>
-
-                <div class="fieldBox field-sales_Price">
-                  <label class="required" for="id_sales_Price"
-                    >Sale Price:</label
-                  >
-
-                  <input
-                    type="number"
-                    name="sales_Price"
-                    value="0"
-                    step="any"
-                    required=""
-                    id="id_sales_Price"
-                  />
-                </div>
-
-                <div class="fieldBox field-sales_tax">
-                  <label class="required inline" for="id_sales_tax"
-                    >Sale Tax %:</label
-                  >
-
-                  <input
-                    type="number"
-                    name="sales_tax"
-                    value="0"
-                    step="any"
-                    required=""
-                    id="id_sales_tax"
-                  />
-                </div>
-
-                <div class="fieldBox field-discount">
-                  <label class="required inline" for="id_discount"
-                    >Discount %:</label
-                  >
-
-                  <input
-                    type="number"
-                    name="discount"
-                    value="0"
-                    step="any"
-                    required=""
-                    id="id_discount"
-                  />
-                </div>
-              </div>
-
-             
-
-
-              <div class="form-row field-currency field-Expiry field-item_weight">
-            
-            
-                <div class="fieldBox field-currency">
-                    
-                    
-                   <label for="id_currency">Currency:</label>
-                        
-                <div class="related-widget-wrapper">
-                  <select name="currency" id="id_currency">
-            
-
-                {% for i in  all_currency %}
-                <option value="{{i.id}}" {% if forloop.counter == 1 %} selected {% endif %}
-                  
-                >{{i.Currency_name}}</option>
-                  
-                {% endfor %}
-
-              </select>
-    
-        <a class="related-widget-wrapper-link change-related" id="change_id_currency" data-href-template="/app/currencylist/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected currency list" href="/app/currencylist/1/change/?_to_field=id&amp;_popup=1"><img src="/static/admin/img/icon-changelink.svg" alt="Change"></a><a class="related-widget-wrapper-link add-related" id="add_id_currency" href="/app/currencylist/add/?_to_field=id&amp;_popup=1" title="Add another currency list"><img src="/static/admin/img/icon-addlink.svg" alt="Add"></a><a class="related-widget-wrapper-link delete-related" id="delete_id_currency" data-href-template="/app/currencylist/__fk__/delete/?_to_field=id&amp;_popup=1" title="Delete selected currency list" href="/app/currencylist/1/delete/?_to_field=id&amp;_popup=1"><img src="/static/admin/img/icon-deletelink.svg" alt="Delete"></a>
-    
-</div>
-                        
-                    
-                </div>
-                
-            
-                <div class="fieldBox field-Expiry">
-                    
-                    
-                        <label class="inline" for="id_Expiry">Expiry:</label>
-                        
-                            <input type="date" name="Expiry" class="vDateField" size="10" required id="id_Expiry">
-                        
-                    
-                </div>
-                
-
-                <div class="fieldBox field-item_weight">
-                    
-                    
-                        <label class="required inline" for="id_item_weight">Item weight:</label>
-                        
-                        <input type="number" name="item_weight" value="0.5" step="any" required="" id="id_item_weight">
-                    
-                </div>
-            
-            </div>
-
-            <div class="form-row field-Item_Image">
-            
-            
                 <div>
-                        <label for="id_Item_Image">Item Image:</label>
-                        
-                        <input type="file" name="Item_Image" accept="image/*" id="id_Item_Image">
+                    <div id="tabbed-changeform-tabs" class="tabbed-changeform-tabs">
+                        <div class="inv_tabbing_flex">
+                            <div class="tabbing_buttons">
+                                <button type="button" id="tablink-item-details" 
+                                        class="tabbed-changeform-tablink active" 
+                                        onclick="AdminInterface.tabbedChangeForm.openTab(event, 'item-details')">
+                                    Item Details
+                                </button>
+                                <button type="button" id="tablink-inventory" 
+                                        class="tabbed-changeform-tablink 1" 
+                                        onclick="AdminInterface.tabbedChangeForm.openTab(event, 'inventory')">
+                                    Inventory
+                                </button>
+                                <button type="button" id="tablink-unit-list" 
+                                        class="tabbed-changeform-tablink" 
+                                        onclick="AdminInterface.tabbedChangeForm.openTab(event, 'unit-list')">
+                                    Store Opening
+                                </button>
+                                <span class="tabbed-changeform-tabs-remaining-space"></span>
+                            </div>
+                            <div class="file_upload_btn">
+                                <a href="/api/upload_inventory_file/">
+                                    <i class="fa fa-upload"></i> Upload Inventory File
+                                </a>
+                            </div>
+                        </div>
+                    </div>
 
+                    <!-- ===== TAB 1: Item Details ===== -->
+                    <div id="tabcontent-item-details" class="tabbed-changeform-tabcontent active">
+                        <fieldset class="module aligned">
+                            <div class="form-row field-Code field-category field-item_name">
+                                <div class="fieldBox field-Code">
+                                    <label>Code:</label>
+                                    <div id="Id_code" class="readonly">-------</div>
+                                </div>
+                                <div class="fieldBox field-category">
+                                    <label>Category:</label>
+                                    <div id="Id_category_name" class="readonly">-------</div>
+                                </div>
+                                <div class="fieldBox field-item_name">
+                                    <label class="required inline" for="id_item_name">Item name:</label>
+                                    <input type="text" name="item_name" class="vTextField" maxlength="255" required="" id="id_item_name" />
+                                </div>
+                            </div>
+
+                            <div class="form-row field-pri_uom field-sec_uom field-territory_uom">
+                                <div class="fieldBox field-pri_uom">
+                                    <label class="required" for="id_pri_uom">Pri uom:</label>
+                                    <div class="related-widget-wrapper">
+                                        <select name="pri_uom" required="" id="id_pri_uom">
+                                            <option value="" selected="">---------</option>
+                                            {% for i in all_uom %}
+                                                {% if i.unit_type == 'Primary UOM' %}
+                                                    <option value="{{i.id}}">{{i.unit_value}}</option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </select>
+                                        <a class="related-widget-wrapper-link change-related" id="change_id_pri_uom"
+                                           data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected units">
+                                            <img src="/static/admin/img/icon-changelink.svg" alt="Change" />
+                                        </a>
+                                        <a class="related-widget-wrapper-link add-related" id="add_id_pri_uom"
+                                           href="/app/units/add/?_to_field=id&amp;_popup=1" title="Add another units">
+                                            <img src="/static/admin/img/icon-addlink.svg" alt="Add" />
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="fieldBox field-sec_uom">
+                                    <label for="id_sec_uom">Sec uom:</label>
+                                    <div class="related-widget-wrapper">
+                                        <select name="sec_uom" id="id_sec_uom">
+                                            <option value="" selected="">---------</option>
+                                            {% for i in all_uom %}
+                                                {% if i.unit_type == 'Secondary UOM' %}
+                                                    <option value="{{i.id}}">{{i.unit_value}}</option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </select>
+                                        <a class="related-widget-wrapper-link change-related" id="change_id_sec_uom"
+                                           data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected units">
+                                            <img src="/static/admin/img/icon-changelink.svg" alt="Change" />
+                                        </a>
+                                        <a class="related-widget-wrapper-link add-related" id="add_id_sec_uom"
+                                           href="/app/units/add/?_to_field=id&amp;_popup=1" title="Add another units">
+                                            <img src="/static/admin/img/icon-addlink.svg" alt="Add" />
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="fieldBox field-territory_uom">
+                                    <label for="id_territory_uom">Territory uom:</label>
+                                    <div class="related-widget-wrapper">
+                                        <select name="territory_uom" id="id_territory_uom">
+                                            <option value="" selected="">---------</option>
+                                            {% for i in all_uom %}
+                                                {% if i.unit_type == 'Territory UOM' %}
+                                                    <option value="{{i.id}}">{{i.unit_value}}</option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </select>
+                                        <a class="related-widget-wrapper-link change-related" id="change_id_territory_uom"
+                                           data-href-template="/app/units/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected units">
+                                            <img src="/static/admin/img/icon-changelink.svg" alt="Change" />
+                                        </a>
+                                        <a class="related-widget-wrapper-link add-related" id="add_id_territory_uom"
+                                           href="/app/units/add/?_to_field=id&amp;_popup=1" title="Add another units">
+                                            <img src="/static/admin/img/icon-addlink.svg" alt="Add" />
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row field-status field-price_list">
+                                <div class="fieldBox field-status">
+                                    <label class="required" for="id_status">Status:</label>
+                                    <select name="status" required="" id="id_status">
+                                        <option value="Active" selected="">Active</option>
+                                        <option value="In Active">In Active</option>
+                                    </select>
+                                </div>
+                                <div class="fieldBox field-price_list">
+                                    <label class="required inline" for="id_price_list">Price list:</label>
+                                    <select name="price_list" required="" id="id_price_list">
+                                        <option selected value="Retail">Retail</option>
+                                        <option value="Whole Sale">Whole Sale</option>
+                                    </select>
+                                </div>
+                                <div class="fieldBox field-purchase_party">
+                                    <label class="inline" for="id_purchase_party">Purchase party:</label>
+                                    <div class="related-widget-wrapper">
+                                        <select name="purchase_party" id="id_purchase_party">
+                                            <option value="" selected="">---------</option>
+                                            {% for i in get_all_accounts %}
+                                                <option value="{{i.id}}">{{i.Account_Name}} | {{i.Code}}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <a class="related-widget-wrapper-link change-related" id="change_id_purchase_party"
+                                           data-href-template="/app/openaccount/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected open account">
+                                            <img src="/static/admin/img/icon-changelink.svg" alt="Change" />
+                                        </a>
+                                        <a class="related-widget-wrapper-link add-related" id="add_id_purchase_party"
+                                           href="/app/openaccount/add/?_to_field=id&amp;_popup=1" title="Add another open account">
+                                            <img src="/static/admin/img/icon-addlink.svg" alt="Add" />
+                                        </a>
+                                        <a class="related-widget-wrapper-link delete-related" id="delete_id_purchase_party"
+                                           data-href-template="/app/openaccount/__fk__/delete/?_to_field=id&amp;_popup=1" title="Delete selected open account">
+                                            <img src="/static/admin/img/icon-deletelink.svg" alt="Delete" />
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-row field-sales_Price field-sales_tax field-discount">
+                                <div class="fieldBox field-Purchase_Price">
+                                    <label class="required" for="id_Purchase_Price">Purchase Price:</label>
+                                    <input type="number" name="Purchase_Price" value="0" step="any" required="" id="id_Purchase_Price" />
+                                </div>
+                                <div class="fieldBox field-sales_Price">
+                                    <label class="required" for="id_sales_Price">Sale Price:</label>
+                                    <input type="number" name="sales_Price" value="0" step="any" required="" id="id_sales_Price" />
+                                </div>
+                                <div class="fieldBox field-sales_tax">
+                                    <label class="required inline" for="id_sales_tax">Sale Tax %:</label>
+                                    <input type="number" name="sales_tax" value="0" step="any" required="" id="id_sales_tax" />
+                                </div>
+                                <div class="fieldBox field-discount">
+                                    <label class="required inline" for="id_discount">Discount %:</label>
+                                    <input type="number" name="discount" value="0" step="any" required="" id="id_discount" />
+                                </div>
+                            </div>
+
+                            <div class="form-row field-currency field-Expiry field-item_weight">
+                                <div class="fieldBox field-currency">
+                                    <label for="id_currency">Currency:</label>
+                                    <div class="related-widget-wrapper">
+                                        <select name="currency" id="id_currency">
+                                            {% for i in all_currency %}
+                                                <option value="{{i.id}}" {% if forloop.counter == 1 %}selected{% endif %}>
+                                                    {{i.Currency_name}}
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+                                        <a class="related-widget-wrapper-link change-related" id="change_id_currency"
+                                           data-href-template="/app/currencylist/__fk__/change/?_to_field=id&amp;_popup=1" title="Change selected currency list">
+                                            <img src="/static/admin/img/icon-changelink.svg" alt="Change" />
+                                        </a>
+                                        <a class="related-widget-wrapper-link add-related" id="add_id_currency"
+                                           href="/app/currencylist/add/?_to_field=id&amp;_popup=1" title="Add another currency list">
+                                            <img src="/static/admin/img/icon-addlink.svg" alt="Add" />
+                                        </a>
+                                        <a class="related-widget-wrapper-link delete-related" id="delete_id_currency"
+                                           data-href-template="/app/currencylist/__fk__/delete/?_to_field=id&amp;_popup=1" title="Delete selected currency list">
+                                            <img src="/static/admin/img/icon-deletelink.svg" alt="Delete" />
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="fieldBox field-Expiry">
+                                    <label class="inline" for="id_Expiry">Expiry:</label>
+                                    <input type="date" name="Expiry" class="vDateField" size="10" id="id_Expiry" />
+                                </div>
+                                <div class="fieldBox field-item_weight">
+                                    <label class="required inline" for="id_item_weight">Item weight:</label>
+                                    <input type="number" name="item_weight" value="0.5" step="any" required="" id="id_item_weight" />
+                                </div>
+                            </div>
+
+                            <div class="form-row field-Item_Image">
+                                <div>
+                                    <label for="id_Item_Image">Item Image:</label>
+                                    <input type="file" name="Item_Image" accept="image/*" id="id_Item_Image" />
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+
+                    <!-- ===== TAB 2: Inventory ===== -->
+                    <div id="tabcontent-inventory" class="tabbed-changeform-tabcontent 1">
+                        <fieldset class="module aligned">
+                            <div class="form-row field-min_stock field-max_stock">
+                                <div class="fieldBox field-min_stock">
+                                    <label class="required" for="id_min_stock">Min stock:</label>
+                                    <input type="number" name="min_stock" value="0" class="vIntegerField" min="0" required="" id="id_min_stock" />
+                                </div>
+                                <div class="fieldBox field-max_stock">
+                                    <label class="required inline" for="id_max_stock">Max stock:</label>
+                                    <input type="number" name="max_stock" value="0" class="vIntegerField" min="0" required="" id="id_max_stock" />
+                                </div>
+                            </div>
+
+                            <div class="form-row field-Opening_Balance field-Closing_Balance">
+                                <div class="fieldBox field-Opening_Balance">
+                                    <label class="required" for="id_Opening_Balance">Opening Balance:</label>
+                                    <input type="number" name="Opening_Balance" value="0" step="0.01" class="vIntegerField" required="" 
+                                           id="id_Opening_Balance" 
+                                           onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" 
+                                           oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" />
+                                </div>
+                                <div class="fieldBox field-Closing_Balance">
+                                    <label class="required inline" for="id_Closing_Balance">Closing Balance:</label>
+                                    <input type="number" name="Closing_Balance" value="0" step="0.01" class="vIntegerField" required="" 
+                                           id="id_Closing_Balance" 
+                                           onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" 
+                                           oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" />
+                                </div>
+                            </div>
+
+                            <div class="form-row field-slow_moving field-dead">
+                                <div class="fieldBox field-slow_moving">
+                                    <input type="checkbox" name="slow_moving" id="id_slow_moving" />
+                                    <label class="vCheckboxLabel" for="id_slow_moving">Slow moving</label>
+                                </div>
+                                <div class="fieldBox field-dead">
+                                    <input type="checkbox" name="dead" id="id_dead" />
+                                    <label class="vCheckboxLabel inline" for="id_dead">Dead</label>
+                                </div>
+                            </div>
+
+                            <div class="form-row field-re_order_level field-demand_order">
+                                <div class="fieldBox field-re_order_level">
+                                    <label class="required" for="id_re_order_level">Re order level:</label>
+                                    <input type="number" name="re_order_level" value="0" step="0.01" required="" 
+                                           id="id_re_order_level" 
+                                           onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" 
+                                           oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" />
+                                </div>
+                                <div class="fieldBox field-demand_order">
+                                    <label class="required inline" for="id_demand_order">Demand order:</label>
+                                    <input type="number" name="demand_order" value="0" step="0.01" class="vIntegerField" required="" 
+                                           id="id_demand_order" 
+                                           onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" 
+                                           oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" />
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+
+                    <!-- ===== TAB 3: Store Opening ===== -->
+                    <div id="tabcontent-unit-list" class="tabbed-changeform-tabcontent">
+                        <div class="list_checked_container">
+                            <div class="list_checked_item">
+                                <div class="list_checked">
+                                    <input type="hidden" name="unitlistproductmaster_set-TOTAL_FORMS" value="0" id="id_unitlistproductmaster_set-TOTAL_FORMS" autocomplete="off" />
+                                    <input type="hidden" name="unitlistproductmaster_set-INITIAL_FORMS" value="0" id="id_unitlistproductmaster_set-INITIAL_FORMS" />
+                                    <input type="hidden" name="unitlistproductmaster_set-MIN_NUM_FORMS" value="0" id="id_unitlistproductmaster_set-MIN_NUM_FORMS" autocomplete="off" />
+                                    <input type="hidden" name="unitlistproductmaster_set-MAX_NUM_FORMS" value="1000" id="id_unitlistproductmaster_set-MAX_NUM_FORMS" autocomplete="off" />
+                                    <input type="hidden" name="departmentlistproductmaster_set-TOTAL_FORMS" value="0" id="id_departmentlistproductmaster_set-TOTAL_FORMS" autocomplete="off" />
+                                    <input type="hidden" name="departmentlistproductmaster_set-INITIAL_FORMS" value="0" id="id_departmentlistproductmaster_set-INITIAL_FORMS" />
+                                    <input type="hidden" name="departmentlistproductmaster_set-MIN_NUM_FORMS" value="0" id="id_departmentlistproductmaster_set-MIN_NUM_FORMS" autocomplete="off" />
+                                    <input type="hidden" name="departmentlistproductmaster_set-MAX_NUM_FORMS" value="1000" id="id_departmentlistproductmaster_set-MAX_NUM_FORMS" autocomplete="off" />
+
+                                    <table class="opening_store_table">
+                                        <thead>
+                                            <tr class="form-row-cus-header">
+                                                <th>Store</th>
+                                                <th>Opening Bal 1</th>
+                                                <th>Opening Bal 2</th>
+                                                <th>Opening Amt</th>
+                                                <th>Closing Bal</th>
+                                                <th>Closing Amt</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for i in all_unit %}
+                                                <tr class="form-row has_original dynamic-unitlistproductmaster_set" id="unitlistproductmaster_set-{{forloop.counter0}}">
+                                                    <td class="original">
+                                                        <input type="hidden" name="unitlistproductmaster_set-{{ forloop.counter0 }}-id" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-id" />
+                                                        <input type="hidden" name="unitlistproductmaster_set-{{ forloop.counter0 }}-product_master" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-product_master" />
+                                                    </td>
+                                                    <td class="field-unit">
+                                                        <label for="unit_list_id_{{i.id}}">{{i.unit_name}}</label>
+                                                        <input type="hidden" class="unit_checked_check" data-dataid="{{i.id}}" 
+                                                               id="unit_list_id_{{i.id}}" name="unitlistproductmaster_set-{{ forloop.counter0 }}-unit" value="{{i.id}}" />
+                                                    </td>
+                                                    <td class="field-Opening_Balance_1">
+                                                        <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_1" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_1" />
+                                                    </td>
+                                                    <td class="field-Opening_Balance_2">
+                                                        <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_2" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_2" />
+                                                    </td>
+                                                    <td class="field-Opening_Amount">
+                                                        <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Amount" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Amount" />
+                                                    </td>
+                                                    <td class="field-Closing_Balance">
+                                                        <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Balance" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Balance" />
+                                                    </td>
+                                                    <td class="field-Closing_Amount">
+                                                        <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Amount" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Amount" />
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <script type="text/javascript" id="admin-interface-tabbed-changeform-script" src="/static/admin_interface/tabbed-changeform/tabbed-changeform.js"></script>
+
+                    <div class="submit-row">
+                        <input type="button" id="Main_save_btn" value="Save" class="default" name="_save" />
+                    </div>
+
+                    <script id="django-admin-form-add-constants" src="/static/admin/js/change_form.js" data-model-name="productmaster" async=""></script>
+                    <script id="django-admin-prepopulated-fields-constants" src="/static/admin/js/prepopulate_init.js" data-prepopulated-fields="[]"></script>
                 </div>
-            
-            </div>
-
-            </fieldset>
-          </div>
-
-          <div id="tabcontent-inventory" class="tabbed-changeform-tabcontent 1">
-            <fieldset class="module aligned">
-              <div class="form-row field-min_stock field-max_stock">
-                <div class="fieldBox field-min_stock">
-                  <label class="required" for="id_min_stock">Min stock:</label>
-
-                  <input
-                    type="number"
-                    name="min_stock"
-                    value="0"
-                    class="vIntegerField"
-                    min="0"
-                    required=""
-                    id="id_min_stock"
-                  />
-                </div>
-
-                <div class="fieldBox field-max_stock">
-                  <label class="required inline" for="id_max_stock"
-                    >Max stock:</label
-                  >
-
-                  <input
-                    type="number"
-                    name="max_stock"
-                    value="0"
-                    class="vIntegerField"
-                    min="0"
-                    required=""
-                    id="id_max_stock"
-                  />
-                </div>
-              </div>
-
-              <div class="form-row field-Opening_Balance field-Closing_Balance">
-            
-            
-                <div class="fieldBox field-Opening_Balance">
-                    
-                    
-                        <label class="required" for="id_Opening_Balance">Opening Balance:</label>
-                        
-                            <input type="number" name="Opening_Balance" value="0" step="0.01"  class="vIntegerField" required="" id="id_Opening_Balance" onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" ">
-                </div>
-                
-            
-                <div class="fieldBox field-Closing_Balance">
-                    
-                    
-                        <label class="required inline" for="id_Closing_Balance">Closing Balance:</label>
-                        
-                            <input type="number" name="Closing_Balance" value="0" step="0.01"  class="vIntegerField" required="" id="id_Closing_Balance"  onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)">
-                        
-                    
-                </div>
-                
-            
+            </form>
         </div>
-
-              <div class="form-row field-slow_moving field-dead">
-                <div class="fieldBox field-slow_moving">
-                  <input
-                    type="checkbox"
-                    name="slow_moving"
-                    id="id_slow_moving"
-                  /><label class="vCheckboxLabel" for="id_slow_moving"
-                    >Slow moving</label
-                  >
-                </div>
-
-                <div class="fieldBox field-dead">
-                  <input type="checkbox" name="dead" id="id_dead" /><label
-                    class="vCheckboxLabel inline"
-                    for="id_dead"
-                    >Dead</label
-                  >
-                </div>
-              </div>
-
-
-
-              <div class="form-row field-re_order_level field-demand_order">
-            
-                  <div class="fieldBox field-re_order_level">
-                          <label class="required" for="id_re_order_level">Re order level:</label>
-                          <input type="number" name="re_order_level" value="0" step="0.01" required="" id="id_re_order_level" onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" >
-                  </div>
-              
-                  <div class="fieldBox field-demand_order">
-
-                      <label class="required inline" for="id_demand_order">Demand order:</label>
-                    <input type="number" name="demand_order" value="0"  step="0.01"  class="vIntegerField" required="" id="id_demand_order"  onchange="this.value = isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value).toFixed(2)" oninput="if(this.value.includes('.') && this.value.split('.')[1].length > 2) this.value = parseFloat(this.value).toFixed(2)" >
-
-                  </div>
-              
-              </div>
-
-            </fieldset>
-          </div>
-
-          <div id="tabcontent-unit-list" class="tabbed-changeform-tabcontent">
-            
-            <div class="list_checked_container">
-              <div class="list_checked_item">
-                <div class="list_checked">
-
-                  <input type="hidden" name="unitlistproductmaster_set-TOTAL_FORMS" value="0" id="id_unitlistproductmaster_set-TOTAL_FORMS" autocomplete="off">
-
-                  <input type="hidden" name="unitlistproductmaster_set-INITIAL_FORMS" value="0" id="id_unitlistproductmaster_set-INITIAL_FORMS">
-
-                  <input type="hidden" name="unitlistproductmaster_set-MIN_NUM_FORMS" value="0" id="id_unitlistproductmaster_set-MIN_NUM_FORMS" autocomplete="off">
-
-                  
-                  <input type="hidden" name="unitlistproductmaster_set-MAX_NUM_FORMS" value="1000" id="id_unitlistproductmaster_set-MAX_NUM_FORMS" autocomplete="off">
-
-                  <input type="hidden" name="departmentlistproductmaster_set-TOTAL_FORMS" value="0" id="id_departmentlistproductmaster_set-TOTAL_FORMS"  autocomplete="off">
-
-                  <input type="hidden" name="departmentlistproductmaster_set-INITIAL_FORMS" value="0" id="id_departmentlistproductmaster_set-INITIAL_FORMS">
-
-                  <input type="hidden" name="departmentlistproductmaster_set-MIN_NUM_FORMS" value="0" id="id_departmentlistproductmaster_set-MIN_NUM_FORMS" autocomplete="off">
-
-                  <input type="hidden" name="departmentlistproductmaster_set-MAX_NUM_FORMS" value="1000" id="id_departmentlistproductmaster_set-MAX_NUM_FORMS" autocomplete="off">
-
-                  
-                  <table class="opening_store_table"> 
-             
-                    <thead>
-                      <tr class="form-row-cus-header">
-                        <th>Store</th>
-                        <th>Opening Bal 1</th>
-                        <th>Opening Bal 2</th>
-                        <th>Opening Amt</th>
-                        <th>Closing Bal</th>
-                        <th>Closing Amt</th>
-        
-                      </tr>
-
-                    </thead>
-                    
-                    <tbody>
-                
-
-                       {% for i in all_unit %}
-
-
-                          <tr class="form-row has_original dynamic-unitlistproductmaster_set" id="unitlistproductmaster_set-{{forloop.counter0}}">
-
-                            <td class="original">
-          
-                              <input type="hidden" name="unitlistproductmaster_set-{{ forloop.counter0 }}-id" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-id">
-                              <input type="hidden" name="unitlistproductmaster_set-{{ forloop.counter0 }}-product_master" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-product_master">
-                              
-                            </td>
-            
-
-                            <td class="field-unit">
-                                <label for="unit_list_id_{{i.id}}">{{i.unit_name}}</label>
-                                <input type="hidden" class="unit_checked_check" data-dataid="{{i.id}}" id="unit_list_id_{{i.id}}"  name="unitlistproductmaster_set-{{ forloop.counter0 }}-unit" value="{{i.id}}">
-                            </td>
-                      
-
-                            <td class="field-Opening_Balance_1">
-                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_1" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_1">
-                            </td>
-                    
-                            <td class="field-Opening_Balance_2">
-                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_2" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Balance_2">
-                            </td>
-                            
-                            <td class="field-Opening_Amount">
-                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Amount" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Opening_Amount">
-                            </td>
-                            
-                            <td class="field-Closing_Balance">
-                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Balance" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Balance">
-                            </td>
-                            
-                            <td class="field-Closing_Amount">
-                                <input type="number" name="unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Amount" value="0.00" step="0.01" id="id_unitlistproductmaster_set-{{ forloop.counter0 }}-Closing_Amount">
-                            </td>
-                            
-                
-                          </tr>
-                            
-                          {% endfor %}
-                          
-
-
-
-                    </tbody>
-                  </table>
-                 
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- <div id="tabcontent-department-list" class="tabbed-changeform-tabcontent">
-            
-          
-          </div> -->
-
-          <script
-            type="text/javascript"
-            id="admin-interface-tabbed-changeform-script"
-            src="/static/admin_interface/tabbed-changeform/tabbed-changeform.js"
-          ></script>
-
-          <div class="submit-row">
-
-           
-            <input
-            type="button"
-            id="Main_save_btn"
-            value="Save"
-            class="default"
-            name="_save"
-          />
-
-      
-          </div>
-
-          <script
-            id="django-admin-form-add-constants"
-            src="/static/admin/js/change_form.js"
-            data-model-name="productmaster"
-            async=""
-          ></script>
-
-          <script
-            id="django-admin-prepopulated-fields-constants"
-            src="/static/admin/js/prepopulate_init.js"
-            data-prepopulated-fields="[]"
-          ></script>
-        </div>
-      </form>
     </div>
-  </div>
 </div>
 
+<!-- ===== MODAL ===== -->
 <div class="drop_back"></div>
-
 <div class="add_account_modal">
-  <div class="modal_inner">
-    <div class="modal_header">
-      <div class="header_title">Add Account</div>
-      <div class="modal_close_btn_icon" onclick="modal_close()">
-        <i class="fa fa-times-circle"></i>
-      </div>
-    </div>
-    <div class="modal_container">
-      <form method="post" id="accounts_form" novalidate="">
-        <input type="hidden" name="Control_Account" id="id_Control_Account" />
-        <input type="hidden" id="Id_account_parent_code" />
-        <input type="hidden" id="Id_account_last_id" />
-        {% csrf_token %}
-        <div>
-          <fieldset class="module aligned">
-            <div
-              class="form-row field-Code field-Control_Account field-Account_Title"
-            >
-              <div class="fieldBox field-Code">
-                <label>Code:</label>
-
-                <div id="id_account_code" class="readonly">----------</div>
-              </div>
-
-              <div class="fieldBox field-Control_Account">
-                <label>Controlled Account:</label>
-                <div id="Id_control_name" class="readonly">----------</div>
-              </div>
-
-              <div class="fieldBox field-Account_Title">
-                <label class="required inline" for="id_contorl_Account_Title"
-                  >Category Title:</label
-                >
-
-                <input
-                  type="text"
-                  name="Account_Title"
-                  class="vTextField"
-                  maxlength="255"
-                  required=""
-                  id="id_contorl_Account_Title"
-                />
-              </div>
+    <div class="modal_inner">
+        <div class="modal_header">
+            <div class="header_title">Add Account</div>
+            <div class="modal_close_btn_icon" onclick="modal_close()">
+                <i class="fa fa-times-circle"></i>
             </div>
-          </fieldset>
-
-          <div class="submit-row">
-            <input
-              type="button"
-              id="Add_Account_Main_save_btn"
-              value="Save"
-              class="default"
-              name="_save"
-            />
-          </div>
         </div>
-      </form>
+        <div class="modal_container">
+            <form method="post" id="accounts_form" novalidate="">
+                <input type="hidden" name="Control_Account" id="id_Control_Account" />
+                <input type="hidden" id="Id_account_parent_code" />
+                <input type="hidden" id="Id_account_last_id" />
+                {% csrf_token %}
+                <div>
+                    <fieldset class="module aligned">
+                        <div class="form-row field-Code field-Control_Account field-Account_Title">
+                            <div class="fieldBox field-Code">
+                                <label>Code:</label>
+                                <div id="id_account_code" class="readonly">----------</div>
+                            </div>
+                            <div class="fieldBox field-Control_Account">
+                                <label>Controlled Account:</label>
+                                <div id="Id_control_name" class="readonly">----------</div>
+                            </div>
+                            <div class="fieldBox field-Account_Title">
+                                <label class="required inline" for="id_contorl_Account_Title">Category Title:</label>
+                                <input type="text" name="Account_Title" class="vTextField" maxlength="255" required="" id="id_contorl_Account_Title" />
+                            </div>
+                        </div>
+                    </fieldset>
+                    <div class="submit-row">
+                        <input type="button" id="Add_Account_Main_save_btn" value="Save" class="default" name="_save" />
+                    </div>
+                </div>
+            </form>
+        </div>
     </div>
-  </div>
 </div>
+
+
 
 <script>
+// ============================================
+// 1. FOLDER OPEN/CLOSE WITH AJAX LAZY LOADING
+// ============================================
+var loadingCategories = {};
+var loadedCategories = {};
 
-
-  $(".chart-of-accounts").on("click", ".open_file[folder_close]", function () {
+$(".chart-of-accounts").on("click", ".open_file[folder_close]", function() {
     var state = $(this).data("state");
+    var $details = $("#open_file_id_" + state);
+    var $ul = $details.find('ul.category-children');
+    var categoryId = $ul.data('category-id');
+    
     $(this).removeAttr("folder_close");
     $(this).attr("folder_open", "");
+    
+    // Save state in URL
     const params = new URLSearchParams(window.location.search);
     var openlist = params.get("e");
-
     if (openlist) {
-      var idarray = JSON.parse(openlist);
-
-      idarray.push(parseInt(state));
-
-      window.history.replaceState(null, null, "?e=[" + idarray + "]");
+        var idarray = JSON.parse(openlist);
+        if (!idarray.includes(parseInt(state))) {
+            idarray.push(parseInt(state));
+        }
+        window.history.replaceState(null, null, "?e=[" + idarray + "]");
     } else {
-      window.history.replaceState(null, null, "?e=[" + state + "]");
+        window.history.replaceState(null, null, "?e=[" + state + "]");
     }
-  });
+    
+    // Load children if not already loaded
+    if (!loadedCategories[categoryId] && !loadingCategories[categoryId]) {
+        loadCategoryChildren(categoryId, $ul);
+    }
+});
 
-  $(".chart-of-accounts").on("click", ".open_file[folder_open]", function () {
+$(".chart-of-accounts").on("click", ".open_file[folder_open]", function() {
     var state = $(this).data("state");
     $(this).removeAttr("folder_open");
     $(this).attr("folder_close", "");
+    
+    // Remove from URL state
     const params = new URLSearchParams(window.location.search);
     var openlist = params.get("e");
-
     if (openlist) {
-      var idarray = JSON.parse(openlist);
-      for (let i = 0; i < idarray.length; i++) {
-        console.log(i);
-        console.log(idarray[i], parseInt(state));
-        if (idarray[i] == parseInt(state)) {
-          const index = idarray.indexOf(idarray[i]);
-          if (index > -1) {
-            // only splice array when item is found
-            idarray.splice(index, 1); // 2nd parameter means remove one item only
-          }
-        }
-      }
-      window.history.replaceState(null, null, "?e=[" + idarray + "]");
+        var idarray = JSON.parse(openlist);
+        idarray = idarray.filter(id => id !== parseInt(state));
+        window.history.replaceState(null, null, "?e=[" + idarray + "]");
     }
-  });
+});
 
-  function folderAutoOpen() {
-    const params = new URLSearchParams(window.location.search);
-    var openlist = params.get("e");
-
-    if (openlist) {
-      var idarray = JSON.parse(openlist);
-
-      for (let i of idarray) {
-
-        $("#open_file_id_" + i + "").attr("open", "");
-        $("#summary_open_close_id_" + i + "").removeAttr("folder_close");
-        $("#summary_open_close_id_" + i + "").attr("folder_open", "");
-      }
-    }
-  }
-
-  folderAutoOpen();
-
-  $(".chart-of-accounts").on("click", ".add_open_account", function () {
-    // Run Ajax
-
+// ============================================
+// 2. AJAX LAZY LOADING FUNCTION
+// ============================================
+function loadCategoryChildren(categoryId, $ul) {
+    loadingCategories[categoryId] = true;
+    
     $.ajax({
-      url: "/api/add_product_master_api/",
-      type: "get",
-      data: {
-        id: $(this).data("id"),
-      },
-      dataType: "json",
-      beforeSend: function () {},
-      success: function (res) {
-        if (res.reponse_type == "success") {
-          $("#id_category").val(res.data.id);
-          $("#Id_code").text(res.data.gencode);
-          $("#Parent_code").val(res.data.parent_code);
-          $("#Id_category_name").text(res.data.nature_name);
-          $("#openacc_last_id").val(res.data.openacc_last_id);
-        } else {
-          alert(res.msg);
+        url: "/api/category-children/",
+        type: "get",
+        data: { id: categoryId },
+        dataType: "json",
+        success: function(response) {
+            loadedCategories[categoryId] = true;
+            delete loadingCategories[categoryId];
+            
+            var $childrenContainer = $ul;
+            $childrenContainer.empty();
+            
+            // Add child categories
+            if (response.children && response.children.length > 0) {
+                $.each(response.children, function(index, child) {
+                    var childHtml = `
+                        <li class="li_main_row" id="id_${child.code}">
+                            <details id="open_file_id_${child.id}">
+                                <summary class="open_file" id="summary_open_close_id_${child.id}" data-state="${child.id}" folder_close>
+                                    <div class="folder_details_and_action">
+                                        <div class="folder_details">
+                                            <i class="folder_icon fa fa-folder"></i> ${child.name}
+                                            <span>${child.code}</span>
+                                        </div>
+                                    </div>
+                                </summary>
+                                <ul id="id_ul_${child.code}" class="category-children" data-category-id="${child.id}" data-loaded="false">
+                                    <div class="child-category-loading">
+                                        <span class="loader"></span> Loading...
+                                    </div>
+                                </ul>
+                            </details>
+                            
+                            <div class="folder_action">
+                                <div class="action_btn_flex">
+                                    <div class="act_btn act_btn_add add_open_account" data-id="${child.id}">
+                                        <i class="fa fa-user-plus"></i>
+                                    </div>
+                                    <div class="act_btn act_btn_add add_Main_account" data-id="${child.id}">
+                                        <i class="fa fa-plus"></i>
+                                    </div>
+                                    <div class="act_btn act_btn_edit" data-id="${child.id}">
+                                        <a class="related-widget-wrapper-link change-related" 
+                                           id="change_id_category"
+                                           data-href-template="/app/category/__fk__/change/?_to_field=id&_popup=1" 
+                                           href="/app/category/${child.id}/change/?_to_field=id&_popup=1"
+                                           title="Change selected category">
+                                            <i class="fa fa-edit"></i>
+                                        </a>
+                                    </div>
+                                    <div class="act_btn act_btn_trash" data-id="${child.id}">
+                                        <a href="/app/category/${child.id}/delete/">
+                                            <i class="fa fa-trash"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                    `;
+                    $childrenContainer.append(childHtml);
+                });
+            }
+            
+            // Add products
+            if (response.products && response.products.length > 0) {
+                $.each(response.products, function(index, product) {
+                    var badgeClass = product.stock > product.re_order_level ? 'badge-success' : 'badge-danger';
+                    var productHtml = `
+                        <li class="child_account" data-childid="${product.id}">
+                            <a class="related-widget-wrapper-link change-related" 
+                               id="change_id_productmaster"
+                               data-href-template="/app/productmaster/__fk__/change/?_to_field=id&_popup=1" 
+                               href="/app/productmaster/${product.id}/change/?_to_field=id&_popup=1"
+                               title="Change selected productmaster">
+                                <i class="fa fa-cubes user_icon_account" aria-hidden="true"></i> 
+                                ${product.name} ${product.code}
+                                <span class="badge ${badgeClass}">${product.stock}</span>
+                            </a>
+                            <div class="del_open_acc">
+                                <a class="related-widget-wrapper-link change-related" 
+                                   id="delete_id_productmaster"
+                                   data-href-template="/app/productmaster/${product.id}/delete/?_to_field=id&_popup=1" 
+                                   href="/app/productmaster/${product.id}/delete/?_to_field=id&_popup=1"
+                                   title="delete selected productmaster">
+                                    <i class="fa fa-times-circle open_acc_del_btn"></i>
+                                </a>
+                            </div>
+                        </li>
+                    `;
+                    $childrenContainer.append(productHtml);
+                });
+            }
+            
+            // Show empty message if no children and no products
+            if (response.children.length === 0 && response.products.length === 0) {
+                $childrenContainer.html('<li class="empty-category">No items in this category</li>');
+            }
+            
+            // Mark as loaded
+            $childrenContainer.data('loaded', 'true');
+        },
+        error: function(xhr, status, error) {
+            delete loadingCategories[categoryId];
+            $ul.html('<li class="child-category-loading" style="color: #d32f2f;">Error loading items. Please refresh and try again.</li>');
+            console.error("Error loading category children:", error);
         }
-      },
     });
-  });
-
-  //This submits a form
-  $("#Main_save_btn").click(function () {
-    var controlid = $("#id_category").val()
-    var id_item_name = $("#id_item_name").val()
-    var pri_uom_val = $("#id_pri_uom").val()
-    var formData = new FormData(document.getElementById("productmaster_form"));
+}
 
 
-  
-    if (controlid && id_item_name && pri_uom_val){
 
-      $(this).val("Loading...");
-      $.ajax({
-        type: "POST",
-        url: "/app/productmaster/add/",
-        data: formData,
-        processData: false,
-        contentType: false,
-        beforeSend: function () {
-          
-        },
-        success: function (data) {
-          // var parent_code = $("#Parent_code").val();
-          // var child_code = $("#Id_code").text();
-          // var name = $("#id_item_name").val();
-          // var Last_id = $("#openacc_last_id").val();
-          // $(".chart-of-accounts #id_ul_" + parent_code + "").append(`
-  
-  
-          //           <li class="child_account" data-childid="${Last_id}">
-          //               <a class="related-widget-wrapper-link change-related" id="change_id_productmaster"
-          //               data-href-template="/app/productmaster/__fk__/change/?_to_field=id&_popup=1" href="/app/productmaster/${Last_id}/change/?_to_field=id&_popup=1"
-          //               title="Change selected productmaster">
-          //               <i class='fas fa-box user_icon_account'></i> ${name} ${child_code}
-          //           </a>
-  
-          //           <div class="del_open_acc">
-          //               <a  class="related-widget-wrapper-link change-related" id="delete_id_productmaster"
-          //               data-href-template="/app/productmaster/${Last_id}/delete/?_to_field=id&_popup=1" href="/app/productmaster/${Last_id}/delete/?_to_field=id&_popup=1"
-          //               title="delete selected productmaster" ><i class="fa fa-times-circle open_acc_del_btn"></i></a>
-          //           </div>
-                      
-  
-          //           </li>
-  
-          //         `);
-          $(this).val("Save");
-          window.location.reload()
-          
-        },
-      });
+// ============================================
+// 3. AUTO OPEN FOLDERS FROM URL - SIMPLE RETRY VERSION
+// ============================================
+function folderAutoOpen() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        var openlist = params.get("e");
+
+        if (openlist) {
+            var idarray = [];
+            try {
+                idarray = JSON.parse(openlist);
+                console.log("Auto-opening categories from URL:", idarray);
+            } catch (parseError) {
+                console.error("Error parsing 'e' parameter:", parseError);
+                try {
+                    var cleanString = openlist.replace(/[\[\]]/g, '').split(',').map(Number);
+                    idarray = cleanString.filter(function(id) { return !isNaN(id); });
+                    console.log("Auto-opening categories (cleaned):", idarray);
+                } catch (e) {
+                    console.error("Could not parse 'e' parameter:", openlist);
+                    return;
+                }
+            }
+
+            if (!Array.isArray(idarray) || idarray.length === 0) {
+                console.log("No valid category IDs to open");
+                return;
+            }
+
+            // Store the IDs globally
+            window.pendingCategoryIds = idarray;
+            
+            // Try to open immediately
+            attemptOpenCategories(idarray, 0);
+        } else {
+            console.log("No 'e' parameter found in URL");
+        }
+    } catch (error) {
+        console.error("Error in folderAutoOpen:", error);
     }
+}
 
-    else{
-      ShowToast('error' , 'Error' , 'Please Fill Item Details')
+function attemptOpenCategories(categoryIds, attempt) {
+    var maxAttempts = 15;
+    var remainingIds = [];
+    
+    for (let i = 0; i < categoryIds.length; i++) {
+        var catId = categoryIds[i];
+        var found = false;
+        
+        // Try to find as top-level
+        var $details = $("#open_file_id_" + catId);
+        if ($details.length > 0) {
+            $details.attr("open", "");
+            var $summary = $("#summary_open_close_id_" + catId);
+            if ($summary.length > 0) {
+                $summary.removeAttr("folder_close");
+                $summary.attr("folder_open", "");
+            }
+            
+            // Load children
+            var $ul = $details.find('ul.category-children');
+            if ($ul.length > 0) {
+                var ulCatId = $ul.data('category-id');
+                if (ulCatId && !loadedCategories[ulCatId] && !loadingCategories[ulCatId]) {
+                    loadCategoryChildren(ulCatId, $ul);
+                }
+            }
+            found = true;
+            console.log("Opened category:", catId);
+        } else {
+            // Try to find as child
+            $(".category-children").each(function() {
+                var $ul = $(this);
+                var $child = $ul.find('li[data-childid="' + catId + '"]');
+                if ($child.length > 0) {
+                    var parentId = $ul.data('category-id');
+                    if (parentId) {
+                        // Open parent
+                        var $parentDetails = $("#open_file_id_" + parentId);
+                        if ($parentDetails.length > 0) {
+                            $parentDetails.attr("open", "");
+                            var $parentSummary = $("#summary_open_close_id_" + parentId);
+                            if ($parentSummary.length > 0) {
+                                $parentSummary.removeAttr("folder_close");
+                                $parentSummary.attr("folder_open", "");
+                            }
+                            found = true;
+                            console.log("Found child", catId, "in parent:", parentId);
+                        }
+                    }
+                    return false;
+                }
+            });
+        }
+        
+        if (!found) {
+            remainingIds.push(catId);
+        }
     }
+    
+    if (remainingIds.length > 0 && attempt < maxAttempts) {
+        console.log("Retrying categories (attempt", attempt + 1, "):", remainingIds);
+        setTimeout(function() {
+            attemptOpenCategories(remainingIds, attempt + 1);
+        }, 500);
+    } else if (remainingIds.length > 0) {
+        console.warn("Could not find categories after", maxAttempts, "attempts:", remainingIds);
+    } else {
+        console.log("All categories opened successfully!");
+    }
+}
 
-  });
+// ============================================
+// Hook into loadCategoryChildren to retry after AJAX
+// ============================================
+var originalLoadChildren = loadCategoryChildren;
 
-  function modal_open() {
-    $(".add_account_modal").css({
-      transform: "translate(-50%, -50%) scale(1)",
+loadCategoryChildren = function(categoryId, $ul) {
+    originalLoadChildren(categoryId, $ul);
+    
+    // After AJAX loads, check if we have pending categories
+    if (window.pendingCategoryIds && window.pendingCategoryIds.length > 0) {
+        setTimeout(function() {
+            attemptOpenCategories(window.pendingCategoryIds, 0);
+        }, 300);
+    }
+};
+
+// ============================================
+// 4. ADD PRODUCT - Click handler
+// ============================================
+$(".chart-of-accounts").on("click", ".add_open_account", function() {
+    $.ajax({
+        url: "/api/add_product_master_api/",
+        type: "get",
+        data: { id: $(this).data("id") },
+        dataType: "json",
+        beforeSend: function() {},
+        success: function(res) {
+            if (res.reponse_type == "success") {
+                $("#id_category").val(res.data.id);
+                $("#Id_code").text(res.data.gencode);
+                $("#Parent_code").val(res.data.parent_code);
+                $("#Id_category_name").text(res.data.nature_name);
+                $("#openacc_last_id").val(res.data.openacc_last_id);
+            } else {
+                alert(res.msg);
+            }
+        },
+        error: function() {
+            alert('Could not load category data');
+        }
     });
+});
+
+// ============================================
+// 5. ADD CATEGORY - Modal
+// ============================================
+function modal_open() {
+    $(".add_account_modal").css({ transform: "translate(-50%, -50%) scale(1)" });
     $(".drop_back").css({ display: "block" });
-  }
+}
 
-  function modal_close() {
-    $(".add_account_modal").css({
-      transform: "translate(-50%, -50%) scale(0)",
-    });
+function modal_close() {
+    $(".add_account_modal").css({ transform: "translate(-50%, -50%) scale(0)" });
     $(".drop_back").css({ display: "none" });
     $("#id_Control_Account").val("");
     $("#id_account_code").text("------------");
     $("#Id_control_name").text("------------");
     $("#Id_account_parent_code").val("");
     $("#id_contorl_Account_Title").val("");
-  }
+}
 
-  $(".chart-of-accounts").on("click", ".add_Main_account", function () {
-    // Run Ajax
-
+$(".chart-of-accounts").on("click", ".add_Main_account", function() {
     $.ajax({
-      url: "/api/add_product_master_api/",
-      type: "get",
-      data: {
-        id: $(this).data("id"),
-      },
-      dataType: "json",
-      beforeSend: function () {},
-      success: function (res) {
-        if (res.reponse_type == "success") {
-          modal_open();
-          $("#id_Control_Account").val(res.data.id);
-          $("#id_account_code").text(res.data.gencode);
-          $("#Id_control_name").text(res.data.nature_name);
-          $("#Id_account_parent_code").val(res.data.parent_code);
-          $("#Id_account_last_id").val(res.data.last_id);
-        } else {
-          alert(res.msg);
+        url: "/api/add_product_master_api/",
+        type: "get",
+        data: { id: $(this).data("id") },
+        dataType: "json",
+        beforeSend: function() {},
+        success: function(res) {
+            if (res.reponse_type == "success") {
+                modal_open();
+                $("#id_Control_Account").val(res.data.id);
+                $("#id_account_code").text(res.data.gencode);
+                $("#Id_control_name").text(res.data.nature_name);
+                $("#Id_account_parent_code").val(res.data.parent_code);
+                $("#Id_account_last_id").val(res.data.last_id);
+            } else {
+                alert(res.msg);
+            }
+        },
+        error: function() {
+            alert('Could not load category data');
         }
-      },
     });
-  });
+});
 
-  $("#Add_Account_Main_save_btn").click(function () {
+// Close modal on backdrop click
+$(".drop_back").click(function() {
+    modal_close();
+});
+
+// ============================================
+// 6. SAVE CATEGORY (Modal)
+// ============================================
+$("#Add_Account_Main_save_btn").click(function() {
+    var title = $("#id_contorl_Account_Title").val().trim();
     
-    $(this).val("Loading...");
+    if (!title) {
+        alert('Please enter a category title');
+        $('#id_contorl_Account_Title').focus();
+        return;
+    }
+    
+    $(this).val("Loading...").prop('disabled', true);
+    
     $.ajax({
-      type: "POST",
-      url: "/app/category/add/",
-      data: $("#accounts_form").serialize(),
-      beforeSend: function () {
-      },
-      success: function (data) {
-//         var control_id = $("#id_Control_Account").val();
-//         var acco_code = $("#id_account_code").text();
-//         var acco_name = $("#id_contorl_Account_Title").val();
-//         var parent_code = $("#Id_account_parent_code").val();
-//         var last_Id = $("#Id_account_last_id").val();
-//         $(
-//           ".chart-of-accounts #id_ul_" + parent_code + " > .control_account_div"
-//         ).append(`
-//                   <li class="li_main_row" id="id_${acco_code}">
-    
-//     <details id="open_file_id_${last_Id}">
-//     <summary class="open_file" id="summary_open_close_id_${last_Id}"  data-state="${last_Id}" folder_close> 
-//     <div class="folder_details_and_action">
-//         <div class="folder_details" >
-//             <i class="folder_icon fa fa-folder"></i>  ${acco_name} <span>${acco_code}</span>
-//         </div>
-//     </div>
-//     </summary>
-
-//     <ul id="id_ul_${acco_code}">
-//         <div class="control_account_div">
-//         </div>
-//     </ul>
-//     </details>
-
-//     <div class="folder_action">
-//         <div class="action_btn_flex">
-//             <div class="act_btn act_btn_add add_open_account" data-id="${last_Id}"><i class="fa fa-user-plus"></i></div>
-//             <div class="act_btn act_btn_add add_Main_account" data-id="${last_Id}"><i class="fa fa-plus"></i></div>
-
-//             <div class="act_btn act_btn_edit" data-id="${last_Id}">
-              
-//                <a class="related-widget-wrapper-link change-related" id="change_id_category"
-//                 data-href-template="/app/category/__fk__/change/?_to_field=id&_popup=1" href="/app/category/${last_Id}/change/?_to_field=id&_popup=1"
-//                 title="Change selected category">
-//                 <i class="fa fa-edit"></i>
-//                 </a>
-
-//             </div>
-
-//             <div class="act_btn act_btn_trash" data-id="${last_Id}"><a href="/app/category/${last_Id}/delete/"> <i class="fa fa-trash"></i></a></div>
-//         </div>
-//     </div>
-
-
-// </li>
-//                 `);
-
-        $(this).val("Save");
-
-        modal_close();
-        window.location.reload()
-      },
+        type: "POST",
+        url: "/app/category/add/",
+        data: $("#accounts_form").serialize(),
+        beforeSend: function() {},
+        success: function(data) {
+            $("#Add_Account_Main_save_btn").val("Save").prop('disabled', false);
+            modal_close();
+            window.location.reload();
+        },
+        error: function(xhr) {
+            $("#Add_Account_Main_save_btn").val("Save").prop('disabled', false);
+            var msg = xhr.responseText || 'Could not save category';
+            alert(msg);
+        }
     });
-  });
+});
 
+// ============================================
+// 7. SAVE PRODUCT (Main Form)
+// ============================================
+$("#Main_save_btn").click(function() {
+    var controlid = $("#id_category").val();
+    var id_item_name = $("#id_item_name").val().trim();
+    var pri_uom_val = $("#id_pri_uom").val();
+    
+    // Validate required fields
+    if (!controlid) {
+        alert('Please select a category from the tree first');
+        return;
+    }
+    if (!id_item_name) {
+        alert('Please enter an item name');
+        $('#id_item_name').focus();
+        return;
+    }
+    if (!pri_uom_val) {
+        alert('Please select a Primary UOM');
+        $('#id_pri_uom').focus();
+        return;
+    }
+    
+    $(this).val("Loading...").prop('disabled', true);
+    var formData = new FormData(document.getElementById("productmaster_form"));
+    
+    $.ajax({
+        type: "POST",
+        url: "/app/productmaster/add/",
+        data: formData,
+        processData: false,
+        contentType: false,
+        beforeSend: function() {},
+        success: function(data) {
+            $("#Main_save_btn").val("Save").prop('disabled', false);
+            window.location.reload();
+        },
+        error: function(xhr) {
+            $("#Main_save_btn").val("Save").prop('disabled', false);
+            var msg = xhr.responseText || 'Could not save product';
+            alert(msg);
+        }
+    });
+});
 
+// ============================================
+// 8. FORM NAME SETUP - YOUR ORIGINAL FUNCTION
+// ============================================
+function set_name() {
+    var unit_checked_check_len = 0;
+    $(".unit_checked_check").each(function() {
+        $(this).attr('name', 'unitlistproductmaster_set-' + unit_checked_check_len + '-unit');
+        unit_checked_check_len += 1;
+    });
+    $("#id_unitlistproductmaster_set-TOTAL_FORMS").val(unit_checked_check_len);
 
-  
-
-function checkedsetvalue(source) {
-  if (source.checked){
-      var selected_val  = source.dataset.dataid
-      source.value = selected_val  
-  }
-  else{
-      source.value = ''
-     
-  }
-
+    var depart_checked_check_len = 0;
+    $(".depart_checked_check").each(function() {
+        $(this).attr('name', 'departmentlistproductmaster_set-' + depart_checked_check_len + '-department');
+        depart_checked_check_len += 1;
+    });
+    $("#id_departmentlistproductmaster_set-TOTAL_FORMS").val(depart_checked_check_len);
 }
 
+// ============================================
+// 9. ENTER KEY SUPPORT
+// ============================================
+$('#id_contorl_Account_Title').keypress(function(e) {
+    if (e.which === 13) {
+        e.preventDefault();
+        $('#Add_Account_Main_save_btn').click();
+    }
+});
 
+$('#id_item_name').keypress(function(e) {
+    if (e.which === 13) {
+        e.preventDefault();
+        $('#Main_save_btn').click();
+    }
+});
 
-function set_name(){
+// ============================================
+// 10. INITIALIZE
+// ============================================
+$(document).ready(function() {
+    // Wait for DOM to be fully ready
+    setTimeout(function() {
+        console.log("Running folderAutoOpen...");
+        folderAutoOpen();
+    }, 200);
+    
+    set_name();
+});
 
-  var unit_checked_check_len = 0
-  $(".unit_checked_check").each(function(){
-    $(this).attr('name' , 'unitlistproductmaster_set-'+unit_checked_check_len+'-unit')
-    unit_checked_check_len += 1
-  })
-
-  $("#id_unitlistproductmaster_set-TOTAL_FORMS").val(unit_checked_check_len)
-
-  var depart_checked_check_len = 0
-  $(".depart_checked_check").each(function(){
-    $(this).attr('name' , 'departmentlistproductmaster_set-'+depart_checked_check_len+'-department')
-    depart_checked_check_len += 1
-  })
-
-  $("#id_departmentlistproductmaster_set-TOTAL_FORMS").val(depart_checked_check_len)
+// ============================================
+// 11. TOAST/ALERT FUNCTION - PRESERVED
+// ============================================
+function ShowToast(type, title, message) {
+    if (type === 'error') {
+        alert(title + ': ' + message);
+    } else {
+        alert(title + ': ' + message);
+    }
 }
-
-set_name()
-
-
 </script>
 
-{% endblock %} {% block pagination %}{% endblock %}
+
+{% endblock %}
+
+{% block pagination %}{% endblock %}

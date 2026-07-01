@@ -254,22 +254,22 @@
                                         <td>{{i.destination.name }}</td>
                                         <td>{{i.Type}}</td>
                                         <td>{{i.Total_Weight}}</td>
-                                        <td style="background: #88b84e;color: #ffffff;">{{currency}}{{i.charge}}<input type="hidden" class="all_amount_for_acc_id_{{a.id}}" value="{{i.Total_Delivery_charges}}"></td>
+                                        <td style="background: #dbffb8;color: #000000;">{{currency}}{{i.charge}}<input type="hidden" class="all_amount_for_acc_id_{{a.id}}" value="{{i.Total_Delivery_charges}}"></td>
 
                                         <td 
                                         {% if i.adjust_num == i.Total_Delivery_charges %}
-                                        style="background: #f8e915;color: rgb(17, 17, 17); "
+                                        style="background: #fff9c8;color: rgb(17, 17, 17); "
                                         {% elif i.adjust_num == 0 %}
-                                        style="background: #ff0800;color: rgb(255, 255, 255); "
+                                        style="background: #ff08002b;color: rgb(0, 0, 0); "
                                         {% else %}
-                                        style="background: #ff7b00;color: rgb(255, 255, 255); "
+                                        style="background: #ffba7a;color: rgb(0, 0, 0); "
                                         {% endif %}
                                         
                                         >{{currency}}{{i.adjust}}
                                             <input type="hidden" class="all_adjusted_for_acc_id_{{a.id}}" value="{{i.adjust_num}}">
                                         </td>
                                        
-                                        <td style="background: #004e83;color: white; "><div id="text_signle_row_bal_id_{{i.id}}" class="all_bal_for_acc_id_{{a.id}}">{{currency}}{{i.balance}}</div><input type="hidden" id="inp_signle_row_bal_id_{{i.id}}"  class="inp_all_bal_for_acc_id_{{a.id}}" value="{{a.balance_num}}"></td>
+                                        <td style="background: #80ccff;color: rgb(0, 0, 0); "><div id="text_signle_row_bal_id_{{i.id}}" class="all_bal_for_acc_id_{{a.id}}">{{currency}}{{i.balance}}</div><input type="hidden" id="inp_signle_row_bal_id_{{i.id}}"  class="inp_all_bal_for_acc_id_{{a.id}}" value="{{a.balance_num}}"></td>
                                     </tr>
                                
                                 {% endfor %}
@@ -282,13 +282,13 @@
                                     <td>--</td>
                                     <td>--</td>
                                     <td>--</td>
-                                    <td style="background: #318600;
-                                    color: white;">
+                                    <td style="background: #c8ff90;
+                                    color: rgb(0, 0, 0);">
                                     <div id="overall_amount_acc_id_{{a.id}}">{{currency}}{{a.total_amount}}</div>
                                     <input type="hidden" id="overall_amount_acc_id_inp_{{a.id}}"  class="overall_amount_acc_id_" >
                                     </td>
 
-                                    <td style="background: #ffe712;
+                                    <td style="background: #fef39e;
                                     color: rgb(0, 0, 0);">
                                     <div id="overall_adjusted_acc_id_{{a.id}}">{{currency}}{{a.total_adjusted}}</div>
                                     <input type="hidden" id="overall_adjusted_acc_id_inp_{{a.id}}"  class="overall_adjusted_acc_id_inp" >
@@ -296,8 +296,8 @@
 
 
                                   
-                                    <td  style="    background: #077ece;
-                                    color: white;">
+                                    <td  style="    background: #67c2ff;
+                                    color: rgb(0, 0, 0);">
                                     <div id="overall_bal_acc_id_{{a.id}}">{{currency}}{{a.total_balance}}</div>
                                     <input type="hidden" id="overall_bal_acc_id_inp_{{a.id}}"  class="overall_bal_acc_id_inp" >
                                      </td>
@@ -312,19 +312,19 @@
                                <tbody>
                                 <tr>
                                     <td colspan="5"> Grand Total</td>
-                                    <td colspan="2" style="background: #318600;
-                                    color: white;">
+                                    <td colspan="2" style="background: #c8ff90;
+                                    color: rgb(0, 0, 0);">
                                       <div class="chart_card_number" id="grand_total_amount">{{currency}}{{grand_total_amount}}</div>
 
                                     </td>
-                                    <td colspan="2"  style="    background:#ffe712;
+                                    <td colspan="2"  style="    background:#fef39e;
                                     color: rgb(0, 0, 0);">
 
                                     <div class="chart_card_number" id="grand_total_adjusted">{{currency}}{{grand_total_adjusted}}</div>
 
                                     </td>
-                                    <td colspan="2"  style="    background: #077ece;
-                                    color: white;">
+                                    <td colspan="2"  style="    background: #67c2ff;
+                                    color: rgb(0, 0, 0);">
                                           <div class="chart_card_number" id="grand_total_bal">{{currency}}{{grand_total_balance}}</div>
 
                                     </td>

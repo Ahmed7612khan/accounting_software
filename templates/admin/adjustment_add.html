@@ -314,7 +314,7 @@ tr.row_effct_minus {
             <div class="grp_inp_box">
                 <label style="margin-left:30px;">Date:</label>
                 {% now "Y-m-d" as current_date %}
-                <input type="date" name="adjust_date" id="voucher_date" value="{{ current_date }}">
+                <input type="date" name="adjust_date" id="voucher_date" value="{{get_trans.voucher.Date|date:'Y-m-d'}}">
     
             </div>
 

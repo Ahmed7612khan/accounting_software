@@ -270,15 +270,15 @@
 
                                         <td style="text-transform: lowercase;">{{i.invoicecommondetails.invoice_details}}</td>
                                       
-                                        <td style="background: #ffe200;color: #000000;">{{currency}}{{i.invoicecommondetails.invoice_amount}}<input type="hidden" class="all_amount_for_acc_id_{{a.id}}"></td>
+                                        <td style="background: #fff9c8;color: #000000;">{{currency}}{{i.invoicecommondetails.invoice_amount}}<input type="hidden" class="all_amount_for_acc_id_{{a.id}}"></td>
 
                                         <td 
                                         {% if i.total_adjusted == i.invoice_total %}
-                                        style="background: #499500;color: rgb(255, 255, 255); "
+                                        style="background: #dbffb8;color: rgb(0, 0, 0); "
                                         {% elif i.total_adjusted == 0 %}
-                                        style="background: #ff0800;color: rgb(255, 255, 255); "
+                                        style="background: #ffb7b5;color: rgb(0, 0, 0); "
                                         {% else %}
-                                        style="background: #ff7b00;color: rgb(255, 255, 255); "
+                                        style="background: #ffba7a;color: rgb(0, 0, 0); "
                                         {% endif %}
                                         
                                         >{{currency}}{{i.Pay_Amount}}
@@ -289,9 +289,9 @@
                                         <td 
                                         
                                         {% if i.balance == 0 %}
-                                        style="background: #499500;color: rgb(255, 255, 255); "
+                                        style="background: #dbffb8;color: rgb(0, 0, 0); "
                                         {% else %}
-                                        style="background: #004e83;color: white; "
+                                        style="background: #80ccff;color: rgb(0, 0, 0); "
                                         {% endif %}
                                         
 
@@ -308,22 +308,22 @@
                                     <td>--</td>
                                     <td>--</td>
                                    
-                                    <td style="background: #d0b100;
+                                    <td style="background: #fef39e;
                                     color: rgb(0, 0, 0);">
                                     <div id="overall_amount_acc_id_{{a.id}}">{{currency}}{{overall_total.over_all_invoice_total}}</div>
                                     <input type="hidden" id="overall_amount_acc_id_inp_{{a.id}}"  class="overall_amount_acc_id_" >
                                     </td>
 
-                                    <td style="background: #318600;
-                                    color: white;">
+                                    <td style="background: #c8ff90;
+                                    color: rgb(0, 0, 0);">
                                     <div id="overall_adjusted_acc_id_{{a.id}}">{{currency}}{{overall_total.over_all_total_adjusted}}</div>
                                     <input type="hidden" id="overall_adjusted_acc_id_inp_{{a.id}}"  class="overall_adjusted_acc_id_inp" >
                                     </td>
 
 
                                   
-                                    <td  style="    background: #077ece;
-                                    color: white;">
+                                    <td  style="    background: #67c2ff;
+                                    color: rgb(0, 0, 0);">
                                     <div id="overall_bal_acc_id_{{a.id}}">{{currency}}{{overall_total.over_all_balance}}</div>
                                     <input type="hidden" id="overall_bal_acc_id_inp_{{a.id}}"  class="overall_bal_acc_id_inp" >
                                      </td>

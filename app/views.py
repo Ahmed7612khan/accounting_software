@@ -9294,3 +9294,57 @@ def inventory_bulk_uploading(request):
         return render(request , 'admin/bulk_upload_inventory.html' )
     else:
         return HttpResponse("Not Found")
+
+
+
+
+
+
+from django.views.decorators.http import require_GET
+from .models import Category, ProductMaster
+
+
+
+@require_GET
+def get_category_children(request):
+    """Fetch child categories and products for a given category ID"""
+    category_id = request.GET.get('id')
+    
+    if not category_id:
+        return JsonResponse({'error': 'Category ID required'}, status=400)
+    
+    try:
+        category = data_filter_user_wise(request, Category , id=category_id).get(id=category_id)
+    except Category.DoesNotExist:
+        return JsonResponse({'error': 'Category not found'}, status=404)
+    
+    # Get child categories
+    child_categories = data_filter_user_wise(request, Category , Control_Account=category)
+    
+    # Get products in this category
+    products = data_filter_user_wise(request, ProductMaster , category=category)
+    
+    # Serialize data
+    data = {
+        'category_id': category.id,
+        'children': [
+            {
+                'id': c.id,
+                'code': c.Code,
+                'name': c.Account_Title,
+            }
+            for c in child_categories
+        ],
+        'products': [
+            {
+                'id': p.id,
+                'code': p.Code,
+                'name': p.item_name,
+                'stock': p.current_stock(),
+                're_order_level': p.re_order_level
+            }
+            for p in products
+        ]
+    }
+    
+    return JsonResponse(data)

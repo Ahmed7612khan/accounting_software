@@ -73,15 +73,15 @@
 
             <td style="border: 1px solid #949494; text-transform: lowercase;">{{i.invoicecommondetails.invoice_details}}</td>
             
-            <td style="border: 1px solid #949494; background: #ffe200;color: #000000;">{{currency}}{{i.invoicecommondetails.invoice_amount}}<input type="hidden" class="all_amount_for_acc_id_{{a.id}}"></td>
+            <td style="border: 1px solid #949494; background: #fff9c8;color: #000000;">{{currency}}{{i.invoicecommondetails.invoice_amount}}<input type="hidden" class="all_amount_for_acc_id_{{a.id}}"></td>
 
             <td 
             {% if i.total_adjusted == i.invoice_total %}
-            style="border: 1px solid #949494; background: #499500;color: rgb(255, 255, 255); "
+            style="border: 1px solid #949494; background: #dbffb8;color: rgb(0, 0, 0); "
             {% elif i.total_adjusted == 0 %}
-            style="border: 1px solid #949494; background: #ff0800;color: rgb(255, 255, 255); "
+            style="border: 1px solid #949494; background: #ffb7b5;color: rgb(0, 0, 0); "
             {% else %}
-            style="border: 1px solid #949494; background: #ff7b00;color: rgb(255, 255, 255); "
+            style="border: 1px solid #949494; background: #ffba7a;color: rgb(0, 0, 0); "
             {% endif %}
             
             >{{currency}}{{i.Pay_Amount}}
@@ -91,9 +91,9 @@
             <td 
             
             {% if i.balance == 0 %}
-            style="border: 1px solid #949494; background: #499500;color: rgb(255, 255, 255); "
+            style="border: 1px solid #949494; background: #dbffb8;color: rgb(0, 0, 0); "
             {% else %}
-            style="border: 1px solid #949494; background: #004e83;color: white; "
+            style="border: 1px solid #949494; background: #80ccff;color: rgb(0, 0, 0); "
             {% endif %}
             
 

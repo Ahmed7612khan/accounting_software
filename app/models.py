@@ -112,74 +112,173 @@ class Round(Func):
 
 
 
+
+# def filter_unpaid_invoice(Obj, inv_type, request, status="unpaid", **kwargs):
+#     """
+#     Filter invoices with on-the-fly calculation using single subquery
+#     """
+#     if inv_type == "Purchase":
+#         item_model = data_filter_user_wise(request , PurchaseInvoiceItem) 
+#         invoice_id_field = "inovice"  # Note: Your field has a typo 'inovice'
+#     elif inv_type == "Sale":
+#         item_model = data_filter_user_wise(request, SaleInvoiceItem) 
+#         invoice_id_field = "inovice"
+#     else:
+#         return None
+    
+#     qs_obj = data_filter_user_wise(request, Obj)
+    
+#     # Single subquery that calculates invoice total
+#     invoice_total_subquery = Subquery(
+#         item_model.filter(
+#             **{invoice_id_field: OuterRef('pk')}
+#         ).values(invoice_id_field)  # Group by invoice
+#         .annotate(
+#             # Calculate per item net total and sum them
+#             total=Sum(
+#                 ExpressionWrapper(
+#                     (F('Rate') * F('Quantity_Primary')) -
+#                     ((F('Rate') * F('Quantity_Primary')) * F('Discount_Percentage') / Value(Decimal('100.00'))) +
+#                     (((F('Rate') * F('Quantity_Primary')) -
+#                       ((F('Rate') * F('Quantity_Primary')) * F('Discount_Percentage') / Value(Decimal('100.00'))))
+#                      * F('Sale_Tax_Percentage') / Value(Decimal('100.00'))),
+#                     output_field=DecimalField(max_digits=20, decimal_places=2)
+#                 )
+#             )
+#         ).values('total')[:1]
+#     )
+    
+#     invoices = (
+#         qs_obj.filter(**kwargs)
+#         .annotate(
+#             # Get invoice total from subquery
+#             invoice_total=Coalesce(
+#                 invoice_total_subquery,
+#                 Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
+#             ),
+            
+#             # Total adjusted amount
+#             total_adjusted=Coalesce(
+#                 Sum("adjustmentdetail__adjust_amount", output_field=DecimalField(max_digits=20, decimal_places=2)),
+#                 Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
+#             ),
+            
+#             # Final balance
+#             balance=Round(
+#                 F('invoice_total') - F('total_adjusted'),
+#                 2,
+#                 output_field=DecimalField(max_digits=20, decimal_places=2)
+#             ),
+#         )
+#     )
+    
+#     if status == "paid":
+#         return invoices.filter(balance=Decimal('0.00'))
+#     elif status == "unpaid":
+#         return invoices.filter(balance__gt=Decimal('0.00'))
+#     elif status == "all":
+#         return invoices
+    
+#     return invoices
+
+
+
+
 def filter_unpaid_invoice(Obj, inv_type, request, status="unpaid", **kwargs):
-    """
-    Filter invoices with on-the-fly calculation using single subquery
-    """
+
     if inv_type == "Purchase":
-        item_model = data_filter_user_wise(request , PurchaseInvoiceItem) 
-        invoice_id_field = "inovice"  # Note: Your field has a typo 'inovice'
-    elif inv_type == "Sale":
-        item_model = data_filter_user_wise(request, SaleInvoiceItem) 
+        item_model = data_filter_user_wise(request, PurchaseInvoiceItem)
         invoice_id_field = "inovice"
+
+    elif inv_type == "Sale":
+        item_model = data_filter_user_wise(request, SaleInvoiceItem)
+        invoice_id_field = "inovice"
+
     else:
         return None
-    
+
     qs_obj = data_filter_user_wise(request, Obj)
-    
-    # Single subquery that calculates invoice total
+
+    # Item total same as Total_Net_total_num()
     invoice_total_subquery = Subquery(
         item_model.filter(
             **{invoice_id_field: OuterRef('pk')}
-        ).values(invoice_id_field)  # Group by invoice
+        )
+        .values(invoice_id_field)
         .annotate(
-            # Calculate per item net total and sum them
             total=Sum(
                 ExpressionWrapper(
-                    (F('Rate') * F('Quantity_Primary')) -
-                    ((F('Rate') * F('Quantity_Primary')) * F('Discount_Percentage') / Value(Decimal('100.00'))) +
-                    (((F('Rate') * F('Quantity_Primary')) -
-                      ((F('Rate') * F('Quantity_Primary')) * F('Discount_Percentage') / Value(Decimal('100.00'))))
-                     * F('Sale_Tax_Percentage') / Value(Decimal('100.00'))),
+                    (
+                        # Excl Sale Tax
+                        ((F('Rate') * F('Quantity_Primary')) - F('Discount_Amount'))
+
+                        # Sale Tax
+                        + (
+                            ((F('Rate') * F('Quantity_Primary')) - F('Discount_Amount'))
+                            * F('Sale_Tax_Percentage') / Value(Decimal('100.00'))
+                        )
+
+                        # Further Tax
+                        + (
+                            ((F('Rate') * F('Quantity_Primary')) - F('Discount_Amount'))
+                            * F('further_Tax_Percentage') / Value(Decimal('100.00'))
+                        )
+                    ),
                     output_field=DecimalField(max_digits=20, decimal_places=2)
                 )
             )
-        ).values('total')[:1]
+        )
+        .values('total')[:1]
     )
-    
+
     invoices = (
         qs_obj.filter(**kwargs)
         .annotate(
-            # Get invoice total from subquery
-            invoice_total=Coalesce(
+            # Total items net total
+            invoice_sub_total=Coalesce(
                 invoice_total_subquery,
-                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
+                Value(Decimal('0.00')),
             ),
-            
-            # Total adjusted amount
+
+            # 236 tax same as Total_Get()
+            sum_with_236_tax_amount=Round(
+                F('invoice_sub_total') * F('Advance_Tax_236_percentage') / Value(Decimal('100.00')),
+                2
+            ),
+
+            # Final invoice total
+            invoice_total=Round(
+                F('invoice_sub_total') + F('sum_with_236_tax_amount'),
+                2
+            ),
+
+            # Paid adjustments
             total_adjusted=Coalesce(
-                Sum("adjustmentdetail__adjust_amount", output_field=DecimalField(max_digits=20, decimal_places=2)),
-                Value(Decimal('0.00'), output_field=DecimalField(max_digits=20, decimal_places=2))
+                Sum(
+                    "adjustmentdetail__adjust_amount",
+                    output_field=DecimalField(max_digits=20, decimal_places=2)
+                ),
+                Value(Decimal('0.00'))
             ),
-            
-            # Final balance
+
+            # Remaining balance
             balance=Round(
                 F('invoice_total') - F('total_adjusted'),
-                2,
-                output_field=DecimalField(max_digits=20, decimal_places=2)
+                2
             ),
         )
     )
-    
+
     if status == "paid":
         return invoices.filter(balance=Decimal('0.00'))
+
     elif status == "unpaid":
         return invoices.filter(balance__gt=Decimal('0.00'))
+
     elif status == "all":
         return invoices
-    
-    return invoices
 
+    return invoices
 
 
 def filter_unpaid_shipment_invoice(Obj, request, status="unpaid", **kwargs):
@@ -5418,23 +5517,20 @@ class StockLadger(models.Model):
 
 
 
-def sync_adjustment_voucher_journal_entry(obj , call_for):
+def sync_adjustment_voucher_journal_entry(obj):
 
     # Update or create journal entry for delivery charges
     voucher_ct = ContentType.objects.get_for_model(obj)
 
+    income_main_amount =  obj.income_tax
+    income_voucher_account = obj.income_tax_Ac
 
-    if call_for == "income_tax":
-        main_amount =  obj.income_tax
-        voucher_account = obj.income_tax_Ac
-    elif call_for == "short_payment":
-        main_amount =  obj.short_payment
-        voucher_account = obj.short_payment_Ac
-    elif call_for == "excess_payment":
-        main_amount =  obj.excess_payment
-        voucher_account = obj.excess_payment_Ac
-    else:
-        return None
+    short_main_amount =  obj.short_payment
+    short_voucher_account = obj.short_payment_Ac
+
+    excess_main_amount =  obj.excess_payment
+    excess_voucher_account = obj.excess_payment_Ac
+
     
     if obj.party_voucher_for_bank:
         main_voucher_type = obj.party_voucher_for_bank.voucher.Voucher_Method
@@ -5447,56 +5543,160 @@ def sync_adjustment_voucher_journal_entry(obj , call_for):
     
 
     if main_voucher_type == "Receipt Voucher":
-        voucher_debit = main_amount
-        voucher_credit = 0
-        party_credit = main_amount
-        party_debit = 0
+        income_voucher_debit = income_main_amount
+        income_voucher_credit = 0
+        income_party_credit = income_main_amount
+        income_party_debit = 0
+        # -------------
+        short_voucher_debit = short_main_amount
+        short_voucher_credit = 0
+        short_party_credit = short_main_amount
+        short_party_debit = 0
+        # ---------------
+        excess_voucher_debit = 0
+        excess_voucher_credit = excess_main_amount
+        excess_party_credit = 0
+        excess_party_debit = excess_main_amount
+
     else:
-        voucher_debit = 0
-        voucher_credit = main_amount
-        party_credit = 0
-        party_debit = main_amount
+        income_voucher_debit = 0
+        income_voucher_credit = income_main_amount
+        income_party_credit = 0
+        income_party_debit = income_main_amount
+        # -----------
+        short_voucher_debit = 0
+        short_voucher_credit = short_main_amount    
+        short_party_credit = 0
+        short_party_debit = short_main_amount
+        # -----------
+        excess_voucher_debit = excess_main_amount 
+        excess_voucher_credit = 0
+        excess_party_credit = excess_main_amount
+        excess_party_debit = 0
 
-    # for Voucher
-    JournalEntry.objects.update_or_create(
-        voucher_type=voucher_ct,
-        voucher_id=obj.id,
-        create_index=1,
-        defaults={
-            'user': obj.user,
-            'branche': obj.branche,
-            'account':voucher_account,
-            'party_account':obj.party_of_adjustment,
-            'voucher_type':voucher_ct,
-            'voucher_id':obj.id,
-            'create_index':1,
-            'description': description,
-            'debit': voucher_debit,
-            'credit': voucher_credit,
-            'created_at':obj.date
-        }
-    )
 
-    # for party
-    JournalEntry.objects.update_or_create(
-        voucher_type=voucher_ct,
-        voucher_id=obj.id,
-        create_index = 2,
-        defaults={
-            'user': obj.user,
-            'branche': obj.branche,
-            'account':obj.party_of_adjustment,
-            'party_account':voucher_account,
-            'voucher_type':voucher_ct,
-            'voucher_id':obj.id,
-            'create_index':2,
-            'description': description,
-            'debit': party_debit,
-            'credit': party_credit,
-            'created_at':obj.date
-        }
-    )
+    if float(income_main_amount or 0) > 0 and income_voucher_account:
+        # for income Voucher
+        JournalEntry.objects.update_or_create(
+            voucher_type=voucher_ct,
+            voucher_id=obj.id,
+            create_index=1,
+            defaults={
+                'user': obj.user,
+                'branche': obj.branche,
+                'account':income_voucher_account,
+                'party_account':obj.party_of_adjustment,
+                'voucher_type':voucher_ct,
+                'voucher_id':obj.id,
+                'create_index':1,
+                'description': description,
+                'debit': income_voucher_debit,
+                'credit': income_voucher_credit,
+                'created_at':obj.date
+            }
+        )
 
+        # for income party
+        JournalEntry.objects.update_or_create(
+            voucher_type=voucher_ct,
+            voucher_id=obj.id,
+            create_index = 2,
+            defaults={
+                'user': obj.user,
+                'branche': obj.branche,
+                'account':obj.party_of_adjustment,
+                'party_account':income_voucher_account,
+                'voucher_type':voucher_ct,
+                'voucher_id':obj.id,
+                'create_index':2,
+                'description': description,
+                'debit': income_party_debit,
+                'credit': income_party_credit,
+                'created_at':obj.date
+            }
+        )
+
+    if float(short_main_amount or 0) > 0 and short_voucher_account:
+        # for short Voucher
+        JournalEntry.objects.update_or_create(
+            voucher_type=voucher_ct,
+            voucher_id=obj.id,
+            create_index=3,
+            defaults={
+                'user': obj.user,
+                'branche': obj.branche,
+                'account':short_voucher_account,
+                'party_account':obj.party_of_adjustment,
+                'voucher_type':voucher_ct,
+                'voucher_id':obj.id,
+                'create_index':3,
+                'description': description,
+                'debit': short_voucher_debit,
+                'credit': short_voucher_credit,
+                'created_at':obj.date
+            }
+        )
+
+        # for short party
+        JournalEntry.objects.update_or_create(
+            voucher_type=voucher_ct,
+            voucher_id=obj.id,
+            create_index = 4,
+            defaults={
+                'user': obj.user,
+                'branche': obj.branche,
+                'account':obj.party_of_adjustment,
+                'party_account':short_voucher_account,
+                'voucher_type':voucher_ct,
+                'voucher_id':obj.id,
+                'create_index':4,
+                'description': description,
+                'debit': short_party_debit,
+                'credit': short_party_credit,
+                'created_at':obj.date
+            }
+        )
+
+    if float(excess_main_amount or 0) > 0 and excess_voucher_account:
+        # for excess Voucher
+        JournalEntry.objects.update_or_create(
+            voucher_type=voucher_ct,
+            voucher_id=obj.id,
+            create_index=5,
+            defaults={
+                'user': obj.user,
+                'branche': obj.branche,
+                'account':excess_voucher_account,
+                'party_account':obj.party_of_adjustment,
+                'voucher_type':voucher_ct,
+                'voucher_id':obj.id,
+                'create_index':5,
+                'description': description,
+                'debit': excess_voucher_debit,
+                'credit': excess_voucher_credit,
+                'created_at':obj.date
+            }
+        )
+
+        # for excess party
+        JournalEntry.objects.update_or_create(
+            voucher_type=voucher_ct,
+            voucher_id=obj.id,
+            create_index = 6,
+            defaults={
+                'user': obj.user,
+                'branche': obj.branche,
+                'account':obj.party_of_adjustment,
+                'party_account':excess_voucher_account,
+                'voucher_type':voucher_ct,
+                'voucher_id':obj.id,
+                'create_index':6,
+                'description': description,
+                'debit': excess_party_debit,
+                'credit': excess_party_credit,
+                'created_at':obj.date
+            }
+        )
 
 
 class AdjustmentInvoice(models.Model):
@@ -5728,13 +5928,8 @@ class AdjustmentInvoice(models.Model):
         self.voucher_number = new_code
       
         super(AdjustmentInvoice, self).save(*args, **kwargs)
-
-        if self.income_tax_Ac:
-            sync_adjustment_voucher_journal_entry(self , "income_tax")
-        if self.short_payment_Ac:
-            sync_adjustment_voucher_journal_entry(self , "short_payment")
-        if self.excess_payment_Ac:
-            sync_adjustment_voucher_journal_entry(self , "excess_payment")
+        sync_adjustment_voucher_journal_entry(self)
+        
 
 
 

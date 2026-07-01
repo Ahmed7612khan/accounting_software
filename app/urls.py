@@ -169,6 +169,8 @@ urlpatterns = [
     ),
 
     path('upload_inventory_file/',  views.inventory_bulk_uploading,  name='inventory_bulk_uploading'),
+
+    path('category-children/', views.get_category_children, name='category_children'),
     
 
 
