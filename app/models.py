@@ -34,6 +34,7 @@ from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db.models import Sum, F, DecimalField, ExpressionWrapper, Q , Value, Case, When
 from django.db.models.functions import Coalesce
 from django.db.models import Func , OuterRef, Subquery
+from django.db.backends.signals import connection_created
 
 
 
@@ -108,6 +109,42 @@ YES_OR_NO = (
 class Round(Func):
     function = 'ROUND'
     arity = 2
+
+
+class TruncateDown(Func):
+    """
+    SQL equivalent of Decimal.quantize(Decimal('0.01'), rounding=ROUND_DOWN).
+    MySQL's TRUNCATE(x, d) cuts off extra decimal digits instead of rounding
+    to nearest, i.e. it always rounds toward zero - matching ROUND_DOWN.
+    (Python's decimal.ROUND_DOWN can't be used directly here since these
+    values are computed in SQL by the DB, not in Python.)
+
+    SQLite has no built-in TRUNCATE function, so one is registered below
+    (via connection_created) backed by real Decimal.quantize(ROUND_DOWN),
+    letting this same ORM code run unchanged on MySQL and local SQLite.
+    """
+    function = 'TRUNCATE'
+    arity = 2
+
+
+def _sqlite_truncate(value, decimals=0):
+    """Python implementation of MySQL's TRUNCATE(value, decimals) for SQLite."""
+    if value is None:
+        return None
+    try:
+        decimals = int(decimals)
+    except (TypeError, ValueError):
+        decimals = 0
+    quant = Decimal('1').scaleb(-decimals)  # e.g. Decimal('0.01') for decimals=2
+    return float(Decimal(str(value)).quantize(quant, rounding=ROUND_DOWN))
+
+
+def _register_sqlite_functions(sender, connection, **kwargs):
+    if connection.vendor == 'sqlite':
+        connection.connection.create_function('TRUNCATE', 2, _sqlite_truncate)
+
+
+connection_created.connect(_register_sqlite_functions)
 
 
 
@@ -189,10 +226,12 @@ def filter_unpaid_invoice(Obj, inv_type, request, status="unpaid", **kwargs):
     if inv_type == "Purchase":
         item_model = data_filter_user_wise(request, PurchaseInvoiceItem)
         invoice_id_field = "inovice"
+        adjustment_field = "purchase_invoice"
 
     elif inv_type == "Sale":
         item_model = data_filter_user_wise(request, SaleInvoiceItem)
         invoice_id_field = "inovice"
+        adjustment_field = "sales_invoice"
 
     else:
         return None
@@ -212,20 +251,47 @@ def filter_unpaid_invoice(Obj, inv_type, request, status="unpaid", **kwargs):
                         # Excl Sale Tax
                         ((F('Rate') * F('Quantity_Primary')) - F('Discount_Amount'))
 
-                        # Sale Tax
-                        + (
+                        # Sale Tax (rounded down to 2dp, like ROUND_DOWN)
+                        + TruncateDown(
                             ((F('Rate') * F('Quantity_Primary')) - F('Discount_Amount'))
-                            * F('Sale_Tax_Percentage') / Value(Decimal('100.00'))
+                            * F('Sale_Tax_Percentage') / Value(Decimal('100.00')),
+                            2
                         )
 
-                        # Further Tax
-                        + (
+                        # Further Tax (rounded down to 2dp, like ROUND_DOWN)
+                        + TruncateDown(
                             ((F('Rate') * F('Quantity_Primary')) - F('Discount_Amount'))
-                            * F('further_Tax_Percentage') / Value(Decimal('100.00'))
+                            * F('further_Tax_Percentage') / Value(Decimal('100.00')),
+                            2
                         )
                     ),
                     output_field=DecimalField(max_digits=20, decimal_places=2)
                 )
+            )
+        )
+        .values('total')[:1]
+    )
+
+    # Paid adjustments, computed as a correlated Subquery instead of an
+    # outer Sum(...) annotation. Using Sum() directly on qs_obj forces
+    # Django to add a GROUP BY on every other selected column, and once
+    # a later .filter(balance=...) depends on that aggregate, Django has
+    # to inline the whole dependent expression chain (balance ->
+    # invoice_total -> sum_with_236_tax_amount -> Advance_Tax_236_percentage)
+    # into a HAVING clause. MySQL then can't resolve that raw column there
+    # because it isn't part of GROUP BY or wrapped in an aggregate, which
+    # is exactly the "Unknown column ... in 'having clause'" error.
+    # A Subquery is correlated per-row and never triggers GROUP BY/HAVING
+    # on the outer query, so the whole problem goes away.
+    total_adjusted_subquery = Subquery(
+        AdjustmentDetail.objects.filter(
+            **{adjustment_field: OuterRef('pk')}
+        )
+        .values(adjustment_field)
+        .annotate(
+            total=Sum(
+                'adjust_amount',
+                output_field=DecimalField(max_digits=20, decimal_places=2)
             )
         )
         .values('total')[:1]
@@ -239,28 +305,29 @@ def filter_unpaid_invoice(Obj, inv_type, request, status="unpaid", **kwargs):
                 invoice_total_subquery,
                 Value(Decimal('0.00')),
             ),
-
-            # 236 tax same as Total_Get()
-            sum_with_236_tax_amount=Round(
+        )
+        .annotate(
+            # 236 tax same as Total_Get() (rounded down to 2dp, like ROUND_DOWN)
+            sum_with_236_tax_amount=TruncateDown(
                 F('invoice_sub_total') * F('Advance_Tax_236_percentage') / Value(Decimal('100.00')),
                 2
             ),
-
+        )
+        .annotate(
             # Final invoice total
             invoice_total=Round(
                 F('invoice_sub_total') + F('sum_with_236_tax_amount'),
                 2
             ),
-
-            # Paid adjustments
+        )
+        .annotate(
+            # Paid adjustments (Subquery, no GROUP BY needed)
             total_adjusted=Coalesce(
-                Sum(
-                    "adjustmentdetail__adjust_amount",
-                    output_field=DecimalField(max_digits=20, decimal_places=2)
-                ),
-                Value(Decimal('0.00'))
+                total_adjusted_subquery,
+                Value(Decimal('0.00')),
             ),
-
+        )
+        .annotate(
             # Remaining balance
             balance=Round(
                 F('invoice_total') - F('total_adjusted'),
