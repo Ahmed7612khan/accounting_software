@@ -5307,7 +5307,7 @@ def pos_dashboard(request):
     open_session = data_filter_user_wise(request ,POSSession ,
         user=request.user, 
         status='Open',
-        branche=branch
+     
     ).first()
     
     # Get products for the branch
@@ -5407,7 +5407,6 @@ def start_pos_session(request):
             data_filter_user_wise(request ,POSSession ,
                 user=request.user, 
                 status='Open',
-                branche=branch
             ).update(status='Closed', end_date=timezone.now())
             
             # Create new session
