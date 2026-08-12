@@ -2729,7 +2729,7 @@ custom_admin_site.register(AdjustmentDetail , AdjustmentDetailAdmin)
 
 
 class POSSessionAdmin(admin.ModelAdmin):
-    list_display = ("session_code" , "user" , "branche" , "start_date" , "end_date" , "created_at" , "Total_invoices" , "opening_cash", "TOtal_Sales" , "TOtal_Sales_return" , "Total_Closing")
+    list_display = ("session_code" , "user" , "branche" , "start_date" , "end_date" , "created_at" , "Total_invoices" , "opening_cash", "TOtal_Sales" , "TOtal_Sales_return" , "Total_Closing" , 'print_Report')
     list_filter = (("start_date" , DateRangeFilter) , ("end_date" , DateRangeFilter) , ("created_at" , DateRangeFilter))
     search_fields = ("session_code",)
 

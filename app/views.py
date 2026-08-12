@@ -9347,3 +9347,193 @@ def get_category_children(request):
     }
     
     return JsonResponse(data)
+
+
+
+
+# Simple view to show popup
+@login_required
+def expense_popup(request):
+    return render(request, 'admin/expense_popup.html')
+
+# Simple API to get accounts
+@login_required
+def expense_accounts_api(request):
+    type = request.GET.get('type', '')
+    
+    # Get cash/bank accounts
+    if type == 'Bank':
+        accounts = data_filter_user_wise(request, OpenAccount, 
+                                        Nature__Account_Title="Bank", Status="Active")
+    elif type == 'Cash':
+        accounts = data_filter_user_wise(request, OpenAccount, 
+                                        Nature__Account_Title="Cash in hand", Status="Active")
+    else:
+        accounts = []
+    
+    # Get expense accounts
+    expense_accounts = data_filter_user_wise(request, OpenAccount, 
+                                            Account_type="Expense", Status="Active")
+    
+    return JsonResponse({
+        'success': True,
+        'accounts': list(accounts.values('id', 'Code', 'Account_Name')),
+        'expense_accounts': list(expense_accounts.values('id', 'Code', 'Account_Name'))
+    })
+
+# Simple API to save expenses
+@csrf_exempt
+@login_required
+@transaction.atomic
+def save_expense_api(request):
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'message': 'Invalid method'})
+    
+    try:
+        data = json.loads(request.body)
+        emp = Employee.objects.get(user=request.user, status="Active")
+        
+        # Get account
+        account = OpenAccount.objects.get(id=data['account'], Status="Active")
+        
+        # Create voucher
+        if data['type'] == 'Bank':
+            voucher = BankBook.objects.create(
+                user=request.user, branche=emp.branche,
+                Account=account, Description=data.get('description', ''),
+                Voucher_Method='Payment Voucher', Date=data['date']
+            )
+            TransModel = BankVoucherTransaction
+        else:
+            voucher = CashBook.objects.create(
+                user=request.user, branche=emp.branche,
+                Account=account, Description=data.get('description', ''),
+                Voucher_Method='Payment Voucher', Date=data['date']
+            )
+            TransModel = CashVoucherTransaction
+        
+        # Create transactions
+        for exp in data['expenses']:
+            exp_acc = OpenAccount.objects.get(id=exp['account'], Status="Active")
+            TransModel.objects.create(
+                user=request.user, branche=emp.branche,
+                voucher=voucher, account=exp_acc,
+                amount=exp['amount'], description=exp.get('narration', ''),
+                date=data['date']
+            )
+        
+        code = voucher.Bank_Voucher_code if data['type'] == 'Bank' else voucher.cash_Voucher_code
+        return JsonResponse({'success': True, 'voucher_code': code})
+        
+    except Exception as e:
+        return JsonResponse({'success': False, 'message': str(e)})
+
+
+
+
+@login_required
+def pos_sale_expense_popup(request):
+    """Render POS sale expense popup"""
+    return render(request, 'admin/pos_sale_expense_popup.html')
+
+
+
+@login_required
+def pos_session_details_api(request):
+    """API to get POS session details with sales and expenses"""
+    session_code = request.GET.get('session_code')
+    
+    if not session_code:
+        return JsonResponse({'success': False, 'message': 'Session code required'})
+    
+    try:
+        session = data_filter_user_wise(request, POSSession, session_code=session_code).get(session_code=session_code)
+    except POSSession.DoesNotExist:
+        return JsonResponse({'success': False, 'message': 'Session not found'})
+    
+    # ─── Get Sales ──────────────────────────────────────────────────────────
+    total_sale_amount = 0
+    sales = data_filter_user_wise(request, POSInvoice, session=session)
+    sales_data = []
+    for sale in sales:
+        sales_data.append({
+            'id': sale.id,  # <-- Add this for item mapping
+            'invoice_number': sale.invoice_number,
+            'customer': sale.customer.Account_Name if sale.customer else None,
+            'customer_name': sale.customer_name,
+            'invoice_type': sale.invoice_type,
+            'payment_method': sale.payment_method,
+            'net_total': str(sale.sum_of_net_total_num()),
+            'date': sale.invoice_date.strftime('%Y-%m-%d %H:%M'),
+        })
+        total_sale_amount += sale.sum_of_net_total_num()
+    
+    # ─── Get Items ──────────────────────────────────────────────────────────
+    items_data = []
+    for sale in sales:
+        items = data_filter_user_wise(request, POSInvoiceItem, invoice=sale)
+        for item in items:
+            items_data.append({
+                'invoice_id': sale.id,  # <-- Add this to map items to invoices
+                'product_name': item.product.item_name,
+                'product_code': item.product.Code,
+                'store': item.store.unit_name if item.store else None,
+                'quantity': str(item.quantity),
+                'unit_price': str(item.Total_Net_total_num()),
+                'uom': item.product.pri_uom.unit_value if item.product.pri_uom else None,
+            })
+    
+    # ─── Get Expenses (Summary Only) ───────────────────────────────────────
+    bank_expenses = data_filter_user_wise(request, BankVoucherTransaction)
+    bank_expenses = bank_expenses.filter(description__icontains=session_code).select_related('account')
+    
+    cash_expenses = data_filter_user_wise(request, CashVoucherTransaction)
+    cash_expenses = cash_expenses.filter(description__icontains=session_code).select_related('account')
+    
+    # Group expenses by account - Summary only
+    expense_summary = {}
+    
+    for exp in bank_expenses:
+        account_name = exp.account.Account_Name if exp.account else 'Unknown'
+        if account_name not in expense_summary:
+            expense_summary[account_name] = []
+        expense_summary[account_name].append({
+            'amount': str(exp.amount),
+        })
+    
+    for exp in cash_expenses:
+        account_name = exp.account.Account_Name if exp.account else 'Unknown'
+        if account_name not in expense_summary:
+            expense_summary[account_name] = []
+        expense_summary[account_name].append({
+            'amount': str(exp.amount),
+        })
+    
+    # ─── Calculate Summary ──────────────────────────────────────────────────
+    total_sale = total_sale_amount
+    
+    total_expense = 0
+    for account in expense_summary.values():
+        for exp in account:
+            total_expense += float(exp['amount'])
+    
+    return JsonResponse({
+        'success': True,
+        'session': {
+            'session_code': session.session_code,
+            'user': session.user.username if session.user else None,
+            'branche': session.branche.Branche_Name if session.branche else None,
+            'start_date': session.start_date.strftime('%Y-%m-%d %H:%M') if session.start_date else None,
+            'status': session.status,
+            'opening_cash': str(session.opening_cash),
+            'closing_cash': str(session.closing_cash) if session.closing_cash else None,
+        },
+        'sales': sales_data,
+        'items': items_data,
+        'expenses': expense_summary,
+        'summary': {
+            'total_sale': str(total_sale),
+            'total_expense': str(total_expense),
+            'net': str(float(total_sale) - float(total_expense)),
+        }
+    })

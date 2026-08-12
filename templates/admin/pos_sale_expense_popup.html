@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>POS Session - Sale & Expense Summary</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            padding: 20px; 
+            background: #f5f6fa; 
+            margin: 0; 
+        }
+        .container { 
+            max-width: 1200px; 
+            margin: 0 auto; 
+            background: white; 
+            padding: 25px; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08); 
+        }
+        
+        /* Header */
+        .header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            border-bottom: 2px solid black; 
+            padding-bottom: 12px; 
+            margin-bottom: 20px; 
+            flex-wrap: wrap;
+        }
+        .header h1 { 
+            margin: 0; 
+            color: black; 
+            font-size: 22px; 
+        }
+        .header .badge { 
+            background: black; 
+            color: white; 
+            padding: 4px 14px; 
+            border-radius: 15px; 
+            font-size: 13px; 
+        }
+        .header .badge span { font-weight: bold; color: #ffc107; }
+        .session-info {
+            margin-top: 4px; 
+            color: #6c757d; 
+            font-size: 13px;
+        }
+        
+        /* Summary Cards */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+        .card {
+            background: #f8f9fa;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border-left: 3px solid #007bff;
+            text-align: center;
+        }
+        .card .label { font-size: 12px; color: #6c757d; font-weight: 600; text-transform: uppercase; }
+        .card .value { font-size: 20px; font-weight: bold; margin-top: 3px; }
+        .card .value.green { color: #28a745; }
+        .card .value.red { color: #dc3545; }
+        .card .value.blue { color: #007bff; }
+        .card .value.orange { color: #fd7e14; }
+        .card.sale { border-left-color: #28a745; }
+        .card.expense { border-left-color: #dc3545; }
+        .card.net { border-left-color: #007bff; }
+        
+        /* Section Headers - No Background */
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: black;
+            margin: 20px 0 10px 0;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #dee2e6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .section-title .count {
+            font-size: 13px;
+            font-weight: normal;
+            color: #6c757d;
+        }
+        .section-title .toggle-btn {
+            background: none;
+            border: 1px solid #dee2e6;
+            padding: 2px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            color: #6c757d;
+        }
+        .section-title .toggle-btn:hover {
+            background: #f8f9fa;
+        }
+        
+        /* Tables - Simple Style */
+        .table-wrapper {
+            overflow-x: auto;
+            margin-top: 8px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        table th {
+            background: black;
+            color: white;
+            padding: 8px 12px;
+            text-align: left;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid black;
+        }
+        table td {
+            padding: 6px 12px;
+            border: 1px solid #dee2e6;
+            vertical-align: middle;
+        }
+        table tr:hover td {
+            background: #f8f9fa;
+        }
+        table .total-row td {
+            font-weight: 600;
+            background: #f1f3f5;
+            padding: 8px 12px;
+        }
+        
+        /* Expense - Account Summary Only */
+        .expense-summary {
+            display: grid;
+            grid-template-columns: repeat(1, minmax(250px, 1fr));
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .expense-item {
+            background: #f8f9fa;
+            padding: 10px 16px;
+            border-radius: 4px;
+            border-left: 3px solid #dc3545;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .expense-item .account-name {
+            font-weight: 600;
+            color: black;
+            font-size: 14px;
+        }
+        .expense-item .account-amount {
+            font-weight: 600;
+            color: #dc3545;
+            font-size: 15px;
+        }
+        .expense-grand-total {
+            margin-top: 12px;
+            padding: 10px 16px;
+            background: #f1f3f5;
+            border-radius: 4px;
+            text-align: right;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        
+        /* Badges */
+        .status-badge {
+            padding: 2px 10px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        .status-badge.sale { background: #d4edda; color: #155724; }
+        .status-badge.return { background: #f8d7da; color: #721c24; }
+        .status-badge.cash { background: #d1ecf1; color: #0c5460; }
+        .status-badge.bank { background: #e2e3e5; color: #383d41; }
+        
+        /* Loading */
+        .loading { text-align: center; padding: 40px; }
+        .loading .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid black;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .no-data { text-align: center; color: #6c757d; padding: 15px; font-style: italic; }
+        
+        /* Actions */
+        .actions { 
+            display: flex; 
+            gap: 10px; 
+            justify-content: flex-end; 
+            margin-top: 20px; 
+            padding-top: 12px;
+            border-top: 1px solid #dee2e6;
+        }
+        .print-btn {
+            background: black;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+        .print-btn:hover { background: #0d2b44; }
+        .close-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+        .close-btn:hover { background: #5a6268; }
+        
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+        .text-muted { color: #6c757d; }
+        .fw-bold { font-weight: 600; }
+        .hidden { display: none !important; }
+        
+        @media print {
+            .actions, .no-print, .section-title .toggle-btn { display: none; }
+            .container { box-shadow: none; padding: 10px; }
+            .card { border: 1px solid #dee2e6; }
+            table th { background: black !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .summary-cards { break-inside: avoid; }
+            .expense-item { break-inside: avoid; }
+        }
+        @media (max-width: 600px) {
+            .summary-cards { grid-template-columns: 1fr 1fr; }
+            .header { flex-direction: column; align-items: flex-start; gap: 8px; }
+            .expense-summary { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="mainContainer">
+    <!-- Loading -->
+    <div id="loading" class="loading">
+        <div class="spinner"></div>
+        <p>Loading data...</p>
+    </div>
+    
+    <!-- Content -->
+    <div id="content" style="display: none;">
+        <!-- Header -->
+        <div class="header">
+            <div>
+                <h1>📊 POS Session Summary</h1>
+                <div class="session-info" id="sessionInfo"></div>
+            </div>
+            <div class="badge">
+                Session: <span id="sessionCode">-</span>
+            </div>
+        </div>
+        
+        <!-- Summary Cards -->
+        <div class="summary-cards">
+            <div class="card sale">
+                <div class="label">💰 Total Sales</div>
+                <div class="value green" id="totalSale">0.00</div>
+            </div>
+            <div class="card expense">
+                <div class="label">💸 Total Expenses</div>
+                <div class="value red" id="totalExpense">0.00</div>
+            </div>
+            <div class="card net">
+                <div class="label">📈 Net Amount</div>
+                <div class="value blue" id="netAmount">0.00</div>
+            </div>
+            <div class="card" style="border-left-color: #fd7e14;">
+                <div class="label">📦 Total Invoices</div>
+                <div class="value orange" id="totalInvoices">0</div>
+            </div>
+        </div>
+        
+        <!-- ==================== SALES TABLE ==================== -->
+        <div class="section-title">
+            <span>📋 Sales</span>
+            <span class="count" id="salesCount"></span>
+        </div>
+        <div id="salesTableWrap" class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 40px;">#</th>
+                        <th>Invoice No</th>
+                        <th>Customer</th>
+                        <th style="text-align: center;">Items Qty</th>
+                        <th>Type</th>
+                        <th>Payment</th>
+                        <th style="text-align: right;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="salesTableBody">
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- ==================== EXPENSES - SUMMARY ONLY ==================== -->
+        <div class="section-title">
+            <span>💸 Expenses</span>
+            <span class="count" id="expensesCount"></span>
+        </div>
+        <div id="expensesContainer"></div>
+        
+        <!-- ==================== ITEMS TABLE ==================== -->
+        <div class="section-title">
+            <span>📦 Items Sold</span>
+            <span class="count" id="itemsCount"></span>
+            <button class="toggle-btn no-print" onclick="toggleItems()">Show/Hide</button>
+        </div>
+        <div id="itemsTableWrap" class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 40px;">#</th>
+                        <th>Product</th>
+                        <th>Store</th>
+                        <th style="text-align: center;">Qty</th>
+                        <th style="text-align: right;">Price</th>
+                        <th style="text-align: right;">Total</th>
+                    </tr>
+                </thead>
+                <tbody id="itemsTableBody">
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Actions -->
+        <div class="actions">
+            <button class="print-btn no-print" onclick="window.print()">🖨️ Print</button>
+            <button class="close-btn no-print" onclick="window.close()">✕ Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ─── Get session code from URL ────────────────────────────────────────────
+function getUrlParams() {
+    const params = new URLSearchParams(window.location.search);
+    return { session_code: params.get('session_code') || '' };
+}
+
+const SESSION_CODE = getUrlParams().session_code;
+
+// ─── Load Data ─────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function() {
+    if (!SESSION_CODE) {
+        document.getElementById('loading').innerHTML = '<p style="color: #dc3545;">❌ No session code provided</p>';
+        return;
+    }
+    loadSessionData();
+});
+
+function loadSessionData() {
+    fetch(`/api/pos-session-details/?session_code=${SESSION_CODE}`)
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+            
+            if (data.success) {
+                renderData(data);
+            } else {
+                document.getElementById('content').innerHTML = 
+                    `<p style="color: #dc3545; padding: 40px; text-align: center;">❌ ${data.message || 'Error loading data'}</p>`;
+            }
+        })
+        .catch(error => {
+            document.getElementById('loading').innerHTML = 
+                `<p style="color: #dc3545;">❌ Error: ${error}</p>`;
+        });
+}
+
+// ─── Render Data ──────────────────────────────────────────────────────────
+function renderData(data) {
+    const session = data.session;
+    
+    // Header
+    document.getElementById('sessionCode').textContent = session.session_code;
+    document.getElementById('sessionInfo').textContent = 
+        `👤 ${session.user} | 🏢 ${session.branche} | 📅 ${session.start_date} ${session.status === 'Open' ? '🟢 Open' : '🔴 Closed'}`;
+    
+    // Summary
+    const totalSale = parseFloat(data.summary.total_sale) || 0;
+    const totalExpense = parseFloat(data.summary.total_expense) || 0;
+    const netAmount = totalSale - totalExpense;
+    
+    document.getElementById('totalSale').textContent = formatCurrency(totalSale);
+    document.getElementById('totalExpense').textContent = formatCurrency(totalExpense);
+    document.getElementById('netAmount').textContent = formatCurrency(netAmount);
+    document.getElementById('netAmount').style.color = netAmount >= 0 ? '#28a745' : '#dc3545';
+    document.getElementById('totalInvoices').textContent = data.sales.length;
+    
+    // Render Sales
+    renderSales(data.sales, data.items);
+    
+    // Render Expenses (Summary Only)
+    renderExpenses(data.expenses);
+    
+    // Render Items
+    renderItems(data.items);
+}
+
+// ─── Render Sales Table ──────────────────────────────────────────────────
+function renderSales(sales, items) {
+    const tbody = document.getElementById('salesTableBody');
+    document.getElementById('salesCount').textContent = `(${sales.length} invoices)`;
+    
+    if (!sales || sales.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="no-data">No sales found</td></tr>';
+        return;
+    }
+    
+    let html = '';
+    let total = 0;
+    sales.forEach((sale, index) => {
+        const amount = parseFloat(sale.net_total) || 0;
+        total += amount;
+        const typeClass = sale.invoice_type === 'SALE' ? 'sale' : 'return';
+        const paymentClass = sale.payment_method === 'Cash' ? 'cash' : 'bank';
+        
+        // Calculate total items quantity for this invoice
+        let totalQty = 0;
+        if (items) {
+            items.forEach(item => {
+                if (item.invoice_id === sale.id) {
+                    totalQty += parseFloat(item.quantity) || 0;
+                }
+            });
+        }
+        
+        html += `
+            <tr>
+                <td>${index + 1}</td>
+                <td><strong>${sale.invoice_number}</strong></td>
+                <td>${sale.customer_name || sale.customer || 'Walk-in'}</td>
+                <td class="text-center">${totalQty.toFixed(0)}</td>
+                <td><span class="status-badge ${typeClass}">${sale.invoice_type}</span></td>
+                <td><span class="status-badge ${paymentClass}">${sale.payment_method}</span></td>
+                <td class="text-right fw-bold">${formatCurrency(amount)}</td>
+            </tr>
+        `;
+    });
+    
+    html += `
+        <tr class="total-row">
+            <td colspan="6" class="text-right">TOTAL</td>
+            <td class="text-right">${formatCurrency(total)}</td>
+        </tr>
+    `;
+    
+    tbody.innerHTML = html;
+}
+
+// ─── Render Expenses - Summary Only (No Voucher Details) ────────────────
+function renderExpenses(expenses) {
+    const container = document.getElementById('expensesContainer');
+    
+    if (!expenses || Object.keys(expenses).length === 0) {
+        container.innerHTML = '<div class="no-data">No expenses found</div>';
+        document.getElementById('expensesCount').textContent = '(0)';
+        return;
+    }
+    
+    let html = '<div class="expense-summary">';
+    let grandTotal = 0;
+    let totalAccounts = 0;
+    
+    Object.keys(expenses).forEach((accountName) => {
+        const items = expenses[accountName];
+        const accountTotal = items.reduce((sum, item) => sum + parseFloat(item.amount), 0);
+        grandTotal += accountTotal;
+        totalAccounts += items.length;
+        
+        html += `
+            <div class="expense-item">
+                <span class="account-name">${accountName}</span>
+                <span class="account-amount">${formatCurrency(accountTotal)}</span>
+            </div>
+        `;
+    });
+    
+    html += `
+        </div>
+        <div class="expense-grand-total">
+            Grand Total Expenses: ${formatCurrency(grandTotal)}
+        </div>
+    `;
+    
+    document.getElementById('expensesCount').textContent = `(${totalAccounts} entries)`;
+    container.innerHTML = html;
+}
+
+// ─── Render Items ─────────────────────────────────────────────────────────
+function renderItems(items) {
+    const tbody = document.getElementById('itemsTableBody');
+    document.getElementById('itemsCount').textContent = `(${items.length} items)`;
+    
+    if (!items || items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="no-data">No items found</td></tr>';
+        return;
+    }
+    
+    let html = '';
+    let grandTotal = 0;
+    items.forEach((item, index) => {
+        const total = parseFloat(item.quantity) * parseFloat(item.unit_price);
+        grandTotal += total;
+        html += `
+            <tr>
+                <td>${index + 1}</td>
+                <td><strong>${item.product_name}</strong> <span class="text-muted" style="font-size: 12px;">(${item.product_code})</span></td>
+                <td>${item.store || '-'}</td>
+                <td class="text-center">${item.quantity} ${item.uom || ''}</td>
+                <td class="text-right">${formatCurrency(item.unit_price)}</td>
+                <td class="text-right fw-bold">${formatCurrency(total)}</td>
+            </tr>
+        `;
+    });
+    
+    html += `
+        <tr class="total-row">
+            <td colspan="5" class="text-right">GRAND TOTAL</td>
+            <td class="text-right">${formatCurrency(grandTotal)}</td>
+        </tr>
+    `;
+    
+    tbody.innerHTML = html;
+}
+
+// ─── Toggle Items Table ──────────────────────────────────────────────────
+function toggleItems() {
+    const wrap = document.getElementById('itemsTableWrap');
+    wrap.classList.toggle('hidden');
+}
+
+// ─── Utilities ────────────────────────────────────────────────────────────
+function formatCurrency(amount) {
+    if (isNaN(amount) || amount === null || amount === undefined) return '0.00';
+    return parseFloat(amount).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+</script>
+</body>
+</html>

@@ -6098,7 +6098,12 @@ class POSSession(models.Model):
             'total_sale':numberformet(_total_sale),
             'total_sale_num':_total_sale
         }
-    
+
+    def print_Report(self):
+        if self.id:
+            return mark_safe(f'<div> <a class="pos_inv_print_btn" target="_blank" href="/api/pos-sale-expense-popup/?session_code={ self.session_code }">Print Report <i class="fa fa-print" aria-hidden="true"></i></a> </div>')
+        else:
+            return '-----------'
 
     def TOTAL_SALE_RETURN(self):
         sales_return = POSInvoice.objects.filter(session=self, invoice_type='SALE RETURN')
@@ -6232,6 +6237,9 @@ class POSInvoice(models.Model):
 
     def sum_of_net_total(self):
         return  self.Total_Get()['invoice_Net_Total']
+
+    def sum_of_net_total_num(self):
+        return  self.Total_Get()['invoice_Net_Total_num']
     
     def print_receipt(self):
         if self.id:

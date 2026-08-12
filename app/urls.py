@@ -171,6 +171,15 @@ urlpatterns = [
     path('upload_inventory_file/',  views.inventory_bulk_uploading,  name='inventory_bulk_uploading'),
 
     path('category-children/', views.get_category_children, name='category_children'),
+
+
+    path('expense-popup/', views.expense_popup, name='expense_popup'),
+    path('expense-accounts/', views.expense_accounts_api, name='expense_accounts_api'),
+    path('save-expense/', views.save_expense_api, name='save_expense_api'),
+
+
+    path('pos-sale-expense-popup/', views.pos_sale_expense_popup, name='pos_sale_expense_popup'),
+    path('pos-session-details/', views.pos_session_details_api, name='pos_session_details_api'),
     
 
 

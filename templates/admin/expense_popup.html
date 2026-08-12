@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Expense</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; margin: 0; }
+        .container { max-width: 700px; margin: 0 auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 15px rgba(0,0,0,0.1); }
+        h2 { color: #1a3c5e; margin-top: 0; border-bottom: 2px solid #1a3c5e; padding-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+        h2 small { font-size: 14px; color: #6c757d; font-weight: normal; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 14px; color: #333; }
+        select, input { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; font-size: 14px; }
+        select:focus, input:focus { border-color: #007bff; outline: none; box-shadow: 0 0 0 3px rgba(0,123,255,0.1); }
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        
+        .expense-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; background: #f8f9fa; padding: 12px; border-radius: 6px; border: 1px solid #e9ecef; }
+        .expense-row select { flex: 2; min-width: 140px; }
+        .expense-row input { flex: 1; min-width: 100px; }
+        .expense-row .remove-btn { background: #dc3545; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-size: 16px; }
+        .expense-row .remove-btn:hover { background: #c82333; }
+        .expense-row .remove-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .btn { padding: 10px 24px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.3s; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-success:hover:not(:disabled) { background: #218838; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-secondary:hover:not(:disabled) { background: #5a6268; }
+        .btn-add { background: #007bff; color: white; margin-top: 10px; }
+        .btn-add:hover:not(:disabled) { background: #0069d9; }
+        
+        .total { font-size: 18px; font-weight: bold; text-align: right; padding: 12px 15px; background: #e9ecef; border-radius: 5px; margin-top: 15px; color: #1a3c5e; }
+        .total span { color: #28a745; }
+        
+        .msg { padding: 12px 15px; border-radius: 5px; display: none; margin-bottom: 15px; font-weight: 500; }
+        .msg-error { color: #721c24; background: #f8d7da; border: 1px solid #f5c6cb; }
+        .msg-success { color: #155724; background: #d4edda; border: 1px solid #c3e6cb; }
+        .msg-info { color: #004085; background: #cce5ff; border: 1px solid #b8daff; }
+        
+        .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; padding-top: 15px; border-top: 1px solid #dee2e6; }
+        
+        .badge-pos { display: inline-block; background: #17a2b8; color: white; padding: 2px 10px; border-radius: 12px; font-size: 12px; }
+        
+        @media (max-width: 600px) {
+            .two-col { grid-template-columns: 1fr; }
+            .expense-row { flex-direction: column; }
+            .expense-row select, .expense-row input { width: 100%; min-width: auto; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>
+        💰 Add Expenses
+        <small id="posBadge" style="margin-left: auto;"></small>
+    </h2>
+    
+    <div id="msg" class="msg"></div>
+    
+    <form id="expenseForm">
+        {% csrf_token %}
+        
+        <div class="two-col">
+            <div class="form-group">
+                <label>Voucher Type *</label>
+                <select id="voucherType" required>
+                    <option value="">-- Select --</option>
+                    <option value="Bank">🏦 Bank</option>
+                    <option value="Cash">💵 Cash</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Account *</label>
+                <select id="accountId" required>
+                    <option value="">-- Select Account --</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label>Date *</label>
+            <input type="date" id="voucherDate" required>
+        </div>
+        
+        <div class="form-group">
+            <label>Description</label>
+            <input type="text" id="description" placeholder="e.g., Office Expenses - March 2026">
+        </div>
+        
+        <hr style="margin: 20px 0;">
+        
+        <h3 style="display: flex; justify-content: space-between; align-items: center;">
+            <span>Expense Items</span>
+            <span style="font-size: 13px; color: #6c757d; font-weight: normal;">
+                POS Code auto-filled in narration
+            </span>
+        </h3>
+        
+        <div id="expenseRows">
+            <div class="expense-row" data-index="0">
+                <select name="expense_account" class="expense-account" required>
+                    <option value="">-- Expense Account --</option>
+                </select>
+                <input type="text" name="narration" class="narration-input" placeholder="POS Session ID or Note" value="">
+                <input type="number" name="amount" placeholder="Amount" step="0.01" min="0" required>
+                <button type="button" class="remove-btn" onclick="removeRow(this)">✕</button>
+            </div>
+        </div>
+        
+        <button type="button" class="btn btn-add" onclick="addRow()">+ Add More</button>
+        
+        <div class="total">Total: <span id="totalAmount">0.00</span></div>
+        
+        <div class="actions">
+            <button type="button" class="btn btn-secondary" onclick="window.close()">Cancel</button>
+            <button type="button" class="btn btn-success" id="saveBtn" onclick="saveExpenses()">💾 Save Expenses</button>
+        </div>
+    </form>
+</div>
+
+<script>
+// ─── Get POS code from URL ─────────────────────────────────────────────────
+function getUrlParams() {
+    const params = new URLSearchParams(window.location.search);
+    return { poscode: params.get('poscode') || '' };
+}
+
+const POS_CODE = getUrlParams().poscode;
+
+// ─── Show POS badge ───────────────────────────────────────────────────────
+if (POS_CODE) {
+    document.getElementById('posBadge').innerHTML = `🆔 POS: <strong>${POS_CODE}</strong>`;
+    document.querySelectorAll('.narration-input').forEach(inp => {
+        if (!inp.value) inp.value = POS_CODE;
+    });
+}
+
+// ─── Load accounts when voucher type changes ─────────────────────────────
+document.getElementById('voucherType').addEventListener('change', loadAccounts);
+document.getElementById('voucherDate').valueAsDate = new Date();
+
+function loadAccounts() {
+    const type = document.getElementById('voucherType').value;
+    const accountSelect = document.getElementById('accountId');
+    const expenseSelects = document.querySelectorAll('.expense-account');
+    
+    accountSelect.innerHTML = '<option value="">-- Select Account --</option>';
+    expenseSelects.forEach(s => s.innerHTML = '<option value="">-- Expense Account --</option>');
+    
+    if (!type) return;
+    
+    fetch(`/api/expense-accounts/?type=${type}`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                // Main account
+                data.accounts.forEach(a => {
+                    accountSelect.innerHTML += `<option value="${a.id}">${a.Code} - ${a.Account_Name}</option>`;
+                });
+                // Expense accounts
+                data.expense_accounts.forEach(a => {
+                    expenseSelects.forEach(s => {
+                        s.innerHTML += `<option value="${a.id}">${a.Code} - ${a.Account_Name}</option>`;
+                    });
+                });
+            }
+        })
+        .catch(() => showMessage('Failed to load accounts', 'error'));
+}
+
+// ─── Add / Remove Rows ────────────────────────────────────────────────────
+function addRow() {
+    const container = document.getElementById('expenseRows');
+    const firstSelect = container.querySelector('.expense-account');
+    const row = document.createElement('div');
+    row.className = 'expense-row';
+    row.innerHTML = `
+        <select name="expense_account" class="expense-account" required>${firstSelect.innerHTML}</select>
+        <input type="text" name="narration" class="narration-input" placeholder="POS Session ID or Note" value="${POS_CODE || ''}">
+        <input type="number" name="amount" placeholder="Amount" step="0.01" min="0" required>
+        <button type="button" class="remove-btn" onclick="removeRow(this)">✕</button>
+    `;
+    container.appendChild(row);
+    updateTotal();
+}
+
+function removeRow(btn) {
+    const container = document.getElementById('expenseRows');
+    if (container.children.length <= 1) {
+        showMessage('At least one expense item required', 'error');
+        return;
+    }
+    btn.closest('.expense-row').remove();
+    updateTotal();
+}
+
+// ─── Update Total ─────────────────────────────────────────────────────────
+document.addEventListener('input', function(e) {
+    if (e.target.name === 'amount') updateTotal();
+});
+
+function updateTotal() {
+    let total = 0;
+    document.querySelectorAll('input[name="amount"]').forEach(inp => {
+        total += parseFloat(inp.value) || 0;
+    });
+    document.getElementById('totalAmount').textContent = total.toFixed(2);
+}
+
+// ─── Messages ─────────────────────────────────────────────────────────────
+function showMessage(msg, type) {
+    const el = document.getElementById('msg');
+    el.textContent = msg;
+    el.className = 'msg msg-' + type;
+    el.style.display = 'block';
+    setTimeout(() => el.style.display = 'none', 4000);
+}
+
+// ─── Save ──────────────────────────────────────────────────────────────────
+function saveExpenses() {
+    // ── Disable save button ──────────────────────────────────────────────
+    const saveBtn = document.getElementById('saveBtn');
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '⏳ Saving...';
+    
+    // ── Validate ──────────────────────────────────────────────────────────
+    const type = document.getElementById('voucherType').value;
+    const account = document.getElementById('accountId').value;
+    const date = document.getElementById('voucherDate').value;
+    
+    if (!type || !account || !date) {
+        showMessage('Please fill all required fields', 'error');
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '💾 Save Expenses';
+        return;
+    }
+    
+    // ── Collect expenses ──────────────────────────────────────────────────
+    const rows = document.querySelectorAll('.expense-row');
+    const expenses = [];
+    let hasValid = false;
+    
+    rows.forEach(row => {
+        const acc = row.querySelector('select[name="expense_account"]').value;
+        const amt = parseFloat(row.querySelector('input[name="amount"]').value) || 0;
+        const narr = row.querySelector('input[name="narration"]').value || '';
+        if (acc && amt > 0) {
+            expenses.push({ account: acc, amount: amt, narration: narr });
+            hasValid = true;
+        }
+    });
+    
+    if (!hasValid) {
+        showMessage('Add at least one valid expense with amount > 0', 'error');
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '💾 Save Expenses';
+        return;
+    }
+    
+    // ── Prepare data ──────────────────────────────────────────────────────
+    const data = {
+        type: type,
+        account: account,
+        date: date,
+        description: document.getElementById('description').value || '',
+        expenses: expenses
+    };
+    
+    // ── Send request ──────────────────────────────────────────────────────
+    fetch('/api/save-expense/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            showMessage(`✅ Saved! Voucher: ${data.voucher_code}`, 'success');
+            setTimeout(() => {
+             
+                window.close();
+            }, 1500);
+        } else {
+            showMessage(data.message || 'Error saving', 'error');
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '💾 Save Expenses';
+        }
+    })
+    .catch(() => {
+        showMessage('Server error. Please try again.', 'error');
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '💾 Save Expenses';
+    });
+}
+
+// ─── Keyboard shortcut: Enter to save ────────────────────────────────────
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && e.ctrlKey) {
+        e.preventDefault();
+        saveExpenses();
+    }
+});
+</script>
+</body>
+</html>
