@@ -51,7 +51,7 @@
         /* Summary Cards */
         .summary-cards {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
             gap: 12px;
             margin-bottom: 25px;
         }
@@ -69,10 +69,11 @@
         .card .value.blue { color: #007bff; }
         .card .value.orange { color: #fd7e14; }
         .card.sale { border-left-color: #28a745; }
+        .card.return { border-left-color: #fd7e14; }
         .card.expense { border-left-color: #dc3545; }
         .card.net { border-left-color: #007bff; }
         
-        /* Section Headers - No Background */
+        /* Section Headers */
         .section-title {
             font-size: 16px;
             font-weight: 600;
@@ -102,7 +103,7 @@
             background: #f8f9fa;
         }
         
-        /* Tables - Simple Style */
+        /* Tables */
         .table-wrapper {
             overflow-x: auto;
             margin-top: 8px;
@@ -135,7 +136,7 @@
             padding: 8px 12px;
         }
         
-        /* Expense - Account Summary Only */
+        /* Expense Summary */
         .expense-summary {
             display: grid;
             grid-template-columns: repeat(1, minmax(250px, 1fr));
@@ -180,9 +181,62 @@
             display: inline-block;
         }
         .status-badge.sale { background: #d4edda; color: #155724; }
-        .status-badge.return { background: #f8d7da; color: #721c24; }
+        .status-badge.return { background: #fff3cd; color: #856404; }
         .status-badge.cash { background: #d1ecf1; color: #0c5460; }
         .status-badge.bank { background: #e2e3e5; color: #383d41; }
+        
+        /* Formula Display */
+        .formula-box {
+            background: #f8f9fa;
+            padding: 12px 20px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border: 1px solid #dee2e6;
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+            font-size: 14px;
+        }
+        .formula-box .item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .formula-box .item .label {
+            color: #6c757d;
+            font-weight: 500;
+        }
+        .formula-box .item .value {
+            font-weight: 700;
+        }
+        .formula-box .item .value.green { color: #28a745; }
+        .formula-box .item .value.red { color: #dc3545; }
+        .formula-box .item .value.blue { color: #007bff; }
+        .formula-box .operator {
+            font-size: 20px;
+            color: #6c757d;
+            font-weight: 300;
+        }
+        .formula-box .equals {
+            font-size: 20px;
+            color: #6c757d;
+            font-weight: 300;
+        }
+        .formula-box .result {
+            font-size: 18px;
+            font-weight: 700;
+            padding: 0 10px;
+        }
+        .formula-box .result.green { color: #28a745; }
+        .formula-box .result.red { color: #dc3545; }
+        
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+        .text-muted { color: #6c757d; }
+        .fw-bold { font-weight: 600; }
+        .hidden { display: none !important; }
+        .no-data { text-align: center; color: #6c757d; padding: 15px; font-style: italic; }
         
         /* Loading */
         .loading { text-align: center; padding: 40px; }
@@ -196,8 +250,6 @@
             margin: 0 auto;
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        
-        .no-data { text-align: center; color: #6c757d; padding: 15px; font-style: italic; }
         
         /* Actions */
         .actions { 
@@ -233,12 +285,6 @@
         }
         .close-btn:hover { background: #5a6268; }
         
-        .text-right { text-align: right; }
-        .text-center { text-align: center; }
-        .text-muted { color: #6c757d; }
-        .fw-bold { font-weight: 600; }
-        .hidden { display: none !important; }
-        
         @media print {
             .actions, .no-print, .section-title .toggle-btn { display: none; }
             .container { box-shadow: none; padding: 10px; }
@@ -251,6 +297,7 @@
             .summary-cards { grid-template-columns: 1fr 1fr; }
             .header { flex-direction: column; align-items: flex-start; gap: 8px; }
             .expense-summary { grid-template-columns: 1fr; }
+            .formula-box { flex-direction: column; align-items: center; gap: 8px; }
         }
     </style>
 </head>
@@ -276,11 +323,17 @@
             </div>
         </div>
         
+       
+        
         <!-- Summary Cards -->
         <div class="summary-cards">
             <div class="card sale">
                 <div class="label">💰 Total Sales</div>
                 <div class="value green" id="totalSale">0.00</div>
+            </div>
+            <div class="card return">
+                <div class="label">↩️ Total Returns</div>
+                <div class="value orange" id="totalReturn">0.00</div>
             </div>
             <div class="card expense">
                 <div class="label">💸 Total Expenses</div>
@@ -290,9 +343,9 @@
                 <div class="label">📈 Net Amount</div>
                 <div class="value blue" id="netAmount">0.00</div>
             </div>
-            <div class="card" style="border-left-color: #fd7e14;">
+            <div class="card" style="border-left-color: #6c757d;">
                 <div class="label">📦 Total Invoices</div>
-                <div class="value orange" id="totalInvoices">0</div>
+                <div class="value" style="color: #6c757d;" id="totalInvoices">0</div>
             </div>
         </div>
         
@@ -309,7 +362,6 @@
                         <th>Invoice No</th>
                         <th>Customer</th>
                         <th style="text-align: center;">Items Qty</th>
-                        <th>Type</th>
                         <th>Payment</th>
                         <th style="text-align: right;">Amount</th>
                     </tr>
@@ -319,7 +371,29 @@
             </table>
         </div>
         
-        <!-- ==================== EXPENSES - SUMMARY ONLY ==================== -->
+        <!-- ==================== RETURNS TABLE ==================== -->
+        <div class="section-title">
+            <span>↩️ Sale Returns</span>
+            <span class="count" id="returnsCount"></span>
+        </div>
+        <div id="returnsTableWrap" class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 40px;">#</th>
+                        <th>Invoice No</th>
+                        <th>Customer</th>
+                        <th style="text-align: center;">Items Qty</th>
+                        <th>Payment</th>
+                        <th style="text-align: right;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="returnsTableBody">
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- ==================== EXPENSES ==================== -->
         <div class="section-title">
             <span>💸 Expenses</span>
             <span class="count" id="expensesCount"></span>
@@ -340,6 +414,7 @@
                         <th>Product</th>
                         <th>Store</th>
                         <th style="text-align: center;">Qty</th>
+                        <th>Type</th>
                         <th style="text-align: right;">Price</th>
                         <th style="text-align: right;">Total</th>
                     </tr>
@@ -404,21 +479,29 @@ function renderData(data) {
     document.getElementById('sessionInfo').textContent = 
         `👤 ${session.user} | 🏢 ${session.branche} | 📅 ${session.start_date} ${session.status === 'Open' ? '🟢 Open' : '🔴 Closed'}`;
     
-    // Summary
+    // Get values
     const totalSale = parseFloat(data.summary.total_sale) || 0;
+    const totalReturn = parseFloat(data.summary.total_return) || 0;
     const totalExpense = parseFloat(data.summary.total_expense) || 0;
-    const netAmount = totalSale - totalExpense;
+    const netAmount = totalSale - totalReturn - totalExpense;
     
+    // Update summary cards
     document.getElementById('totalSale').textContent = formatCurrency(totalSale);
+    document.getElementById('totalReturn').textContent = formatCurrency(totalReturn);
     document.getElementById('totalExpense').textContent = formatCurrency(totalExpense);
     document.getElementById('netAmount').textContent = formatCurrency(netAmount);
     document.getElementById('netAmount').style.color = netAmount >= 0 ? '#28a745' : '#dc3545';
-    document.getElementById('totalInvoices').textContent = data.sales.length;
+    document.getElementById('totalInvoices').textContent = (data.sales.length + data.returns.length);
+    
+
     
     // Render Sales
     renderSales(data.sales, data.items);
     
-    // Render Expenses (Summary Only)
+    // Render Returns
+    renderReturns(data.returns, data.items);
+    
+    // Render Expenses
     renderExpenses(data.expenses);
     
     // Render Items
@@ -431,7 +514,7 @@ function renderSales(sales, items) {
     document.getElementById('salesCount').textContent = `(${sales.length} invoices)`;
     
     if (!sales || sales.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="no-data">No sales found</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="no-data">No sales found</td></tr>';
         return;
     }
     
@@ -440,10 +523,9 @@ function renderSales(sales, items) {
     sales.forEach((sale, index) => {
         const amount = parseFloat(sale.net_total) || 0;
         total += amount;
-        const typeClass = sale.invoice_type === 'SALE' ? 'sale' : 'return';
         const paymentClass = sale.payment_method === 'Cash' ? 'cash' : 'bank';
         
-        // Calculate total items quantity for this invoice
+        // Calculate total items quantity
         let totalQty = 0;
         if (items) {
             items.forEach(item => {
@@ -459,7 +541,6 @@ function renderSales(sales, items) {
                 <td><strong>${sale.invoice_number}</strong></td>
                 <td>${sale.customer_name || sale.customer || 'Walk-in'}</td>
                 <td class="text-center">${totalQty.toFixed(0)}</td>
-                <td><span class="status-badge ${typeClass}">${sale.invoice_type}</span></td>
                 <td><span class="status-badge ${paymentClass}">${sale.payment_method}</span></td>
                 <td class="text-right fw-bold">${formatCurrency(amount)}</td>
             </tr>
@@ -468,7 +549,7 @@ function renderSales(sales, items) {
     
     html += `
         <tr class="total-row">
-            <td colspan="6" class="text-right">TOTAL</td>
+            <td colspan="5" class="text-right">TOTAL SALES</td>
             <td class="text-right">${formatCurrency(total)}</td>
         </tr>
     `;
@@ -476,7 +557,56 @@ function renderSales(sales, items) {
     tbody.innerHTML = html;
 }
 
-// ─── Render Expenses - Summary Only (No Voucher Details) ────────────────
+// ─── Render Returns Table ──────────────────────────────────────────────────
+function renderReturns(returns, items) {
+    const tbody = document.getElementById('returnsTableBody');
+    document.getElementById('returnsCount').textContent = `(${returns.length} returns)`;
+    
+    if (!returns || returns.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="no-data">No returns found</td></tr>';
+        return;
+    }
+    
+    let html = '';
+    let total = 0;
+    returns.forEach((ret, index) => {
+        const amount = parseFloat(ret.net_total) || 0;
+        total += amount;
+        const paymentClass = ret.payment_method === 'Cash' ? 'cash' : 'bank';
+        
+        // Calculate total items quantity
+        let totalQty = 0;
+        if (items) {
+            items.forEach(item => {
+                if (item.invoice_id === ret.id) {
+                    totalQty += parseFloat(item.quantity) || 0;
+                }
+            });
+        }
+        
+        html += `
+            <tr>
+                <td>${index + 1}</td>
+                <td><strong>${ret.invoice_number}</strong></td>
+                <td>${ret.customer_name || ret.customer || 'Walk-in'}</td>
+                <td class="text-center">${totalQty.toFixed(0)}</td>
+                <td><span class="status-badge ${paymentClass}">${ret.payment_method}</span></td>
+                <td class="text-right fw-bold" style="color: #dc3545;">${formatCurrency(amount)}</td>
+            </tr>
+        `;
+    });
+    
+    html += `
+        <tr class="total-row">
+            <td colspan="5" class="text-right">TOTAL RETURNS</td>
+            <td class="text-right" style="color: #dc3545;">${formatCurrency(total)}</td>
+        </tr>
+    `;
+    
+    tbody.innerHTML = html;
+}
+
+// ─── Render Expenses ──────────────────────────────────────────────────────
 function renderExpenses(expenses) {
     const container = document.getElementById('expensesContainer');
     
@@ -521,7 +651,7 @@ function renderItems(items) {
     document.getElementById('itemsCount').textContent = `(${items.length} items)`;
     
     if (!items || items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="no-data">No items found</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="no-data">No items found</td></tr>';
         return;
     }
     
@@ -529,22 +659,30 @@ function renderItems(items) {
     let grandTotal = 0;
     items.forEach((item, index) => {
         const total = parseFloat(item.quantity) * parseFloat(item.unit_price);
-        grandTotal += total;
+        const typeClass = item.invoice_type === 'SALE' ? 'sale' : 'return';
+        let opreation_sign = ''
+        if (typeClass == "sale"){
+            grandTotal += total;
+        }else{
+             grandTotal -= total;
+             opreation_sign = '-'
+        }
         html += `
             <tr>
                 <td>${index + 1}</td>
                 <td><strong>${item.product_name}</strong> <span class="text-muted" style="font-size: 12px;">(${item.product_code})</span></td>
                 <td>${item.store || '-'}</td>
                 <td class="text-center">${item.quantity} ${item.uom || ''}</td>
-                <td class="text-right">${formatCurrency(item.unit_price)}</td>
-                <td class="text-right fw-bold">${formatCurrency(total)}</td>
+                <td><span class="status-badge ${typeClass}">${item.invoice_type}</span></td>
+                <td class="text-right">${opreation_sign}${formatCurrency(item.unit_price)}</td>
+                <td class="text-right fw-bold">${opreation_sign}${formatCurrency(total)}</td>
             </tr>
         `;
     });
     
     html += `
         <tr class="total-row">
-            <td colspan="5" class="text-right">GRAND TOTAL</td>
+            <td colspan="6" class="text-right">GRAND TOTAL</td>
             <td class="text-right">${formatCurrency(grandTotal)}</td>
         </tr>
     `;

@@ -9438,6 +9438,7 @@ def pos_sale_expense_popup(request):
 
 
 
+
 @login_required
 def pos_session_details_api(request):
     """API to get POS session details with sales and expenses"""
@@ -9451,13 +9452,13 @@ def pos_session_details_api(request):
     except POSSession.DoesNotExist:
         return JsonResponse({'success': False, 'message': 'Session not found'})
     
-    # ─── Get Sales ──────────────────────────────────────────────────────────
+    # ─── Get Sales (SALE only) ──────────────────────────────────────────────
     total_sale_amount = 0
-    sales = data_filter_user_wise(request, POSInvoice, session=session)
+    sales = data_filter_user_wise(request, POSInvoice, session=session, invoice_type='SALE')
     sales_data = []
     for sale in sales:
         sales_data.append({
-            'id': sale.id,  # <-- Add this for item mapping
+            'id': sale.id,
             'invoice_number': sale.invoice_number,
             'customer': sale.customer.Account_Name if sale.customer else None,
             'customer_name': sale.customer_name,
@@ -9468,19 +9469,52 @@ def pos_session_details_api(request):
         })
         total_sale_amount += sale.sum_of_net_total_num()
     
-    # ─── Get Items ──────────────────────────────────────────────────────────
+    # ─── Get Sale Returns (SALE RETURN only) ────────────────────────────────
+    total_return_amount = 0
+    returns = data_filter_user_wise(request, POSInvoice, session=session, invoice_type='SALE RETURN')
+    returns_data = []
+    for ret in returns:
+        returns_data.append({
+            'id': ret.id,
+            'invoice_number': ret.invoice_number,
+            'customer': ret.customer.Account_Name if ret.customer else None,
+            'customer_name': ret.customer_name,
+            'invoice_type': ret.invoice_type,
+            'payment_method': ret.payment_method,
+            'net_total': str(ret.sum_of_net_total_num()),
+            'date': ret.invoice_date.strftime('%Y-%m-%d %H:%M'),
+        })
+        total_return_amount += ret.sum_of_net_total_num()
+    
+    # ─── Get Items for Sales ────────────────────────────────────────────────
     items_data = []
     for sale in sales:
         items = data_filter_user_wise(request, POSInvoiceItem, invoice=sale)
         for item in items:
             items_data.append({
-                'invoice_id': sale.id,  # <-- Add this to map items to invoices
+                'invoice_id': sale.id,
                 'product_name': item.product.item_name,
                 'product_code': item.product.Code,
                 'store': item.store.unit_name if item.store else None,
                 'quantity': str(item.quantity),
                 'unit_price': str(item.Total_Net_total_num()),
                 'uom': item.product.pri_uom.unit_value if item.product.pri_uom else None,
+                'invoice_type': 'SALE',
+            })
+    
+    # ─── Get Items for Returns ──────────────────────────────────────────────
+    for ret in returns:
+        items = data_filter_user_wise(request, POSInvoiceItem, invoice=ret)
+        for item in items:
+            items_data.append({
+                'invoice_id': ret.id,
+                'product_name': item.product.item_name,
+                'product_code': item.product.Code,
+                'store': item.store.unit_name if item.store else None,
+                'quantity': str(item.quantity),
+                'unit_price': str(item.Total_Net_total_num()),
+                'uom': item.product.pri_uom.unit_value if item.product.pri_uom else None,
+                'invoice_type': 'SALE RETURN',
             })
     
     # ─── Get Expenses (Summary Only) ───────────────────────────────────────
@@ -9492,6 +9526,7 @@ def pos_session_details_api(request):
     
     # Group expenses by account - Summary only
     expense_summary = {}
+    total_expense = 0
     
     for exp in bank_expenses:
         account_name = exp.account.Account_Name if exp.account else 'Unknown'
@@ -9500,6 +9535,7 @@ def pos_session_details_api(request):
         expense_summary[account_name].append({
             'amount': str(exp.amount),
         })
+        total_expense += float(exp.amount)
     
     for exp in cash_expenses:
         account_name = exp.account.Account_Name if exp.account else 'Unknown'
@@ -9508,14 +9544,11 @@ def pos_session_details_api(request):
         expense_summary[account_name].append({
             'amount': str(exp.amount),
         })
+        total_expense += float(exp.amount)
     
     # ─── Calculate Summary ──────────────────────────────────────────────────
-    total_sale = total_sale_amount
-    
-    total_expense = 0
-    for account in expense_summary.values():
-        for exp in account:
-            total_expense += float(exp['amount'])
+    # Net = Total Sales - Total Returns - Total Expenses
+    net_total = float(total_sale_amount) - float(total_return_amount) - float(total_expense)
     
     return JsonResponse({
         'success': True,
@@ -9529,11 +9562,13 @@ def pos_session_details_api(request):
             'closing_cash': str(session.closing_cash) if session.closing_cash else None,
         },
         'sales': sales_data,
+        'returns': returns_data,  # New separate field for returns
         'items': items_data,
         'expenses': expense_summary,
         'summary': {
-            'total_sale': str(total_sale),
+            'total_sale': str(total_sale_amount),
+            'total_return': str(total_return_amount),
             'total_expense': str(total_expense),
-            'net': str(float(total_sale) - float(total_expense)),
+            'net': str(net_total),
         }
     })
