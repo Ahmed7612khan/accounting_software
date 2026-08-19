@@ -525,6 +525,7 @@
     </div>
     
     <div class="report-main">
+      
         <!-- Left Sidebar - Filters -->
         <div class="filters-sidebar">
             <div class="filter-header">
@@ -559,6 +560,17 @@
                         <option value="true" {% if low_stock_filter == 'true' %}selected{% endif %}>Low Stock (≤ Reorder Level)</option>
                     </select>
                 </div>
+
+
+                <div class="filter-group">
+                    <label>Demand Order</label>
+                    <select name="demand_order_filter">
+                        <option value="">All</option>
+                        <option value="zero" {% if demand_order_filter == 'zero' %}selected{% endif %}>Zero Demand Order</option>
+                        <option value="greater" {% if demand_order_filter == 'greater' %}selected{% endif %}>Has Demand Order (>0)</option>
+                    </select>
+                </div>
+
 
                 <div class="filter-group">
                     <label>Product Code</label>
@@ -632,40 +644,38 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for product in products %}
-                        <tr data-product-id="{{ product.id }}">
-                            <td>{{ forloop.counter0|add:products.start_index }}</td>
-                            <td>{{ product.Code|default:"-" }}</td>
-                            <td style="max-width: 250px; word-break: break-word;">{{ product.item_name }}</td>
-                            <td>{{ product.pri_uom }}</td>
-                            <td>
-                                <span class="stock-badge {% if product.current_stock <= product.re_order_level %}stock-low{% else %}stock-normal{% endif %}">
-                                    {{ product.current_stock|intcomma }}
-                                </span>
-                            </td>
-                            <td>{{ product.re_order_level }}</td>
-                            <td>
-                                <div class="demand-order-cell">
-                                    <button class="demand-order-btn btn-dec" data-action="dec">−</button>
-
-                                    <input class="demand-order-value" data-field="demand_order" type="number"  min="0" value="{{ product.demand_order }}">
-
-                                    <button class="demand-order-btn btn-inc" data-action="inc">+</button>
-                                    <span class="save-indicator">✓</span>
-                                </div>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="7">
-                                <div class="empty-state">
-                                    <i>📭</i>
-                                    <p>No products found matching your criteria.</p>
-                                    <p style="font-size: 12px; margin-top: 10px;">Try adjusting your filters or <a href="?clear=1" style="color: #667eea;">clear all filters</a>.</p>
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
+                        {% for product in product_list %}
+    <tr data-product-id="{{ product.id }}">
+        <td>{{ forloop.counter0|add:products.start_index }}</td>
+        <td>{{ product.Code|default:"-" }}</td>
+        <td style="max-width: 250px; word-break: break-word;">{{ product.item_name }}</td>
+        <td>{{ product.pri_uom }}</td>
+        <td>
+            <span class="stock-badge {% if product.current_stock <= product.re_order_level %}stock-low{% else %}stock-normal{% endif %}">
+                {{ product.current_stock|floatformat:2|intcomma }}
+            </span>
+        </td>
+        <td>{{ product.re_order_level }}</td>
+        <td>
+            <div class="demand-order-cell">
+                <button class="demand-order-btn btn-dec" data-action="dec">−</button>
+                <input class="demand-order-value" data-field="demand_order" type="number" min="0" value="{{ product.demand_order }}">
+                <button class="demand-order-btn btn-inc" data-action="inc">+</button>
+                <span class="save-indicator">✓</span>
+            </div>
+        </td>
+    </tr>
+    {% empty %}
+    <tr>
+        <td colspan="7">
+            <div class="empty-state">
+                <i>📭</i>
+                <p>No products found matching your criteria.</p>
+                <p style="font-size: 12px; margin-top: 10px;">Try adjusting your filters or <a href="?clear=1" style="color: #667eea;">clear all filters</a>.</p>
+            </div>
+        </td>
+    </tr>
+    {% endfor %}
                     </tbody>
                 </table>
             </div>

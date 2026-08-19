@@ -6135,27 +6135,23 @@ from reportlab.lib.units import inch, mm
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 import tempfile
 import os
-
+from django.db.models import Subquery, OuterRef, Value, DecimalField
+from django.db.models.functions import Coalesce
 
 @staff_member_required
 def demand_order_report(request):
-    """Main Demand Order Report View"""
+    """Main Demand Order Report View - Optimized"""
     
     # Get base queryset with user permissions
-    products = data_filter_user_wise(request,  ProductMaster) 
-    # Get branch list for store filter (branche wise)
-    branches = data_filter_branch_data(request)
-    # Get stores based on selected branch
-    stores =  data_filter_user_wise(request , CompanyUnits)
-
+    products = data_filter_user_wise(request, ProductMaster)
     
-    # Apply filters
+    # Apply filters BEFORE pagination
     code_filter = request.GET.get('code_filter', '')
     item_name_filter = request.GET.get('item_name_filter', '')
     store_filter = request.GET.get('store_filter', '')
     purchase_party_filter = request.GET.get('purchase_party_filter', '')
     low_stock_filter = request.GET.get('low_stock_filter', '')
-
+    demand_order_filter = request.GET.get('demand_order_filter', '')  # NEW FILTER
     
     if code_filter:
         products = products.filter(Code__icontains=code_filter)
@@ -6166,50 +6162,109 @@ def demand_order_report(request):
     if purchase_party_filter:
         products = products.filter(purchase_party_id=purchase_party_filter)
     
-
+    # NEW: Filter by demand_order
+    if demand_order_filter == 'zero':
+        products = products.filter(demand_order=0)
+    elif demand_order_filter == 'greater':
+        products = products.filter(demand_order__gt=0)
     
-
+    # ORDER the queryset for consistent pagination
+    products = products.order_by('id')
+    
+    # Get stores for filter dropdown
+    stores = data_filter_user_wise(request, CompanyUnits)
+    
+    # --- IMPORTANT: Use .values() to get only needed fields ---
+    # This reduces data transfer from database
+    products = products.values(
+        'id', 'Code', 'item_name', 'pri_uom__unit_value', 
+        'demand_order', 're_order_level'
+    )
+    
+    # Apply low stock filter using SQL subquery instead of Python loop
     if low_stock_filter == 'true':
-        # Filter products where current_stock <= re_order_level
-        products_with_stock = []
-        for product in products:
-            product_current_stock =  item_store_wise_current_stock(request , product , store_filter=store_filter)
-            if product_current_stock <= product.re_order_level:
-                products_with_stock.append(product.id)
-
-        products = products.filter(id__in=products_with_stock)
+        # We need to filter using Subquery/OuterRef
     
-    # Annotate with current stock
-    product_list = []
-    for product in products:
-
-
-
-        product_list.append({
-            'id': product.id,
-            'Code': product.Code,
-            'item_name': product.item_name,
-            'pri_uom': product.pri_uom.unit_value if product.pri_uom else '-',
-            'current_stock': item_store_wise_current_stock(request , product , store_filter=store_filter),
-            'demand_order': product.demand_order,
-            're_order_level': product.re_order_level,
-        })
+        
+        # Create a subquery that calculates current stock per product
+        # Using the item_store_wise_current_stock logic but in SQL
+        
+        # Get opening balances
+        opening_subquery = UnitListProductMaster.objects.filter(
+            product_master_id=OuterRef('id')
+        ).values('product_master_id').annotate(
+            total_opening=Coalesce(Sum('Opening_Balance_1'), Value(0))
+        ).values('total_opening')[:1]
+        
+        # Get stock in
+        stock_in_subquery = StockLadger.objects.filter(
+            item_id=OuterRef('id')
+        ).values('item_id').annotate(
+            total_in=Coalesce(Sum('Stock_In'), Value(0))
+        ).values('total_in')[:1]
+        
+        # Get stock out
+        stock_out_subquery = StockLadger.objects.filter(
+            item_id=OuterRef('id')
+        ).values('item_id').annotate(
+            total_out=Coalesce(Sum('Stock_Out'), Value(0))
+        ).values('total_out')[:1]
+        
+        # Annotate each product with calculated stock
+        products = ProductMaster.objects.filter(
+            id__in=products.values_list('id', flat=True)
+        ).annotate(
+            calc_opening=Coalesce(opening_subquery, Value(0, output_field=DecimalField())),
+            calc_stock_in=Coalesce(stock_in_subquery, Value(0, output_field=DecimalField())),
+            calc_stock_out=Coalesce(stock_out_subquery, Value(0, output_field=DecimalField())),
+        ).annotate(
+            current_stock=F('calc_opening') + F('calc_stock_in') - F('calc_stock_out')
+        ).filter(
+            current_stock__lte=F('re_order_level')
+        ).values(
+            'id', 'Code', 'item_name', 'pri_uom__unit_value', 
+            'demand_order', 're_order_level'
+        )
     
-    # Pagination
-    paginator = Paginator(product_list, 50)
+    # --- PERFORM PAGINATION ON THE DATABASE QUERY, NOT PYTHON LIST ---
+    paginator = Paginator(products, 50)  # Increased to 25 per page for better UX
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
     
+    # Now we only process the products on the current page
+    product_list = []
+    for product in page_obj:
+        # For each product, get current stock (now only 25 products, not 5000)
+        product_obj = ProductMaster.objects.get(id=product['id'])
+        current_stock = item_store_wise_current_stock(request, product_obj, store_filter=store_filter)
+        
+        product_list.append({
+            'id': product['id'],
+            'Code': product.get('Code', '-'),
+            'item_name': product.get('item_name', '-'),
+            'pri_uom': product.get('pri_uom__unit_value', '-'),
+            'current_stock': current_stock,
+            'demand_order': product.get('demand_order', 0),
+            're_order_level': product.get('re_order_level', 0),
+        })
+    
     # Get purchase parties for filter
-    purchase_parties = data_filter_user_wise(request , ProductMaster).exclude(purchase_party__isnull=True).values_list('purchase_party__id', 'purchase_party__Account_Name').distinct()
+    purchase_parties = data_filter_user_wise(request, ProductMaster).exclude(
+        purchase_party__isnull=True
+    ).values_list('purchase_party__id', 'purchase_party__Account_Name').distinct()
+    
+    # Get branches for filter
+    branches = data_filter_branch_data(request)
     
     context = {
-        'products': page_obj,
+        'products': page_obj,  # Keep original paginator object for template
+        'product_list': product_list,  # Pass processed list to template
         'code_filter': code_filter,
         'item_name_filter': item_name_filter,
         'store_filter': store_filter,
         'purchase_party_filter': purchase_party_filter,
         'low_stock_filter': low_stock_filter,
+        'demand_order_filter': demand_order_filter,  # NEW
         'branches': branches,
         'stores': stores,
         'purchase_parties': purchase_parties,
@@ -6466,25 +6521,16 @@ def export_demand_order_excel(request):
 
 def get_filtered_products(request):
     """Helper function to get filtered products for export"""
-    products = ProductMaster.objects.all()
+
+    # Get base queryset with user permissions
+    products = data_filter_user_wise(request, ProductMaster)
     
-    # Apply user-based filtering
-    if not request.user.is_superuser:
-        try:
-            employee = Employee.objects.get(user=request.user)
-            if employee.Data_Access == "Branch Data":
-                products = products.filter(branche=employee.branche)
-            elif employee.Data_Access == "City Data":
-                products = products.filter(branche__Loaction=employee.branche.Loaction)
-        except Employee.DoesNotExist:
-            pass
-    
-    # Apply filters
+    # Apply filters BEFORE pagination
     code_filter = request.GET.get('code_filter', '')
     item_name_filter = request.GET.get('item_name_filter', '')
-    store_filter = request.GET.get('store_filter', '')
     purchase_party_filter = request.GET.get('purchase_party_filter', '')
     low_stock_filter = request.GET.get('low_stock_filter', '')
+    demand_order_filter = request.GET.get('demand_order_filter', '')  # NEW FILTER
     
     if code_filter:
         products = products.filter(Code__icontains=code_filter)
@@ -6495,28 +6541,80 @@ def get_filtered_products(request):
     if purchase_party_filter:
         products = products.filter(purchase_party_id=purchase_party_filter)
     
-    if store_filter:
-        products = products.filter(
-            unitlistproductmaster__unit_id=store_filter
-        ).distinct()
+    # NEW: Filter by demand_order
+    if demand_order_filter == 'zero':
+        products = products.filter(demand_order=0)
+    elif demand_order_filter == 'greater':
+        products = products.filter(demand_order__gt=0)
     
+    # ORDER the queryset for consistent pagination
+    products = products.order_by('id')
+
+    # --- IMPORTANT: Use .values() to get only needed fields ---
+    # This reduces data transfer from database
+    products = products.values(
+        'id', 'Code', 'item_name', 'pri_uom__unit_value', 
+        'demand_order', 're_order_level'
+    )
+    
+    # Apply low stock filter using SQL subquery instead of Python loop
     if low_stock_filter == 'true':
-        products_with_stock = []
-        for product in products:
-            if product.current_stock() <= product.re_order_level:
-                products_with_stock.append(product.id)
-        products = products.filter(id__in=products_with_stock)
+        # We need to filter using Subquery/OuterRef
     
-    # Prepare product list
+        
+        # Create a subquery that calculates current stock per product
+        # Using the item_store_wise_current_stock logic but in SQL
+        
+        # Get opening balances
+        opening_subquery = UnitListProductMaster.objects.filter(
+            product_master_id=OuterRef('id')
+        ).values('product_master_id').annotate(
+            total_opening=Coalesce(Sum('Opening_Balance_1'), Value(0))
+        ).values('total_opening')[:1]
+        
+        # Get stock in
+        stock_in_subquery = StockLadger.objects.filter(
+            item_id=OuterRef('id')
+        ).values('item_id').annotate(
+            total_in=Coalesce(Sum('Stock_In'), Value(0))
+        ).values('total_in')[:1]
+        
+        # Get stock out
+        stock_out_subquery = StockLadger.objects.filter(
+            item_id=OuterRef('id')
+        ).values('item_id').annotate(
+            total_out=Coalesce(Sum('Stock_Out'), Value(0))
+        ).values('total_out')[:1]
+        
+        # Annotate each product with calculated stock
+        products = ProductMaster.objects.filter(
+            id__in=products.values_list('id', flat=True)
+        ).annotate(
+            calc_opening=Coalesce(opening_subquery, Value(0, output_field=DecimalField())),
+            calc_stock_in=Coalesce(stock_in_subquery, Value(0, output_field=DecimalField())),
+            calc_stock_out=Coalesce(stock_out_subquery, Value(0, output_field=DecimalField())),
+        ).annotate(
+            current_stock=F('calc_opening') + F('calc_stock_in') - F('calc_stock_out')
+        ).filter(
+            current_stock__lte=F('re_order_level')
+        ).values(
+            'id', 'Code', 'item_name', 'pri_uom__unit_value', 
+            'demand_order', 're_order_level'
+        )
+    
+ 
+    
+    # Now we only process the products on the current page
     product_list = []
     for product in products:
+
         product_list.append({
-            'id': product.id,
-            'Code': product.Code,
-            'item_name': product.item_name,
-            'pri_uom': product.pri_uom.unit_value if product.pri_uom else '-',
-            'current_stock': product.current_stock(),
-            'demand_order': product.demand_order,
+            'id': product['id'],
+            'Code': product.get('Code', '-'),
+            'item_name': product.get('item_name', '-'),
+            'pri_uom': product.get('pri_uom__unit_value', '-'),
+            'demand_order': product.get('demand_order', 0),
+
         })
     
     return product_list

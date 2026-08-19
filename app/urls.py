@@ -1,6 +1,10 @@
 
 from django.urls import path , include
 from .import views
+
+from . import barcode_views
+
+
 urlpatterns = [
 
     path('', views.home),
@@ -180,6 +184,12 @@ urlpatterns = [
 
     path('pos-sale-expense-popup/', views.pos_sale_expense_popup, name='pos_sale_expense_popup'),
     path('pos-session-details/', views.pos_session_details_api, name='pos_session_details_api'),
+
+
+    # Barcode System
+    path('barcode/', barcode_views.barcode_selector, name='barcode_selector'),
+    path('barcode/search/', barcode_views.search_products_api, name='barcode_search'),
+    path('barcode/products/', barcode_views.get_product_details, name='barcode_products'),
     
 
 

@@ -1,0 +1,657 @@
+
+
+<!DOCTYPE html>
+{% load  static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BarCode Print</title>
+    <style>
+         :root {
+              --web_color_var: {{web_color}};
+              --web_color_tranf : {{web_color}}{{hls}};
+              --web_text_color:{{text_color}};
+      }
+
+    </style>
+    <link rel="stylesheet" href="{% static 'app/css/barcode_style.css' %}">
+
+
+
+</head>
+<body>
+
+
+
+
+
+
+
+
+<div class="bc-container">
+    <!-- Header -->
+    <div class="bc-header">
+        <h1>🏷️ Barcode Label Generator</h1>
+        <span style="font-size:14px; opacity:0.8;">
+            {{ company.Company_Name|default:'Company' }}
+        </span>
+    </div>
+    
+    <!-- Search with Auto-suggest -->
+    <div class="bc-search-box">
+        <div class="bc-search-row">
+            <input type="text" id="bcSearchInput" placeholder="Type product name or code..." autocomplete="off">
+            <button class="bc-btn bc-btn-secondary" onclick="clearSearch()">✖ Clear</button>
+        </div>
+        
+        <div class="bc-loading" id="bcLoading">
+            <div class="bc-spinner"></div>
+        </div>
+        
+        <div class="bc-suggestions" id="bcSuggestions">
+            <!-- Suggestions appear here -->
+        </div>
+    </div>
+    
+    <!-- Selected Products -->
+    <div class="bc-selected">
+        <div class="bc-selected-header">
+            <h3>
+                Selected Products
+                <span class="bc-selected-count" id="bcSelectedCount">0</span>
+            </h3>
+            <div>
+                <button class="bc-btn bc-btn-danger" onclick="clearAll()" style="font-size:12px;padding:6px 12px;">
+                    🗑 Clear All
+                </button>
+            </div>
+        </div>
+        
+        <div class="bc-selected-list" id="bcSelectedList">
+            <p style="color:#6c757d;text-align:center;width:100%;font-size:14px;">
+                Search and click "Add" to select products
+            </p>
+        </div>
+        
+        <!-- Settings -->
+        <div class="bc-settings">
+            <div class="bc-setting">
+                <label>Font Size</label>
+                <input type="number" id="bcFontSize" value="8" min="4" max="16" step="1">
+            </div>
+            <div class="bc-setting">
+                <label>Barcode Height</label>
+                <input type="number" id="bcBarHeight" value="30" min="15" max="60" step="1">
+            </div>
+            <div class="bc-setting">
+                <label>Label Width (in)</label>
+                <input type="number" id="bcLabelWidth" value="2.0" min="1.5" max="3.0" step="0.1">
+            </div>
+            <div class="bc-setting">
+                <label>Label Height (in)</label>
+                <input type="number" id="bcLabelHeight" value="0.9" min="0.75" max="1.5" step="0.05">
+            </div>
+            <div class="bc-setting">
+                <label>Columns</label>
+                <input type="number" id="bcColumns" value="1" min="1" max="4" step="1">
+            </div>
+            <div class="bc-setting">
+                <label>Labels per Page</label>
+                <input type="number" id="bcLabelsPerPage" value="1" min="1" max="12" step="1">
+            </div>
+        </div>
+        
+        <!-- Actions -->
+        <div class="bc-actions">
+            <button class="bc-btn bc-btn-success" onclick="generateLabels()" id="bcGenerateBtn">
+                🏷️ Generate Labels
+            </button>
+            <button class="bc-btn bc-btn-warning" onclick="resetSettings()">↺ Reset</button>
+            <span class="bc-status" id="bcStatus"></span>
+        </div>
+        
+        <!-- Print Preview -->
+        <div class="bc-print-preview" id="bcPrintPreview">
+            <div class="preview-header">
+                <h3>📄 Label Preview</h3>
+                <span id="bcLabelCount" style="color:#6c757d;font-size:14px;">0 labels</span>
+            </div>
+            
+            <!-- ONLY THIS DIV WILL BE PRINTED -->
+            <div class="print_box" id="printBox">
+                <div class="bc-label-grid" id="bcLabelGrid">
+                    <!-- Labels will be rendered here -->
+                </div>
+            </div>
+
+            <div class="bc-actions-print">
+                <button class="bc-btn bc-btn-primary" onclick="printLabels()">🖨️ Print Labels</button>
+                <button class="bc-btn bc-btn-secondary" onclick="closePreview()">✖ Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Barcode Generator Library -->
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+<script>
+// Store selected products: { productId: quantity }
+let selectedProducts = {};
+let searchInput = document.getElementById('bcSearchInput');
+let suggestions = document.getElementById('bcSuggestions');
+let loading = document.getElementById('bcLoading');
+
+// Search on input (auto-suggest)
+searchInput.addEventListener('input', function() {
+    const term = this.value.trim();
+    
+    if (term.length < 1) {
+        suggestions.classList.remove('active');
+        suggestions.innerHTML = '';
+        return;
+    }
+    
+    loading.style.display = 'block';
+    
+    fetch(`/api/barcode/search/?q=${encodeURIComponent(term)}`)
+        .then(r => r.json())
+        .then(data => {
+            loading.style.display = 'none';
+            
+            if (data.results && data.results.length > 0) {
+                suggestions.innerHTML = '';
+                data.results.forEach(p => {
+                    const div = document.createElement('div');
+                    div.className = 'bc-suggestion-item';
+                    
+                    const isSelected = selectedProducts[p.id] ? true : false;
+                    
+                    div.innerHTML = `
+                        <img class="sug-img" src="${p.image || '/static/admin/img/no_image.jpg'}" 
+                           >
+                        <div class="sug-info">
+                            <div class="sug-name">${p.name}</div>
+                            <div class="sug-code">${p.code || 'N/A'}</div>
+                        </div>
+                        <div class="sug-price">Rs. ${parseFloat(p.price).toFixed(2)}</div>
+                        ${isSelected ? 
+                            '<span class="sug-added">✓ Added</span>' :
+                            `<button class="sug-add" onclick="addProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}', '${p.code}', '${p.price}', event)">Add</button>`
+                        }
+                    `;
+                    
+                    suggestions.appendChild(div);
+                });
+                suggestions.classList.add('active');
+            } else {
+                suggestions.innerHTML = `<div class="bc-no-suggestions">No products found</div>`;
+                suggestions.classList.add('active');
+            }
+        })
+        .catch(err => {
+            loading.style.display = 'none';
+            suggestions.innerHTML = `<div class="bc-no-suggestions" style="color:#dc3545;">Error: ${err.message}</div>`;
+            suggestions.classList.add('active');
+        });
+});
+
+// Close suggestions on outside click
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('.bc-search-box')) {
+        suggestions.classList.remove('active');
+    }
+});
+
+// Add product from suggestion
+function addProduct(id, name, code, price, event) {
+    if (event) {
+        event.stopPropagation();
+    }
+    
+    if (selectedProducts[id]) {
+        selectedProducts[id] += 1;
+    } else {
+        selectedProducts[id] = 1;
+    }
+    
+    updateSelectedList();
+    showStatus(`Added: ${name}`, 'success');
+    setTimeout(() => showStatus('', ''), 1500);
+}
+
+function updateSelectedList() {
+    const list = document.getElementById('bcSelectedList');
+    const count = document.getElementById('bcSelectedCount');
+    const total = Object.keys(selectedProducts).length;
+    
+    count.textContent = total;
+    
+    if (total === 0) {
+        list.innerHTML = `
+            <p style="color:#6c757d;text-align:center;width:100%;font-size:14px;">
+                Search and click "Add" to select products
+            </p>
+        `;
+        return;
+    }
+    
+    const ids = Object.keys(selectedProducts).join(',');
+    fetch(`/api/barcode/products/?ids=${ids}`)
+        .then(r => r.json())
+        .then(data => {
+            const products = {};
+            data.products.forEach(p => { products[p.id] = p; });
+            
+            list.innerHTML = '';
+            
+            Object.entries(selectedProducts).forEach(([id, qty]) => {
+                const p = products[parseInt(id)];
+                const div = document.createElement('div');
+                div.className = 'bc-selected-item';
+                
+                div.innerHTML = `
+                    <span style="font-weight:600;font-size:12px;">${p ? p.name : 'Unknown'}</span>
+                    <span style="color:#6c757d;font-size:10px;">${p ? p.code : ''}</span>
+                    <span style="font-size:11px;">Qty:</span>
+                    <input type="number" value="${qty}" min="1" max="999" 
+                           onchange="updateQty(${id}, this.value)">
+                    <button class="bc-remove-btn" onclick="removeProduct(${id})">×</button>
+                `;
+                
+                list.appendChild(div);
+            });
+        });
+}
+
+function updateQty(id, value) {
+    const qty = parseInt(value) || 1;
+    selectedProducts[id] = Math.max(1, qty);
+}
+
+function removeProduct(id) {
+    delete selectedProducts[id];
+    updateSelectedList();
+}
+
+function clearAll() {
+    selectedProducts = {};
+    updateSelectedList();
+    showStatus('Cleared all selections', '');
+    document.getElementById('bcPrintPreview').classList.remove('active');
+}
+
+function clearSearch() {
+    searchInput.value = '';
+    suggestions.classList.remove('active');
+    suggestions.innerHTML = '';
+    showStatus('', '');
+}
+
+function generateLabels() {
+    const total = Object.keys(selectedProducts).length;
+    
+    if (total === 0) {
+        showStatus('Please select at least one product', 'error');
+        return;
+    }
+    
+    const btn = document.getElementById('bcGenerateBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Generating...';
+    showStatus('', '');
+    
+    // Get all product details
+    const ids = Object.keys(selectedProducts).join(',');
+    fetch(`/api/barcode/products/?ids=${ids}`)
+        .then(r => r.json())
+        .then(data => {
+            const products = {};
+            data.products.forEach(p => { products[p.id] = p; });
+            
+            // Build label data
+            let labels = [];
+            Object.entries(selectedProducts).forEach(([id, qty]) => {
+                const p = products[parseInt(id)];
+                if (p) {
+                    for (let i = 0; i < qty; i++) {
+                        labels.push({
+                            id: p.id,
+                            code: p.code || `P${String(p.id).padStart(8, '0')}`,
+                            name: p.name,
+                            price: parseFloat(p.price)
+                        });
+                    }
+                }
+            });
+            
+            // Render labels
+            renderLabels(labels);
+            
+            btn.disabled = false;
+            btn.textContent = '🏷️ Generate Labels';
+            showStatus(`✅ ${labels.length} labels generated`, 'success');
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.textContent = '🏷️ Generate Labels';
+            showStatus(`❌ Error: ${err.message}`, 'error');
+        });
+}
+
+function renderLabels(labels) {
+    const preview = document.getElementById('bcPrintPreview');
+    const grid = document.getElementById('bcLabelGrid');
+    const count = document.getElementById('bcLabelCount');
+    
+    // Get settings
+    const fontSize = parseInt(document.getElementById('bcFontSize').value) || 8;
+    const barHeight = parseInt(document.getElementById('bcBarHeight').value) || 30;
+    const labelWidth = parseFloat(document.getElementById('bcLabelWidth').value) || 2.0;
+    const labelHeight = parseFloat(document.getElementById('bcLabelHeight').value) || 1.0;
+    const columns = parseInt(document.getElementById('bcColumns').value) || 2;
+    
+    count.textContent = `${labels.length} labels`;
+    
+    // Set grid columns
+    grid.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
+    
+    grid.innerHTML = '';
+    
+    if (labels.length === 0) {
+        grid.innerHTML = '<p style="text-align:center;color:#6c757d;padding:20px;">No labels to display</p>';
+        preview.classList.remove('active');
+        return;
+    }
+    
+    // Create labels
+    labels.forEach((label, index) => {
+        const div = document.createElement('div');
+        div.className = 'bc-label-item';
+        div.style.width = `${labelWidth * 100}px`;
+        div.style.minHeight = `${labelHeight * 100}px`;
+        div.style.padding = '0px';
+        div.setAttribute('data-label-index', index);
+        
+        // Company name
+        const companyDiv = document.createElement('div');
+        companyDiv.className = 'label-company';
+        companyDiv.textContent = '{{ company.Company_Name|default:"Company" }}';
+        companyDiv.style.fontSize = `${fontSize}px`;
+        div.appendChild(companyDiv);
+        
+        // Product name
+        const nameDiv = document.createElement('div');
+        nameDiv.className = 'label-name';
+        nameDiv.textContent = label.name.length > 20 ? label.name.substring(0, 18) + '..' : label.name;
+        nameDiv.style.fontSize = `${fontSize - 1}px`;
+        div.appendChild(nameDiv);
+        
+        // Barcode container
+        const barcodeDiv = document.createElement('div');
+        barcodeDiv.className = 'label-barcode';
+        barcodeDiv.id = `barcode-container-${index}`;
+        div.appendChild(barcodeDiv);
+        
+        // Price
+        const priceDiv = document.createElement('div');
+        priceDiv.className = 'label-price';
+        priceDiv.textContent = `Rs. ${label.price.toFixed(2)}`;
+        priceDiv.style.fontSize = `${fontSize + 2}px`;
+        div.appendChild(priceDiv);
+        
+        grid.appendChild(div);
+        
+        // Generate barcode using canvas
+        try {
+            const canvas = document.createElement('img');
+            canvas.id = `barcode-canvas-${index}`;
+            barcodeDiv.appendChild(canvas);
+            
+            JsBarcode(`#barcode-canvas-${index}`, label.code, {
+                format: 'CODE128',
+                width: 1.2,
+                height: barHeight,
+                displayValue: true,
+                fontSize: fontSize - 1,
+                font: 'monospace',
+                textMargin: 2,
+                margin: 0,
+                background: '#ffffff',
+                lineColor: '#000000'
+            });
+        } catch (e) {
+            console.error('Barcode error:', e);
+            const fallback = document.createElement('div');
+            fallback.style.fontFamily = 'monospace';
+            fallback.style.fontSize = `${fontSize}px`;
+            fallback.textContent = label.code;
+            barcodeDiv.innerHTML = '';
+            barcodeDiv.appendChild(fallback);
+        }
+    });
+    
+    preview.classList.add('active');
+    
+    // Scroll to preview
+    preview.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ============================================================
+// FIXED PRINT FUNCTION - PRINTS ONLY THE LABEL DIV
+// ============================================================
+function printLabels() {
+    // Get the print box content
+    const printBox = document.getElementById('printBox');
+    
+    // Clone the print box to avoid modifying the original
+    // const printContent = printBox.cloneNode(true);
+    
+    // Convert all canvases in the cloned content to images
+    // const canvases = printContent.querySelectorAll('canvas');
+    // canvases.forEach((canvas) => {
+    //     try {
+    //         const img = document.createElement('img');
+    //         img.src = canvas.toDataURL('image/png');
+    //         img.style.maxWidth = '100%';
+    //         img.style.height = 'auto';
+    //         img.className = 'barcode-print-img';
+    //         canvas.parentNode.replaceChild(img, canvas);
+    //     } catch (e) {
+    //         console.error('Error converting canvas to image:', e);
+    //     }
+    // });
+    
+    // Get the HTML content
+    var divContents = printBox.innerHTML;
+    
+    // Get company colors from Django context
+    var webColor = '{{ web_color|default:"#417690" }}';
+    var textColor = '{{ text_color|default:"#ffffff" }}';
+    
+    // Create print window
+    var printWindow = window.open('', '_blank', 'height=800,width=1000');
+    
+    if (!printWindow) {
+        alert('Please allow popups for this site to print.');
+        return;
+    }
+    
+    printWindow.document.write('<!DOCTYPE html>');
+    printWindow.document.write(`<html><head><title>Barcode Labels</title>`);
+    printWindow.document.write(`
+        <meta charset="UTF-8">
+        <style>
+            /* Reset styles */
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+            
+            body {
+                background: white;
+           
+                font-family: Arial, Helvetica, sans-serif;
+            }
+            
+            /* Grid styles */
+            .bc-label-grid {
+                display: grid;
+            
+              
+                background: white;
+                max-width: 100%;
+            }
+            
+            /* Label item styles */
+            .bc-label-item {
+                background: #ffffff;
+                border: none !important;
+                border-radius: 4px;
+        
+                text-align: center;
+            
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            
+            .label-company {
+                font-weight: 700;
+                font-size: 10px;
+                color: ${webColor};
+                margin-bottom: 2px;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            }
+            
+            .label-name {
+                font-size: 9px;
+                color: #333333;
+                margin: 2px 0;
+                font-weight: 500;
+            }
+            
+            .label-barcode {
+                margin: 4px 0;
+                width: 100%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+            
+            .label-barcode img,
+            .label-barcode canvas {
+                max-width: 100%;
+                height: auto;
+            }
+            
+            .barcode-print-img {
+                max-width: 100%;
+                height: auto;
+            }
+            
+            .label-price {
+                font-weight: 700;
+                font-size: 12px;
+                color: #28a745;
+                margin-top: 3px;
+            }
+            
+            /* Print styles */
+            @media print {
+               
+                .bc-label-grid {
+                    gap: 8px;
+                    padding: 5px;
+                }
+                
+                .bc-label-item {
+                    border: 1px solid #cccccc;
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                    min-height: 100px;
+                }
+                
+                .label-company {
+                    font-size: 9px;
+                }
+                
+                .label-name {
+                    font-size: 8px;
+                }
+                
+                .label-price {
+                    font-size: 10px;
+                }
+                
+                .barcode-print-img {
+                    max-width: 95%;
+                }
+            }
+            
+            /* Screen preview styles */
+            @media screen {
+                .bc-label-grid {
+                    max-height: none;
+                    overflow: visible;
+                }
+            }
+        </style>
+    `);
+    printWindow.document.write('</head><body>');
+
+    printWindow.document.write(divContents);
+
+    printWindow.document.write('</body></html>');
+
+    printWindow.document.close();
+    
+    // Wait for images to load then print
+    setTimeout(function() {
+        printWindow.focus();
+        printWindow.print();
+        
+    }, 1500);
+}
+
+function closePreview() {
+    document.getElementById('bcPrintPreview').classList.remove('active');
+}
+
+function showStatus(msg, type) {
+    const el = document.getElementById('bcStatus');
+    el.textContent = msg;
+    el.className = 'bc-status' + (type ? ' ' + type : '');
+}
+
+function resetSettings() {
+    document.getElementById('bcFontSize').value = 8;
+    document.getElementById('bcBarHeight').value = 30;
+    document.getElementById('bcLabelWidth').value = 2.0;
+    document.getElementById('bcLabelHeight').value = 0.9;
+    document.getElementById('bcColumns').value = 1;
+    document.getElementById('bcLabelsPerPage').value = 1;
+    showStatus('Settings reset to default', 'success');
+    setTimeout(() => showStatus('', ''), 2000);
+}
+
+// Keyboard shortcuts
+searchInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        suggestions.classList.remove('active');
+        this.blur();
+    }
+});
+</script>
+
+
+
+    
+</body>
+</html>
