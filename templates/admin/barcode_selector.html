@@ -393,6 +393,12 @@ function renderLabels(labels) {
         barcodeDiv.className = 'label-barcode';
         barcodeDiv.id = `barcode-container-${index}`;
         div.appendChild(barcodeDiv);
+
+
+        const codeDiv = document.createElement('div');
+        codeDiv.textContent = label.code.length > 20 ? label.code.substring(0, 18) + '..' : label.code;
+        codeDiv.style.fontSize = `${fontSize - 1}px`;
+        div.appendChild(codeDiv);
         
         // Price
         const priceDiv = document.createElement('div');
@@ -413,7 +419,7 @@ function renderLabels(labels) {
                 format: 'CODE128',
                 width: 1.2,
                 height: barHeight,
-                displayValue: true,
+                displayValue: false,
                 fontSize: fontSize - 1,
                 font: 'monospace',
                 textMargin: 2,
@@ -524,7 +530,7 @@ function printLabels() {
             .label-company {
                 font-weight: 700;
                 font-size: 10px;
-                color: ${webColor};
+                color: black;
                 margin-bottom: 2px;
                 text-transform: uppercase;
                 letter-spacing: 0.5px;

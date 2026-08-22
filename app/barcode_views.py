@@ -12,7 +12,7 @@ from .models import ProductMaster, Company, data_filter_user_wise
 @staff_member_required
 def barcode_selector(request):
     """Main barcode selection page"""
-    company = Company.objects.first()
+    company = data_filter_user_wise(request , Company).last()
     
     # Get all products for initial data
     products = data_filter_user_wise(request, ProductMaster).all()[:100]

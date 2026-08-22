@@ -538,7 +538,7 @@
 .print_box .label-company {
     font-weight: 700;
     font-size: 10px;
-    color: var(--web_color_var, #417690);
+    color: black;
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
