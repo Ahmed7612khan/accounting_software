@@ -3527,20 +3527,23 @@ def ProductMasterCodeApi(request):
 
 
 def get_product_detail(request):
-    prod_id = request.GET.get("prod_id")
-    # try:
-    get_prod = ProductMaster.objects.get(id=prod_id)
-    
-    if get_prod.sec_uom:
-        sec_uom = get_prod.sec_uom.unit_value
-    else:
-        sec_uom = None
 
-    get_prod_dict = {'id':get_prod.id , 'Code':get_prod.Code,  'item_name': get_prod.item_name, 'pri_uom': get_prod.pri_uom.unit_value, 'sec_uom':sec_uom , 'Purchase_Price': get_prod.Purchase_Price, 'sales_Price': get_prod.sales_Price, 'sales_tax': get_prod.sales_tax, 'discount': get_prod.discount, 'Expiry': get_prod.Expiry , 'min_stock': get_prod.min_stock, 'max_stock': get_prod.max_stock,}
+    try:
+        
+        prod_id = request.GET.get("prod_id")
+        get_prod = ProductMaster.objects.get(id=prod_id)
+        
+        if get_prod.sec_uom:
+            sec_uom = get_prod.sec_uom.unit_value
+        else:
+            sec_uom = None
 
-    return JsonResponse({"data": get_prod_dict})
-    # except:
-    #     return JsonResponse({"error" : "Product Not Found"})
+        get_prod_dict = {'id':get_prod.id , 'Code':get_prod.Code,  'item_name': get_prod.item_name, 'pri_uom': get_prod.pri_uom.unit_value, 'sec_uom':sec_uom , 'Purchase_Price': get_prod.Purchase_Price, 'sales_Price': get_prod.sales_Price, 'sales_tax': get_prod.sales_tax, 'discount': get_prod.discount, 'Expiry': get_prod.Expiry , 'min_stock': get_prod.min_stock, 'max_stock': get_prod.max_stock,}
+
+        return JsonResponse({"data": get_prod_dict})
+
+    except:
+        return JsonResponse({"error" : "Product Not Found"})
     
 # End API 
 
@@ -5982,39 +5985,89 @@ def stock_report_view(request):
 
 
 def get_store_products(request):
-    if request.user.is_authenticated and request.user.is_staff:
+    if not (request.user.is_authenticated and request.user.is_staff):
+        return JsonResponse({
+            "status": False,
+            "message": "Unauthorized",
+            "results": []
+        }, status=403)
 
-        store_id = request.GET.get('store_id')
+    store_id = request.GET.get("store_id")
+    search = request.GET.get("q", "").strip()
+    page = int(request.GET.get("page", 1))
+    page_size = 20
 
-        try:
-            get_emp = Employee.objects.get(user=request.user)
-        except Employee.DoesNotExist:
-            return JsonResponse({"status": False, "message": "Unauthorized Employee" , "products": []})
+    if not store_id:
+        return JsonResponse({
+            "status": True,
+            "results": [],
+            "pagination": {"more": False}
+        })
 
-        # try:
+    if len(search) < 1:
+        return JsonResponse({
+            "status": True,
+            "results": [],
+            "pagination": {"more": False}
+        })
 
-        #     get_store = CompanyUnits.objects.get(id=store_id , branche=get_emp.branche)
+    try:
+        Employee.objects.get(
+            user=request.user,
+            status="Active"
+        )
+    except Employee.DoesNotExist:
+        return JsonResponse({
+            "status": False,
+            "message": "Unauthorized Employee",
+            "results": []
+        }, status=403)
 
-        # except CompanyUnits.DoesNotExist:
-        #     return JsonResponse({"status": False, "message": "Store Not Found" , "products": []})
+    # Sirf searched products
+    products_qs = (
+        data_filter_user_wise(request, ProductMaster)
+        .filter(
+            Q(item_name__icontains=search) |
+            Q(Code__icontains=search) | Q(category__Account_Title__icontains=search)
+        )
+        .select_related("pri_uom")
+        .order_by("item_name")
+    )
 
+    total_count = products_qs.count()
 
-        products = data_filter_user_wise(request , ProductMaster)
+    start = (page - 1) * page_size
+    end = start + page_size
 
-        data = []
+    products = products_qs[start:end]
 
-        for p in products:
-            data.append({
-                "id": p.id,
-                "name": p.item_name,
-                "code": p.Code,
-                'stock': numberformet(item_store_wise_current_stock(request, p , store_filter=store_id)),
-                'uom': p.pri_uom.unit_value if p.pri_uom else ''
-            })
+    results = []
 
-        return JsonResponse({"status":True , "products": data})
-    else:
-        return JsonResponse({"status":False , "message":"Unauthorized", "products": []})
+    for product in products:
+
+        stock = item_store_wise_current_stock(
+            request,
+            product,
+            store_filter=store_id
+        )
+
+        results.append({
+            "id": product.id,
+            "text": (
+                f"{product.item_name} | "
+                f"{product.Code or ''} | "
+                f"Stock: {numberformet(stock)} "
+                f"{product.pri_uom.unit_value if product.pri_uom else ''}"
+            )
+        })
+
+    return JsonResponse({
+        "status": True,
+        "results": results,
+        "pagination": {
+            "more": end < total_count
+        }
+    })
 
 
 

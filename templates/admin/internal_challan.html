@@ -210,16 +210,17 @@
 
                       <td>
                         <div class="color_td">
-                          <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="1" name="product" id="product_name_id_1">
-                            <option value="" selected disabled>
-                              ---------
-                            </option>
+                          <select style="height: 36px"
+                                  class="product_td_inp product_code_select_change product_select"
+                                  data-rowid="1"
+                                  name="product"
+                                  id="product_name_id_1"
+                                  required>
 
-                            {% for i in all_products %}
-                               <option value="{{i.id}}">{{i.item_name}} | {{i.Code}} | Stock:{{i.current_stock|intcomma}} {{i.pri_uom.unit_value}}</option>
-                            {% endfor %}
+                              <option value="">
+                                  Select Store First
+                              </option>
 
-                    
                           </select>
 
 
@@ -395,16 +396,18 @@ let add_more_table = `
 
                   <td>
                     <div class="color_td">
-                      <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}">
-                        <option value="" selected disabled>
-                          ---------
-                        </option>
+                      <select style="height: 36px"
+                          class="product_td_inp product_code_select_change product_select"
+                          data-rowid="${length + 1}"
+                          name="product"
+                          id="product_name_id_${length + 1}"
+                          required>
 
-                         {% for i in all_products %}
-                               <option value="{{i.id}}">{{i.item_name}} | {{i.Code}} | Stock:{{i.current_stock|intcomma}} {{i.pri_uom.unit_value}}</option>
-                            {% endfor %}
-                        
-                      </select>
+                      <option value="">
+                          Search Product
+                      </option>
+
+                  </select>
 
                       <input type="hidden" id="sale_tax_per_val_id_${length + 1}" value="0">
 
@@ -481,10 +484,24 @@ let add_more_table = `
                 </tr>
   `
 
-$('#apend_container').append(add_more_table)
 
+  $('#apend_container').append(add_more_table);
 
-$(`#product_name_id_${length + 1}`).select2();
+var newProductSelect = $(
+    `#product_name_id_${length + 1}`
+);
+
+if ($('#store_select').val()) {
+
+    initializeProductSelect(newProductSelect);
+
+} else {
+
+    newProductSelect.html(
+        '<option value="">Select Store First</option>'
+    );
+
+}
 
 
 }
@@ -495,43 +512,144 @@ $(`#product_name_id_${length + 1}`).select2();
 
 
 
-
 <script>
 
+function initializeProductSelect(productSelect) {
 
-  $(document).on('change', '#store_select', function(){
+    var storeId = $('#store_select').val();
 
-    var store_id = $(this).val();
-    var product_select = $('.product_td_inp');
+    // Store select nahi hua
+    if (!storeId) {
 
-    if(store_id == ""){
-        product_select.html('<option value="">---------</option>');
+        if (productSelect.hasClass('select2-hidden-accessible')) {
+            productSelect.select2('destroy');
+        }
+
+        productSelect.html(
+            '<option value="">Select Store First</option>'
+        );
+
         return;
     }
 
-    $.ajax({
-        url: "/api/ajax/get-store-products/",
-        data:{
-            store_id: store_id
-        },
-        success: function(data){
 
-            var options = '<option value="">Select Product</option>';
+    // Agar pehle se Select2 initialized hai
+    if (productSelect.hasClass('select2-hidden-accessible')) {
+        productSelect.select2('destroy');
+    }
 
-            data.products.forEach(function(p){
-                options += `<option value="${p.id}">
-                            ${p.name} | ${p.code} | Stock: ${p.stock} ${p.uom}
-                           </option>`;
-            });
 
-            product_select.html(options);
+    productSelect.select2({
+        width: '100%',
+
+        placeholder: 'Search Product by Name or Code',
+
+        allowClear: true,
+
+        minimumInputLength: 1,
+
+        ajax: {
+
+            url: '/api/ajax/get-store-products/',
+
+            dataType: 'json',
+
+            delay: 300,
+
+            data: function(params) {
+
+                return {
+                    store_id: $('#store_select').val(),
+                    q: params.term || '',
+                    page: params.page || 1
+                };
+
+            },
+
+            processResults: function(data) {
+
+                return {
+                    results: data.results || [],
+
+                    pagination: data.pagination || {
+                        more: false
+                    }
+                };
+
+            },
+
+            cache: true
 
         }
+
+    });
+
+}
+
+
+// =====================================
+// Store Change
+// =====================================
+
+$(document).on('change', '#store_select', function() {
+
+    var storeId = $(this).val();
+
+
+    $('.product_select').each(function() {
+
+        var productSelect = $(this);
+
+
+        // Existing selection clear
+        productSelect.val(null).trigger('change');
+
+
+        if (!storeId) {
+
+            if (productSelect.hasClass('select2-hidden-accessible')) {
+                productSelect.select2('destroy');
+            }
+
+            productSelect.html(
+                '<option value="">Select Store First</option>'
+            );
+
+            return;
+        }
+
+
+        initializeProductSelect(productSelect);
+
+    });
+
+});
+
+
+// =====================================
+// Initialize New / Existing Product Rows
+// =====================================
+
+$(document).ready(function() {
+
+    $('.product_select').each(function() {
+
+        var productSelect = $(this);
+
+        // Initially Store selected nahi hai,
+        // isliye Select2 initialize nahi hoga
+        if ($('#store_select').val()) {
+
+            initializeProductSelect(productSelect);
+
+        }
+
     });
 
 });
 
 </script>
+
 
 
 

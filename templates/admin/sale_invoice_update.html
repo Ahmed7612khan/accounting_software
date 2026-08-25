@@ -360,11 +360,20 @@
 
                       <td>
                         <div class="color_td">
-                          <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="{{forloop.counter}}" name="product" id="product_name_id_{{forloop.counter}}" data-selected="{{i.Product.id}}">
-                            <option value="" selected disabled >
-                              ---------
-                            </option>
-                           
+                         
+
+                          <select style="height: 36px"
+                                  class="product_td_inp product_code_select_change product_select"
+                                  data-rowid="{{forloop.counter}}"
+                                  name="product"
+                                  id="product_name_id_{{forloop.counter}}"
+                                  data-selected="{{i.Product.id}}"
+                                  required>
+
+                              <option value="{{i.Product.id}}" selected>
+                                  {{i.Product.item_name}} | {{i.Product.Code}}
+                              </option>
+
                           </select>
 
                           <input type="hidden" name="productitem_id" value="{{i.id}}">
@@ -839,52 +848,128 @@ $(`#product_name_id_${length + 1}`).select2();
 <script>
 
 
-  function loadStoreProducts(row){
 
-    var store_id = row.find('.store_select').val();
-    var product_select = row.find('.product_select');
-    var selected_product = product_select.data('selected');
 
-    if(!store_id){
-        product_select.html('<option value="">------</option>');
-        return;
+function initializeProductSelect(productSelect, storeId) {
+
+    // Agar already Select2 initialized hai
+    if (productSelect.hasClass('select2-hidden-accessible')) {
+        productSelect.select2('destroy');
     }
 
-    $.ajax({
-        url: "/api/ajax/get-store-products/",
-        data:{
-            store_id: store_id
-        },
-        success:function(data){
+    productSelect.select2({
+        width: '100%',
+        placeholder: 'Search Product by Name or Code',
+        allowClear: true,
+        minimumInputLength: 1,
 
-            var options = '<option value="">Select Product</option>';
+        ajax: {
+            url: '/api/ajax/get-store-products/',
+            dataType: 'json',
+            delay: 300,
 
-            data.products.forEach(function(p){
+            data: function (params) {
 
-                var selected = "";
+                return {
+                    store_id: storeId,
+                    q: params.term || '',
+                    page: params.page || 1
+                };
 
-                if(selected_product == p.id){
-                    selected = "selected";
-                }
+            },
 
-                options += `<option value="${p.id}" ${selected}>
-                            ${p.name} | ${p.code} | Stock: ${p.stock} ${p.uom}
-                           </option>`;
-            });
+            processResults: function (data) {
 
-            product_select.html(options);
+                return {
+                    results: data.results || [],
+                    pagination: data.pagination || {
+                        more: false
+                    }
+                };
 
+            },
+
+            cache: true
         }
     });
+
 }
 
 
-$(document).on('change','.store_select',function(){
+// =====================================
+// Store Change
+// =====================================
+
+$(document).on('change', '.store_select', function () {
 
     var row = $(this).closest('tr');
-    loadStoreProducts(row);
+
+    var storeId = $(this).val();
+
+    var productSelect = row.find('.product_select');
+
+
+    // Product select reset
+    productSelect.empty();
+
+    productSelect.append(
+        new Option(
+            'Search Product by Name or Code',
+            '',
+            true,
+            true
+        )
+    );
+
+
+    if (!storeId) {
+
+        if (productSelect.hasClass('select2-hidden-accessible')) {
+            productSelect.select2('destroy');
+        }
+
+        return;
+    }
+
+
+    initializeProductSelect(
+        productSelect,
+        storeId
+    );
 
 });
+
+
+// =====================================
+// Existing Invoice Rows
+// =====================================
+
+$(document).ready(function () {
+
+    $('.invoice-row').each(function () {
+
+        var row = $(this);
+
+        var storeId = row.find('.store_select').val();
+
+        var productSelect = row.find('.product_select');
+
+
+        if (storeId) {
+
+            initializeProductSelect(
+                productSelect,
+                storeId
+            );
+
+        }
+
+    });
+
+});
+
+
+
 
 $(document).on('change','.product_code_select_change',function(){
 
@@ -895,18 +980,6 @@ $(document).on('change','.product_code_select_change',function(){
 });
 
 
-
-
-
-$(document).ready(function(){
-
-    $('.invoice-row').each(function(){
-
-        loadStoreProducts($(this));
-
-    });
-
-});
 
 </script>
 

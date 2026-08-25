@@ -828,38 +828,84 @@ $(`#product_name_id_${length + 1}`).select2();
 <script>
 
 
-  $(document).on('change', '.store_select', function(){
+  function initializeProductSelect(productSelect, storeId) {
 
-    var store_id = $(this).val();
-    var row = $(this).closest('tr');
-    var product_select = row.find('.product_select');
-
-    if(store_id == ""){
-        product_select.html('<option value="">---------</option>');
-        return;
+    // Agar pehle Select2 initialized hai to destroy karo
+    if (productSelect.hasClass("select2-hidden-accessible")) {
+        productSelect.select2("destroy");
     }
 
-    $.ajax({
-        url: "/api/ajax/get-store-products/",
-        data:{
-            store_id: store_id
-        },
-        success: function(data){
+    productSelect.empty();
 
-            var options = '<option value="">Select Product</option>';
+    productSelect.select2({
+        width: "100%",
+        placeholder: "Search Product by Name or Code",
+        allowClear: true,
+        minimumInputLength: 1,
 
-            data.products.forEach(function(p){
-                options += `<option value="${p.id}">
-                            ${p.name} | ${p.code} | Stock: ${p.stock} ${p.uom}
-                           </option>`;
-            });
+        ajax: {
+            url: "/api/ajax/get-store-products/",
+            dataType: "json",
+            delay: 300,
 
-            product_select.html(options);
+            data: function (params) {
+                return {
+                    store_id: storeId,
+                    q: params.term || "",
+                    page: params.page || 1
+                };
+            },
 
+            processResults: function (data) {
+                return {
+                    results: data.results || [],
+                    pagination: data.pagination || {
+                        more: false
+                    }
+                };
+            },
+
+            cache: true
         }
     });
 
+}
+
+
+$(document).on("change", ".store_select", function () {
+
+    var storeId = $(this).val();
+
+    var row = $(this).closest("tr");
+
+    var productSelect = row.find(".product_select");
+
+
+    // Previous selected product remove
+    productSelect.val(null).trigger("change");
+
+
+    if (!storeId) {
+
+        if (productSelect.hasClass("select2-hidden-accessible")) {
+            productSelect.select2("destroy");
+        }
+
+        productSelect.html(
+            '<option value="">Select Store First</option>'
+        );
+
+        return;
+    }
+
+
+    initializeProductSelect(
+        productSelect,
+        storeId
+    );
+
 });
+
 
 </script>
 

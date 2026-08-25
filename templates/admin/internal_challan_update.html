@@ -149,13 +149,21 @@
 
                                             <td>
                                                 <div class="color_td">
-                                                    <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="{{forloop.counter}}" name="product" id="product_name_id_{{forloop.counter}}" data-selected="{{item.product.id}}">
-                                                        <option value="" disabled>---------</option>
-                                                        {% for i in all_products %}
-                                                        <option value="{{i.id}}" {% if item.product.id == i.id %}selected{% endif %}>
-                                                            {{i.item_name}} | {{i.Code}} | Stock:{{i.current_stock|intcomma}} {{i.pri_uom.unit_value}}
+                                                    
+
+
+                                                    <select style="height: 36px"
+                                                            class="product_td_inp product_code_select_change product_select"
+                                                            data-rowid="{{forloop.counter}}"
+                                                            name="product"
+                                                            id="product_name_id_{{forloop.counter}}"
+                                                            data-selected="{{item.product.id}}"
+                                                            required>
+
+                                                        <option value="{{item.product.id}}" selected>
+                                                            {{item.product.item_name}} | {{item.product.Code}}
                                                         </option>
-                                                        {% endfor %}
+
                                                     </select>
 
                                                     <input type="hidden" name="line_item_id" value="{{item.id}}">
@@ -282,11 +290,11 @@ function add_more() {
             <td>
                 <div class="color_td">
                     <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}" data-selected="">
-                        <option value="" selected disabled>---------</option>
-                        {% for i in all_products %}
-                        <option value="{{i.id}}">{{i.item_name}} | {{i.Code}} | Stock:{{i.current_stock|intcomma}} {{i.pri_uom.unit_value}}</option>
-                        {% endfor %}
-                    </select>
+                        <option value="" selected disabled>
+                          ---------
+                        </option>
+                       
+                      </select>
                     <input type="hidden" id="sale_tax_per_val_id_${length + 1}" value="0">
                 </div>
             </td>
@@ -333,10 +341,25 @@ function add_more() {
         </tr>
     `;
     
-    $('#apend_container').append(add_more_table);
-    $(`#product_name_id_${length + 1}`).select2();
+    
+  $('#apend_container').append(add_more_table);
 
-    loadStoreProducts($(`#order_row_${length + 1}`));
+    var newProductSelect = $(
+        `#product_name_id_${length + 1}`
+    );
+
+    if ($('#store_select').val()) {
+
+        initializeProductSelect(newProductSelect);
+
+    } else {
+
+        newProductSelect.html(
+            '<option value="">Select Store First</option>'
+        );
+
+    }
+
 }
 
 function deleteForm(rowId) {
@@ -390,67 +413,135 @@ function goBack() {
 
 
 
-  function loadStoreProducts(row=null){
+function initializeProductSelect(productSelect) {
 
-    var store_id = $('#store_select').val();
+    var storeId = $('#store_select').val();
 
-    console.log(row , 'row')
+    // Store select nahi hua
+    if (!storeId) {
 
-    if (row){
-        var product_select = row.find('.product_select');
-        var selected_product = product_select.data('selected');
-    }else{
-        var product_select = $('.product_td_inp');
-        var selected_product = null
-    }   
+        if (productSelect.hasClass('select2-hidden-accessible')) {
+            productSelect.select2('destroy');
+        }
 
-    if(!store_id){
-        product_select.html('<option value="">------</option>');
+        productSelect.html(
+            '<option value="">Select Store First</option>'
+        );
+
         return;
     }
 
-    $.ajax({
-        url: "/api/ajax/get-store-products/",
-        data:{
-            store_id: store_id
-        },
-        success:function(data){
 
-            var options = '<option value="">Select Product</option>';
+    // Agar pehle se Select2 initialized hai
+    if (productSelect.hasClass('select2-hidden-accessible')) {
+        productSelect.select2('destroy');
+    }
 
-            data.products.forEach(function(p){
 
-                var selected = "";
-           
-                if(selected_product == p.id){
-                    selected = "selected";
-                }
+    productSelect.select2({
+        width: '100%',
 
-                options += `<option value="${p.id}" ${selected}>
-                            ${p.name} | ${p.code} | Stock: ${p.stock} ${p.uom}
-                           </option>`;
-            });
+        placeholder: 'Search Product by Name or Code',
 
-            product_select.html(options);
+        allowClear: true,
+
+        minimumInputLength: 1,
+
+        ajax: {
+
+            url: '/api/ajax/get-store-products/',
+
+            dataType: 'json',
+
+            delay: 300,
+
+            data: function(params) {
+
+                return {
+                    store_id: $('#store_select').val(),
+                    q: params.term || '',
+                    page: params.page || 1
+                };
+
+            },
+
+            processResults: function(data) {
+
+                return {
+                    results: data.results || [],
+
+                    pagination: data.pagination || {
+                        more: false
+                    }
+                };
+
+            },
+
+            cache: true
 
         }
+
     });
+
 }
 
 
+// =====================================
+// Store Change
+// =====================================
+
+$(document).on('change', '#store_select', function() {
+
+    var storeId = $(this).val();
 
 
-$(document).on('change', '#store_select', function(){
-    loadStoreProducts();
+    $('.product_select').each(function() {
+
+        var productSelect = $(this);
+
+
+        // Existing selection clear
+        productSelect.val(null).trigger('change');
+
+
+        if (!storeId) {
+
+            if (productSelect.hasClass('select2-hidden-accessible')) {
+                productSelect.select2('destroy');
+            }
+
+            productSelect.html(
+                '<option value="">Select Store First</option>'
+            );
+
+            return;
+        }
+
+
+        initializeProductSelect(productSelect);
+
+    });
+
 });
 
 
+// =====================================
+// Initialize New / Existing Product Rows
+// =====================================
 
-$(document).ready(function(){
+$(document).ready(function() {
 
-    $('.order_tr_row').each(function(){
+    $('.product_select').each(function() {
 
-        loadStoreProducts($(this));
+        var productSelect = $(this);
+
+        // Initially Store selected nahi hai,
+        // isliye Select2 initialize nahi hoga
+        if ($('#store_select').val()) {
+
+            initializeProductSelect(productSelect);
+
+        }
 
     });
 
