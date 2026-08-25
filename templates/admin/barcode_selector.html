@@ -377,7 +377,7 @@ function renderLabels(labels) {
         // Company name
         const companyDiv = document.createElement('div');
         companyDiv.className = 'label-company';
-        companyDiv.textContent = '{{ company.Company_Name|default:"Company" }}';
+        companyDiv.textContent = "{{ company.Company_Name|default:''|escapejs }}";
         companyDiv.style.fontSize = `${fontSize}px`;
         div.appendChild(companyDiv);
         
@@ -403,7 +403,7 @@ function renderLabels(labels) {
         // Price
         const priceDiv = document.createElement('div');
         priceDiv.className = 'label-price';
-        priceDiv.textContent = `Rs. ${label.price.toFixed(2)}`;
+        priceDiv.textContent = `{{currency}}${label.price.toFixed(2)}`;
         priceDiv.style.fontSize = `${fontSize + 2}px`;
         div.appendChild(priceDiv);
         
@@ -538,7 +538,7 @@ function printLabels() {
             
             .label-name {
                 font-size: 9px;
-                color: #333333;
+       
                 margin: 2px 0;
                 font-weight: 500;
             }
@@ -563,9 +563,7 @@ function printLabels() {
             }
             
             .label-price {
-                font-weight: 700;
                 font-size: 12px;
-                color: #28a745;
                 margin-top: 3px;
             }
             
