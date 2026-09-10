@@ -57,11 +57,22 @@
     font-weight: bold;
     cursor: pointer;
 }
+
+.width_box {
+    width: 8.1in;
+    background: #f1f1f1;
+    height: 142px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+        width: 100%;
+}
+
 </style>
 
 <input type="hidden" id="webcolor" value="{{web_color}}">
 <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.2/css/all.css">
-<select  class="form-select" name="filter_models" id="filter_models" onchange="if (this.value) window.location.href=this.value">
+<select  class="form-select" name="filter_models" id="filter_models" onchange="if (this.value) window.open(this.value, '_blank')">
     
     <option {% if request.path == '/' %} selected {% endif %}  value="/">Main Dashboard</option>
     <option {% if request.path == '/api/je-report/' %} selected {% endif %}  value="/api/je-report/">JE-Reports</option>

@@ -184,14 +184,104 @@
 }
 
 .profit-row {
-        background: #78e654 !important;
+        background: #c1ffc6 !important;
 
 }
 
 .loss-row {
-    background: #ff3838 !important;
+    background:#ff8181 !important;
       
 }
+
+
+ /* COGS Specific Styles */
+    .cogs-section {
+        margin-top: 30px;
+        border-top: 2px solid #e0e0e0;
+        padding-top: 20px;
+    }
+    .cogs-header {
+        background: #2c3e50;
+        color: white;
+        padding: 15px;
+        border-radius: 6px 6px 0 0;
+    }
+    .cogs-header h4 {
+        margin: 0;
+        font-weight: 600;
+    }
+    .cogs-summary-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 15px;
+        margin: 15px 0;
+    }
+    .cogs-summary-card {
+        padding: 15px;
+        border-radius: 8px;
+        text-align: center;
+        border: 1px solid #e0e0e0;
+        background: #fafafa;
+    }
+    .cogs-summary-card h6 {
+        margin: 0 0 8px 0;
+        color: #666;
+        font-size: 14px;
+    }
+    .cogs-summary-card .value {
+        font-size: 24px;
+        font-weight: bold;
+        color: #333;
+    }
+    .cogs-summary-card .value.positive {
+        color: #28a745;
+    }
+    .cogs-summary-card .value.negative {
+        color: #dc3545;
+    }
+    .detail-toggle-btn {
+        background: #17a2b8;
+        color: white;
+        border: none;
+        padding: 5px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        transition: background 0.2s;
+    }
+    .detail-toggle-btn:hover {
+        background: #138496;
+    }
+    .detail-table {
+        margin-top: 10px;
+        background: #f8f9fa;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .detail-table table {
+        margin-bottom: 0;
+        font-size: 13px;
+    }
+    .detail-table th {
+        background: #dddddd;
+        font-size: 12px;
+        padding: 8px;
+    }
+    .detail-table td {
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+    .cogs-total-row {
+        background: #e9ecef;
+        font-weight: bold;
+    }
+    .collapse {
+        display: none;
+    }
+    .collapse.show {
+        display: block;
+    }
+
 
 
 .summary-card-profit {
@@ -213,6 +303,29 @@
         .btn-group {flex-direction: column;width: 100%;}
     }
 
+
+    
+    /* Accordion style for product details */
+    .accordion-toggle {
+        cursor: pointer;
+        user-select: none;
+        background: #f8f9fa;
+        padding: 8px 12px;
+        border-radius: 4px;
+        display: inline-block;
+        transition: background 0.2s;
+        color: #17a2b8 !important;
+    }
+    .accordion-toggle:hover {
+        background: #e2e6ea;
+    }
+    .accordion-toggle .fa-chevron-down {
+        transition: transform 0.3s;
+        display: inline-block;
+    }
+    .accordion-toggle.collapsed .fa-chevron-down {
+        transform: rotate(-90deg);
+    }
 
 </style>
 {% endblock %}
@@ -355,16 +468,179 @@
             </table>
         </div>
 
+
+        <!-- {% if cogs_data and cogs_data.products %}
+        <div class="cogs-section">
+            <div class="cogs-header">
+                <h4>📊 {% trans 'Cost of Goods Sold (COGS) Breakdown' %}</h4>
+            </div>
+       
+            <div class="cogs-summary-cards">
+                <div class="cogs-summary-card">
+                    <h6>{% trans 'Total Sales' %}</h6>
+                    <div class="value positive">{{ cogs_data.total_sale_amount|floatformat:2 }}</div>
+                </div>
+                <div class="cogs-summary-card">
+                    <h6>{% trans 'Total COGS' %}</h6>
+                    <div class="value negative">{{ cogs_data.total_cogs|floatformat:2 }}</div>
+                </div>
+                <div class="cogs-summary-card">
+                    <h6>{% trans 'Gross Profit' %}</h6>
+                    <div class="value {% if cogs_data.total_gross_profit >= 0 %}positive{% else %}negative{% endif %}">
+                        {{ cogs_data.total_gross_profit|floatformat:2 }}
+                    </div>
+                </div>
+                <div class="cogs-summary-card">
+                    <h6>{% trans 'Gross Margin' %}</h6>
+                    <div class="value">{{ cogs_data.overall_margin|floatformat:2 }}%</div>
+                </div>
+                <div class="cogs-summary-card">
+                    <h6>{% trans 'Products Sold' %}</h6>
+                    <div class="value">{{ cogs_data.products|length }}</div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>{% trans 'Product Code' %}</th>
+                            <th>{% trans 'Product Name' %}</th>
+                            <th class="text-right">{% trans 'Qty Sold' %}</th>
+                            <th class="text-right">{% trans 'Sale Amount' %}</th>
+                            <th class="text-right">{% trans 'COGS' %}</th>
+                            <th class="text-right">{% trans 'Gross Profit' %}</th>
+                            <th class="text-right">{% trans 'Margin %' %}</th>
+                            <th class="text-center">{% trans 'Details' %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in cogs_data.products %}
+                        <tr>
+                            <td>{{ product.product_code|default:"N/A" }}</td>
+                            <td>{{ product.product_name }}</td>
+                            <td class="text-right">{{ product.quantity_sold|floatformat:2 }}</td>
+                            <td class="text-right">{{ product.sale_amount|floatformat:2 }}</td>
+                            <td class="text-right">{{ product.cogs|floatformat:2 }}</td>
+                            <td class="text-right {% if product.gross_profit >= 0 %}profit-row{% else %}loss-row{% endif %}">
+                                {{ product.gross_profit|floatformat:2 }}
+                            </td>
+                            <td class="text-right">{{ product.profit_margin|floatformat:2 }}%</td>
+                            <td class="text-center">
+                                {% if product.cogs_details %}
+                                <button class="detail-toggle-btn" onclick="toggleDetail('detail-{{ forloop.counter }}')">
+                                    <i class="fa fa-chevron-down" aria-hidden="true"></i> View
+                                </button>
+                                <div id="detail-{{ forloop.counter }}" class="collapse detail-table">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>{% trans 'Invoice' %}</th>
+                                                <th>{% trans 'Date' %}</th>
+                                                <th class="text-right">{% trans 'Qty Used' %}</th>
+                                                <th class="text-right">{% trans 'Rate' %}</th>
+                                                <th class="text-right">{% trans 'Total' %}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for detail in product.cogs_details %}
+                                            <tr>
+                                                <td>{{ detail.purchase_invoice }}</td>
+                                                <td>{{ detail.purchase_date|default:"N/A" }}</td>
+                                                <td class="text-right">{{ detail.quantity_used|floatformat:2 }}</td>
+                                                <td class="text-right">{{ detail.rate_per_unit|floatformat:2 }}</td>
+                                                <td class="text-right">{{ detail.total_cost|floatformat:2 }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {% else %}
+                                <span style="color: #999; font-size: 12px;">No details</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="cogs-total-row">
+                            <td colspan="3" class="text-right"><strong>{% trans 'TOTALS' %}</strong></td>
+                            <td class="text-right"><strong>{{ cogs_data.total_sale_amount|floatformat:2 }}</strong></td>
+                            <td class="text-right"><strong>{{ cogs_data.total_cogs|floatformat:2 }}</strong></td>
+                            <td class="text-right">
+                                <strong class="{% if cogs_data.total_gross_profit >= 0 %}profit-row{% else %}loss-row{% endif %}" 
+                                        style="padding: 4px 8px; border-radius: 4px; display: inline-block;">
+                                    {{ cogs_data.total_gross_profit|floatformat:2 }}
+                                </strong>
+                            </td>
+                            <td class="text-right"><strong>{{ cogs_data.overall_margin|floatformat:2 }}%</strong></td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+      
+            <div style="margin-top: 15px; padding: 15px; background: #f8f9fa; border-radius: 6px; font-size: 13px; color: #666;">
+                <p><strong>{% trans 'Note:' %}</strong> 
+                {% trans 'COGS calculated using FIFO (First-In-First-Out) method. Each sold product is matched with its earliest purchase cost.' %}
+                </p>
+                <p class="text-muted" style="margin-top: 5px;">
+                    {% trans 'This report includes only products that were sold during the selected period. Products purchased but not sold are not included in COGS.' %}
+                </p>
+            </div>
+        </div>
+        {% endif %} -->
+        <!-- ==================== END COGS SECTION ==================== -->
+
+
+
         <!-- Report Footer -->
         <div style="margin-top: 30px; font-size: 12px; color: #666; text-align: center;">
             <p>{% trans 'Generated on' %} {% now "F j, Y H:i" %} | 
                {% trans 'Period' %}: {{ report_data.from_date }} {% trans 'to' %} {{ report_data.to_date }} |
                {% if report_data.branch %}{% trans 'Branch' %}: {{ report_data.branch.Branche_Name }}{% else %}{% trans 'All Branches' %}{% endif %}</p>
         </div>
+
+
+
     {% elif from_date and to_date %}
         <div style="text-align: center; padding: 40px; color: #666;">
             <p>{% trans 'No data available for the selected period.' %}</p>
         </div>
     {% endif %}
 </div>
+
+
+<script>
+function toggleDetail(detailId) {
+    var element = document.getElementById(detailId);
+    if (element) {
+        if (element.classList.contains('show')) {
+            element.classList.remove('show');
+        } else {
+            element.classList.add('show');
+        }
+    }
+}
+
+// Also support Bootstrap collapse if available
+document.addEventListener('DOMContentLoaded', function() {
+    // Add click listeners to any collapse buttons
+    var buttons = document.querySelectorAll('[data-toggle="collapse"]');
+    buttons.forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            var target = document.querySelector(this.getAttribute('data-target'));
+            if (target) {
+                if (target.classList.contains('show')) {
+                    target.classList.remove('show');
+                } else {
+                    target.classList.add('show');
+                }
+            }
+        });
+    });
+});
+</script>
+
 {% endblock %}

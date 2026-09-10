@@ -455,14 +455,14 @@ class MyAdminSite(AdminSite):
             sale_invoice_filter['invoice_date__gte'] = date_from
             sale_invoice_filter['invoice_date__lte'] = date_to
 
-            shipment_filter['Shipment_Date__gte'] = date_from
-            shipment_filter['Shipment_Date__lte'] = date_to
+            shipment_filter['Shipment_Date__date__gte'] = date_from
+            shipment_filter['Shipment_Date__date__lte'] = date_to
 
 
             invoice_filters_as_of_date['invoice_date__lte'] = datetime.now()
             je_filters_as_of_date['created_at__date__lte'] = datetime.now()
             voucher_filters_as_of_date['date__lte'] = datetime.now()
-            shipment_filter_as_of_date['Shipment_Date__lte'] = datetime.now()
+            shipment_filter_as_of_date['Shipment_Date__date__lte'] = datetime.now()
 
 
         else:

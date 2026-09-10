@@ -43,6 +43,8 @@ from openpyxl.utils import get_column_letter
 from django.db import transaction
 
 
+from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
+
 
 
 def home(request):
@@ -1047,14 +1049,14 @@ def invoice_aging_reports(request):
         date_from = datetime.strptime(date_from, "%Y-%m-%d")
         invoice_filters['invoice_date__gte'] = date_from
         adjustment_filters['date__gte'] = date_from
-        shipment_filters['Shipment_Date__gte'] = date_from
+        shipment_filters['Shipment_Date__date__gte'] = date_from
         opening_bill_filter['date__gte'] = date_from
 
     if date_to:
         date_to = datetime.strptime(date_to, "%Y-%m-%d")
         invoice_filters['invoice_date__lte'] = date_to
         adjustment_filters['date__lte'] = date_to
-        shipment_filters['Shipment_Date__lte'] = date_to
+        shipment_filters['Shipment_Date__date__lte'] = date_to
         opening_bill_filter['date__lte'] = date_to
 
    
@@ -1919,28 +1921,28 @@ def calculate_open_account_debit_credit(open_account=None, from_date=None, as_of
 
         opening_debit=Coalesce(Sum(
             Case(
-                When(created_at__lt=from_date, then=F("debit")),
+                When(created_at__date__lt=from_date, then=F("debit")),
                 output_field=models.FloatField()
             )
         ), Value(0)),
 
         opening_credit=Coalesce(Sum(
             Case(
-                When(created_at__lt=from_date, then=F("credit")),
+                When(created_at__date__lt=from_date, then=F("credit")),
                 output_field=models.FloatField()
             )
         ), Value(0)),
 
         period_debit=Coalesce(Sum(
             Case(
-                When(created_at__range=(from_date, as_of_date), then=F("debit")),
+                When(created_at__date__range=(from_date, as_of_date), then=F("debit")),
                 output_field=models.FloatField()
             )
         ), Value(0)),
 
         period_credit=Coalesce(Sum(
             Case(
-                When(created_at__range=(from_date, as_of_date), then=F("credit")),
+                When(created_at__date__range=(from_date, as_of_date), then=F("credit")),
                 output_field=models.FloatField()
             )
         ), Value(0)),
@@ -2207,28 +2209,28 @@ def stock_calculate_open_account_debit_credit(open_account=None, from_date=None,
 
         opening_debit=Coalesce(Sum(
             Case(
-                When(created_at__lt=from_date, then=F("Stock_In")),
+                When(created_at__date__lt=from_date, then=F("Stock_In")),
                 output_field=models.FloatField()
             )
         ), Value(0)),
 
         opening_credit=Coalesce(Sum(
             Case(
-                When(created_at__lt=from_date, then=F("Stock_Out")),
+                When(created_at__date__lt=from_date, then=F("Stock_Out")),
                 output_field=models.FloatField()
             )
         ), Value(0)),
 
         period_debit=Coalesce(Sum(
             Case(
-                When(created_at__range=(from_date, as_of_date), then=F("Stock_In")),
+                When(created_at__date__range=(from_date, as_of_date), then=F("Stock_In")),
                 output_field=models.FloatField()
             )
         ), Value(0)),
 
         period_credit=Coalesce(Sum(
             Case(
-                When(created_at__range=(from_date, as_of_date), then=F("Stock_Out")),
+                When(created_at__date__range=(from_date, as_of_date), then=F("Stock_Out")),
                 output_field=models.FloatField()
             )
         ), Value(0)),
@@ -2286,7 +2288,7 @@ def stock_calculate_open_account_debit_credit(open_account=None, from_date=None,
 
 @login_required
 def profit_loss_report(request):
-    """Profit & Loss Report View"""
+    """Profit & Loss Report View with COGS Calculation"""
     try:
         get_emp = Employee.objects.get(user=request.user, status="Active")
     except Employee.DoesNotExist:
@@ -2309,201 +2311,230 @@ def profit_loss_report(request):
     # Initialize report data
     report_data = {}
     summary = {}
+    cogs_data = {}
     
     if from_date and to_date:
-        try:
-            from_date_obj = datetime.strptime(from_date, '%Y-%m-%d').date()
-            to_date_obj = datetime.strptime(to_date, '%Y-%m-%d').date()
+        # try:
+        from_date_obj = datetime.strptime(from_date, '%Y-%m-%d').date()
+        to_date_obj = datetime.strptime(to_date, '%Y-%m-%d').date()
+        
+        # Calculate previous period for comparison
+        days_diff = (to_date_obj - from_date_obj).days
+        prev_from_date = from_date_obj - timedelta(days=days_diff)
+        prev_to_date = from_date_obj - timedelta(days=1)
+        
+        # ========== COGS CALCULATION ==========
+        cogs_data = calculate_cogs_report(request, from_date_obj, to_date_obj, branch_id)
+        
+        # ========== EXPENSE ACCOUNTS (Excluding COGS from expenses) ==========
+        accounts = data_filter_user_wise(request, OpenAccount, Status='Active')
+        
+        # Income Accounts (Sale/Revenue)
+        income_accounts = accounts.filter(
+            Q(Account_type='Sale') | 
+            Q(Account_type='Sale/Revenue') |
+            Q(Nature__Account_Title__icontains='Revenue') |
+            Q(Nature__Account_Title__icontains='Sale')
+        )
+        
+        # Expense Accounts (excluding COGS related accounts)
+        expense_accounts = accounts.filter(
+            Q(Account_type='Expense') |
+            Q(Nature__Account_Title__icontains='Expense')
+        ).exclude(
+            Q(Nature__Account_Title__icontains='COGS') |
+            Q(Nature__Account_Title__icontains='Cost of Goods Sold')
+        )
+        
+        # ========== INCOME CALCULATION ==========
+        income_data = []
+        total_income = 0
+        prev_total_income = 0
+        
+        for account in income_accounts:
+            je_qs = data_filter_user_wise(request, JournalEntry)
             
-            # Calculate previous period for comparison
-            days_diff = (to_date_obj - from_date_obj).days
-            prev_from_date = from_date_obj - timedelta(days=days_diff)
-            prev_to_date = from_date_obj - timedelta(days=1)
+            if branch_id:
+                je_qs = je_qs.filter(branche__id=branch_id)
             
-            # Get all active accounts
-            accounts = data_filter_user_wise(request, OpenAccount, Status='Active')
+            current_credit = je_qs.filter(
+                account=account,
+                created_at__date__range=[from_date_obj, to_date_obj]
+            ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
             
-            # if branch_id:
-            #     accounts = accounts.filter(branche_id=branch_id)
+            current_debit = je_qs.filter(
+                account=account,
+                created_at__date__range=[from_date_obj, to_date_obj]
+            ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
             
-            # Income Accounts (Sale/Revenue)
-            income_accounts = accounts.filter(
-                Q(Account_type='Sale') | 
-                Q(Account_type='Sale/Revenue') |
-                Q(Nature__Account_Title__icontains='Revenue') |
-                Q(Nature__Account_Title__icontains='Sale')
-            )
+            current_balance = float(current_credit) - float(current_debit)
             
-            # Expense Accounts
-            expense_accounts = accounts.filter(
-                Q(Account_type='Expense') |
-                Q(Nature__Account_Title__icontains='Expense')
-            )
+            prev_credit = je_qs.filter(
+                account=account,
+                created_at__date__range=[prev_from_date, prev_to_date]
+            ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
             
-            # Calculate income
-            income_data = []
-            total_income = 0
-            prev_total_income = 0
+            prev_debit = je_qs.filter(
+                account=account,
+                created_at__date__range=[prev_from_date, prev_to_date]
+            ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
             
-            for account in income_accounts:
-                # Current period
-                je_qs =  data_filter_user_wise(request, JournalEntry)
-
-                if branch_id:
-                    je_qs = je_qs.filter(branche__id=branch_id)
-
-                current_credit = je_qs.filter(
-                    account=account,
-                    created_at__date__range=[from_date_obj, to_date_obj]
-                ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
+            prev_balance = float(prev_credit) - float(prev_debit)
+            
+            if current_balance != 0 or prev_balance != 0:
+                income_data.append({
+                    'code': account.Code,
+                    'name': account.Account_Name,
+                    'current_amount': current_balance,
+                    'previous_amount': prev_balance,
+                    'increase_decrease': current_balance - prev_balance,
+                    'current_amount_comma': numberformet(current_balance),
+                    'previous_amount_comma': numberformet(prev_balance),
+                    'increase_decrease_comma': numberformet(current_balance - prev_balance),
+                    'percentage': ((current_balance - prev_balance) / prev_balance * 100) if prev_balance != 0 else 0
+                })
                 
-                current_debit = je_qs.filter(
-                    account=account,
-                    created_at__date__range=[from_date_obj, to_date_obj]
-                ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
-                
-                current_balance =  float(current_credit) - float(current_debit)
-                
-                # Previous period
-                prev_credit = je_qs.filter(
-                    account=account,
-                    created_at__date__range=[prev_from_date, prev_to_date]
-                ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
-                
-                prev_debit = je_qs.filter(
-                    account=account,
-                    created_at__date__range=[prev_from_date, prev_to_date]
-                ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
-                
-                prev_balance = float(prev_credit) - float(prev_debit)
-
-                if current_balance != 0 or prev_balance != 0:
-                    income_data.append({
-                        'code': account.Code,
-                        'name': account.Account_Name,
-                        'current_amount':current_balance,
-                        'previous_amount': prev_balance,
-                        'increase_decrease': current_balance - prev_balance,
-                        'current_amount_comma':numberformet(current_balance),
-                        'previous_amount_comma': numberformet(prev_balance),
-                        'increase_decrease_comma': numberformet(current_balance - prev_balance),
-                        'percentage': ((current_balance - prev_balance) / prev_balance * 100) if prev_balance != 0 else 0
-                    })
-                    
-                    total_income += current_balance
-                    prev_total_income += prev_balance
+                total_income += current_balance
+                prev_total_income += prev_balance
+        
+        # ========== EXPENSE CALCULATION ==========
+        expense_data = []
+        total_expense = 0
+        prev_total_expense = 0
+        
+        for account in expense_accounts:
+            je_qs = data_filter_user_wise(request, JournalEntry)
             
-            # Calculate expenses
-            expense_data = []
-            total_expense = 0
-            prev_total_expense = 0
+            if branch_id:
+                je_qs = je_qs.filter(branche__id=branch_id)
             
-            for account in expense_accounts:
-                # Current period
-                je_qs =  data_filter_user_wise(request, JournalEntry)
-
-                if branch_id:
-                    je_qs = je_qs.filter(branche__id=branch_id)
-
-                current_debit = je_qs.filter(
-                    account=account,
-                    created_at__date__range=[from_date_obj, to_date_obj]
-                ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
-                
-                current_credit = je_qs.filter(
-                    account=account,
-                    created_at__date__range=[from_date_obj, to_date_obj]
-                ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
-                
-                current_balance = float(current_debit) - float(current_credit)
-                
-                # Previous period
-                prev_debit = je_qs.filter(
-                    account=account,
-                    created_at__date__range=[prev_from_date, prev_to_date]
-                ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
-                
-                prev_credit = je_qs.filter(
-                    account=account,
-                    created_at__date__range=[prev_from_date, prev_to_date]
-                ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
-                
-                prev_balance = float(prev_debit) - float(prev_credit)
-                
-                if current_balance != 0 or prev_balance != 0:
-                    expense_data.append({
-                        'code': account.Code,
-                        'name': account.Account_Name,
-                        'current_amount': current_balance,
-                        'previous_amount': prev_balance,
-                        'increase_decrease': current_balance - prev_balance,
-                        'current_amount_comma':numberformet(current_balance),
-                        'previous_amount_comma': numberformet(prev_balance),
-                        'increase_decrease_comma': numberformet(current_balance - prev_balance),
-                        'percentage': ((current_balance - prev_balance) / prev_balance * 100) if prev_balance != 0 else 0
-                    })
-                    
-                    total_expense += current_balance
-                    prev_total_expense += prev_balance
+            current_debit = je_qs.filter(
+                account=account,
+                created_at__date__range=[from_date_obj, to_date_obj]
+            ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
             
-            # Calculate Net Profit/Loss
-            net_profit = total_income - total_expense
-            prev_net_profit = prev_total_income - prev_total_expense
+            current_credit = je_qs.filter(
+                account=account,
+                created_at__date__range=[from_date_obj, to_date_obj]
+            ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
             
-            # Get company details
-            company = data_filter_user_wise(request, Company).last()
+            current_balance = float(current_debit) - float(current_credit)
             
-            report_data = {
-                'income_accounts': income_data,
-                'expense_accounts': expense_data,
-                'total_income': total_income,
-                'total_expense': total_expense, 
-                'net_profit': net_profit,
-                'prev_total_income': prev_total_income,
-                'prev_total_expense': prev_total_expense,
-                'prev_net_profit': prev_net_profit,
-                'total_income_plus_prev_income':total_income - prev_total_income,
-                'total_expense_plus_prev_expense':total_expense - prev_total_expense,
-
-                'total_income_comma':numberformet(total_income),
-                'total_expense_comma': numberformet(total_expense), 
-                'net_profit_comma': numberformet(net_profit),
-                'prev_total_income_comma': numberformet(prev_total_income),
-                'prev_total_expense_comma': numberformet(prev_total_expense),
-                'prev_net_profit_comma': numberformet(prev_net_profit),
-                'total_income_plus_prev_income_comma':numberformet(total_income - prev_total_income),
-
-                'total_expense_plus_prev_expense_comma':numberformet(total_expense - prev_total_expense),
-
-                'from_date': from_date_obj,
-                'to_date': to_date_obj,
-                'prev_from_date': prev_from_date,
-                'prev_to_date': prev_to_date,
-                'company': company,
-                'branch': Branche.objects.get(id=branch_id) if branch_id else None
-            }
+            prev_debit = je_qs.filter(
+                account=account,
+                created_at__date__range=[prev_from_date, prev_to_date]
+            ).aggregate(total=Coalesce(Sum('debit'), 0))['total']
             
-            summary = {
-                'total_income': total_income,
-                'total_expense': total_expense,
-                'net_profit': net_profit,
-                'net_profit_inc_dec':numberformet(net_profit + report_data['prev_net_profit']),
-
-                'total_income_comma':numberformet(total_income),
-                'total_expense_comma':numberformet(total_expense),
-                'net_profit_comma':numberformet(net_profit),
-                'net_profit_inc_dec_comma':numberformet(net_profit + report_data['prev_net_profit']),
-
-                'profit_margin': (net_profit / total_income * 100) if total_income != 0 else 0
-            }
+            prev_credit = je_qs.filter(
+                account=account,
+                created_at__date__range=[prev_from_date, prev_to_date]
+            ).aggregate(total=Coalesce(Sum('credit'), 0))['total']
             
-        except Exception as e:
-            messages.error(request, f'Error generating report: {str(e)}')
+            prev_balance = float(prev_debit) - float(prev_credit)
+            
+            if current_balance != 0 or prev_balance != 0:
+                expense_data.append({
+                    'code': account.Code,
+                    'name': account.Account_Name,
+                    'current_amount': current_balance,
+                    'previous_amount': prev_balance,
+                    'increase_decrease': current_balance - prev_balance,
+                    'current_amount_comma': numberformet(current_balance),
+                    'previous_amount_comma': numberformet(prev_balance),
+                    'increase_decrease_comma': numberformet(current_balance - prev_balance),
+                    'percentage': ((current_balance - prev_balance) / prev_balance * 100) if prev_balance != 0 else 0
+                })
+                
+                total_expense += current_balance
+                prev_total_expense += prev_balance
+        
+        # ========== ADD COGS TO EXPENSES ==========
+        # Add COGS as a separate expense line item
+        cogs_total = cogs_data['total_cogs']
+        prev_cogs_total = 0  # You can implement previous period COGS if needed
+        
+        if cogs_total > 0:
+            expense_data.append({
+                'code': 'COGS',
+                'name': 'Cost of Goods Sold',
+                'current_amount': cogs_total,
+                'previous_amount': prev_cogs_total,
+                'increase_decrease': cogs_total - prev_cogs_total,
+                'current_amount_comma': numberformet(cogs_total),
+                'previous_amount_comma': numberformet(prev_cogs_total),
+                'increase_decrease_comma': numberformet(cogs_total - prev_cogs_total),
+                'percentage': ((cogs_total - prev_cogs_total) / prev_cogs_total * 100) if prev_cogs_total != 0 else 0
+            })
+            total_expense += cogs_total
+            prev_total_expense += prev_cogs_total
+        
+        # Calculate Net Profit/Loss
+        net_profit = total_income - total_expense
+        prev_net_profit = prev_total_income - prev_total_expense
+        
+        # Get company details
+        company = data_filter_user_wise(request, Company).last()
+        
+        report_data = {
+            'income_accounts': income_data,
+            'expense_accounts': expense_data,
+            'total_income': total_income,
+            'total_expense': total_expense,
+            'net_profit': net_profit,
+            'prev_total_income': prev_total_income,
+            'prev_total_expense': prev_total_expense,
+            'prev_net_profit': prev_net_profit,
+            'total_income_plus_prev_income': total_income - prev_total_income,
+            'total_expense_plus_prev_expense': total_expense - prev_total_expense,
+            
+            'total_income_comma': numberformet(total_income),
+            'total_expense_comma': numberformet(total_expense),
+            'net_profit_comma': numberformet(net_profit),
+            'prev_total_income_comma': numberformet(prev_total_income),
+            'prev_total_expense_comma': numberformet(prev_total_expense),
+            'prev_net_profit_comma': numberformet(prev_net_profit),
+            'total_income_plus_prev_income_comma': numberformet(total_income - prev_total_income),
+            'total_expense_plus_prev_expense_comma': numberformet(total_expense - prev_total_expense),
+            
+            'from_date': from_date_obj,
+            'to_date': to_date_obj,
+            'prev_from_date': prev_from_date,
+            'prev_to_date': prev_to_date,
+            'company': company,
+            'branch': Branche.objects.get(id=branch_id) if branch_id else None
+        }
+        
+        # Add COGS summary
+        report_data['cogs_summary'] = {
+            'total_cogs': numberformet(cogs_total),
+            'total_sales': numberformet(cogs_data['total_sale_amount']),
+            'total_gross_profit': numberformet(cogs_data['total_gross_profit']),
+            'gross_profit_margin': f"{cogs_data['overall_margin']:.2f}%",
+            'products_sold': len(cogs_data['products'])
+        }
+        
+        summary = {
+            'total_income': total_income,
+            'total_expense': total_expense,
+            'net_profit': net_profit,
+            'net_profit_inc_dec': numberformet(net_profit + report_data['prev_net_profit']),
+            
+            'total_income_comma': numberformet(total_income),
+            'total_expense_comma': numberformet(total_expense),
+            'net_profit_comma': numberformet(net_profit),
+            'net_profit_inc_dec_comma': numberformet(net_profit + report_data['prev_net_profit']),
+            
+            'profit_margin': (net_profit / total_income * 100) if total_income != 0 else 0
+        }
+            
+        # except Exception as e:
+        #     messages.error(request, f'Error generating report: {str(e)}')
     
     context = {
         'branches': branches,
         'report_data': report_data,
         'summary': summary,
+        'cogs_data': cogs_data,  # Pass COGS details to template
         'from_date': from_date,
         'to_date': to_date,
         'branch_id': branch_id,
@@ -2763,7 +2794,7 @@ def balance_sheet_report(request):
             
             # expense_total = JournalEntry.objects.filter(
             #     account__in=accounts.filter(Code__startswith='CA-03'),
-            #     created_at__date__lte=as_of_date_obj
+            #     created_at__date__lte=as_of_date_objbalance-sheet/
             # ).aggregate(total=Coalesce(Sum('debit') - Sum('credit'), 0))['total']
             
             net_profit = float(total_income) - float(total_expense)
@@ -6901,108 +6932,422 @@ def _build_product_ledger(request , product, date_from, date_to, store_filter=No
 
 # ─── main report view ─────────────────────────────────────────────────────────
 
+
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET
+import json
+
 @login_required
 def stock_ledger_report(request):
     # ── filter params ───────────────────────────────────────────────────────
     today = date.today()
-    date_from_str  = request.GET.get("date_from",  "")
-    date_to_str    = request.GET.get("date_to",    "")
-    product_ids    = request.GET.getlist("product_ids")   # multi-select
-    store_id       = request.GET.get("store_id",   "")
+    date_from_str = request.GET.get("date_from", "")
+    date_to_str = request.GET.get("date_to", "")
+    product_ids = request.GET.getlist("product_ids")
+    store_id = request.GET.get("store_id", "")
+    page = request.GET.get("page", 1)
+
 
 
     date_from = _parse_date(date_from_str)
-    date_to   = _parse_date(date_to_str)
+    date_to = _parse_date(date_to_str)
 
+    # ── Check if filters are applied ──────────────────────────────────────
+    has_filters = any([date_from_str, date_to_str, product_ids, store_id])
+    
     if date_from and date_to:
         pass
-
-    else:
-        # Default to current month
+    elif has_filters and not date_from:
         date_from = today.replace(day=1)
-        date_to   = today
+        date_to = today
         date_from_str = date_from.strftime("%Y-%m-%d")
-        date_to_str   = date_to.strftime("%Y-%m-%d")
+        date_to_str = date_to.strftime("%Y-%m-%d")
+    else:
+        date_from = None
+        date_to = None
+        date_from_str = ""
+        date_to_str = ""
 
-
-    stores_qs   = data_filter_user_wise(request , CompanyUnits ).order_by("unit_name")
-
-    # products_qs = ProductMaster.objects.filter(unitlistproductmaster__unit__in=stores_qs , status="Active").distinct().order_by("item_name")
-
-    products_qs = data_filter_user_wise(request , ProductMaster , status="Active").order_by("item_name")
-
+    stores_qs = data_filter_user_wise(request, CompanyUnits).order_by("unit_name")
+    products_qs = data_filter_user_wise(request, ProductMaster, status="Active").order_by("item_name")
     products_select = products_qs
-
 
     store_obj = None
     if store_id:
         try:
-            store_obj = data_filter_user_wise(request, CompanyUnits , id=store_id).first()
+            store_obj = data_filter_user_wise(request, CompanyUnits, id=store_id).first()
         except CompanyUnits.DoesNotExist:
             pass
 
     if product_ids:
         products_qs = products_qs.filter(pk__in=product_ids)
-    
-    # if store_obj:
-    #     products_qs = products_qs.filter(unitlistproductmaster__unit__id=store_obj.id).distinct()
 
-    # ── build report data ───────────────────────────────────────────────────
-    report_data   = []
-    grand_in      = Decimal("0")
-    grand_out     = Decimal("0")
+    # ── Build product summary data (without ledger rows) ──────────────────
+    report_data = []
+    grand_in = Decimal("0")
+    grand_out = Decimal("0")
     grand_opening = Decimal("0")
 
-    for product in products_qs:
-        opening, rows, totals = _build_product_ledger(
-             request , product, date_from, date_to, store_obj
-        )
+    if has_filters and date_from and date_to:
+        for product in products_qs:
+            opening, rows, totals = _build_product_ledger_summary(
+                request, product, date_from, date_to, store_obj
+            )
 
-      
-        # skip products with zero activity (optional — remove if you want all)
-        if not rows and opening == 0:
-            continue
+            closing = opening + totals["stock_in"] - totals["stock_out"]
+            
+            # Skip zero balance products
+            if closing == 0 and totals["stock_in"] == 0 and totals["stock_out"] == 0:
+                continue
 
-        closing = opening + totals["stock_in"] - totals["stock_out"]
-        report_data.append({
-            "product":       product,
-            "opening":       opening,
-            "rows":          rows,
-            "total_in":      totals["stock_in"],
-            "total_out":     totals["stock_out"],
-            "closing":       closing,
-        })
-        grand_in      += totals["stock_in"]
-        grand_out     += totals["stock_out"]
-        grand_opening += opening
+            report_data.append({
+                "product": product,
+                "product_id": product.id,
+                "product_code": product.Code,
+                "product_name": product.item_name,
+                "product_category": product.category.Account_Title if product.category else "",
+                "opening": opening,
+                "total_in": totals["stock_in"],
+                "total_out": totals["stock_out"],
+                "closing": closing,
+                "row_count": len(rows),  # Store row count for display
+                "has_rows": len(rows) > 0,
+            })
+            
+            grand_in += totals["stock_in"]
+            grand_out += totals["stock_out"]
+            grand_opening += opening
 
-    grand_closing = grand_opening + grand_in - grand_out
+        grand_closing = grand_opening + grand_in - grand_out
+        report_data.sort(key=lambda x: x["product_name"].lower())
+    else:
+        grand_closing = Decimal("0")
 
-    # ── company info for header ─────────────────────────────────────────────
+    # ── Pagination ──────────────────────────────────────────────────────────
+    paginator = Paginator(report_data, 100)
     try:
-        company =  data_filter_user_wise(request, Company).last()
+        page_obj = paginator.get_page(page)
+    except PageNotAnInteger:
+        page_obj = paginator.get_page(1)
+    except EmptyPage:
+        page_obj = paginator.get_page(paginator.num_pages)
+
+    # ── company info ──────────────────────────────────────────────────────
+    try:
+        company = data_filter_user_wise(request, Company).last()
     except Exception:
         company = None
 
     context = {
-        "report_data":    report_data,
-        "grand_in":       grand_in,
-        "grand_out":      grand_out,
-        "grand_opening":  grand_opening,
-        "grand_closing":  grand_closing,
-        "all_products":   products_select,
-        "all_stores":     stores_qs,
+        "report_data": page_obj,
+        "page_obj": page_obj,
+        "has_filters": has_filters,
+        "grand_in": grand_in,
+        "grand_out": grand_out,
+        "grand_opening": grand_opening,
+        "grand_closing": grand_closing,
+        "all_products": products_select,
+        "all_stores": stores_qs,
         "selected_products": product_ids,
-        "selected_store":    store_id,
-        "date_from":         date_from_str,
-        "date_to":           date_to_str,
-        "company":           company,
-        "generated_at":      timezone.now(),
+        "selected_store": store_id,
+        "date_from": date_from_str,
+        "date_to": date_to_str,
+        "company": company,
+        "generated_at": timezone.now(),
+        "date_from_obj": date_from,
+        "date_to_obj": date_to,
+        "store_obj_id": store_obj.id if store_obj else None,
+    
     }
     return render(request, "admin/stock_ledger_report.html", context)
 
 
-# ─── Excel export ──────────────────────────────────────────────────────────────
+@login_required
+@require_GET
+def stock_ledger_ajax(request):
+    """
+    AJAX endpoint to load ledger rows for a specific product.
+    Returns JSON with product details and ledger entries.
+    """
+    product_id = request.GET.get("product_id")
+    date_from_str = request.GET.get("date_from")
+    date_to_str = request.GET.get("date_to")
+    store_id = request.GET.get("store_id")
+    
+    if not product_id or not date_from_str or not date_to_str:
+        return JsonResponse({"error": "Missing required parameters"}, status=400)
+    
+    try:
+        date_from = datetime.strptime(date_from_str, "%Y-%m-%d").date()
+        date_to = datetime.strptime(date_to_str, "%Y-%m-%d").date()
+    except ValueError:
+        return JsonResponse({"error": "Invalid date format"}, status=400)
+    
+    try:
+        product = data_filter_user_wise(request, ProductMaster).get(id=product_id)
+    except ProductMaster.DoesNotExist:
+        return JsonResponse({"error": "Product not found"}, status=404)
+    
+    store_obj = None
+    if store_id:
+        try:
+            store_obj = data_filter_user_wise(request, CompanyUnits, id=store_id).first()
+        except CompanyUnits.DoesNotExist:
+            pass
+    
+    # Build full ledger for this product
+    opening, rows, totals = _build_product_ledger(
+        request, product, date_from, date_to, store_obj
+    )
+    
+    # Format rows for JSON response
+    formatted_rows = []
+    for row in rows:
+        formatted_rows.append({
+            "date": row["date"].strftime("%d %b %Y") if row["date"] else "",
+            "type": row["type"],
+            "type_badge": _get_type_badge_html(row["type"]),
+            "ref_no": row["ref_no"],
+            "ref_url": row["ref_url"],
+            "store": row["store"],
+            "description": row["description"],
+            "stock_in": float(row["stock_in"]),
+            "stock_out": float(row["stock_out"]),
+            "balance": float(row["balance"]),
+        })
+    
+    return JsonResponse({
+        "success": True,
+        "product_id": product.id,
+        "product_code": product.Code,
+        "product_name": product.item_name,
+        "opening": float(opening),
+        "total_in": float(totals["stock_in"]),
+        "total_out": float(totals["stock_out"]),
+        "closing": float(opening + totals["stock_in"] - totals["stock_out"]),
+        "rows": formatted_rows,
+        "row_count": len(formatted_rows),
+    })
+
+
+def _build_product_ledger_summary(request, product, date_from, date_to, store_obj=None):
+    """
+    Build only summary data (opening, totals) without full row details.
+    Used for initial page load.
+    """
+    from decimal import Decimal
+
+    # Opening balance
+    opening_ledger = data_filter_user_wise(request, StockLadger, item=product)
+    if store_obj:
+        opening_ledger = opening_ledger.filter(Store=store_obj)
+
+    opening_in = opening_ledger.filter(date__lt=date_from).aggregate(
+        total=Coalesce(Sum("Stock_In"), Decimal("0"))
+    )["total"] or Decimal("0")
+    
+    opening_out = opening_ledger.filter(date__lt=date_from).aggregate(
+        total=Coalesce(Sum("Stock_Out"), Decimal("0"))
+    )["total"] or Decimal("0")
+
+    unit_opening = Decimal("0")
+    unit_qs = UnitListProductMaster.objects.filter(product_master=product)
+    if store_obj:
+        unit_qs = unit_qs.filter(unit=store_obj)
+    unit_total = unit_qs.aggregate(
+        total=Coalesce(Sum("Opening_Balance_1"), Decimal("0"))
+    )["total"] or Decimal("0")
+    unit_opening = Decimal(str(unit_total))
+
+    opening = unit_opening + opening_in - opening_out
+
+    # Period totals
+    period_ledger = data_filter_user_wise(request, StockLadger, item=product)
+    if store_obj:
+        period_ledger = period_ledger.filter(Store=store_obj)
+    period_ledger = period_ledger.filter(date__gte=date_from, date__lte=date_to)
+
+    total_in = period_ledger.aggregate(
+        total=Coalesce(Sum("Stock_In"), Decimal("0"))
+    )["total"] or Decimal("0")
+    
+    total_out = period_ledger.aggregate(
+        total=Coalesce(Sum("Stock_Out"), Decimal("0"))
+    )["total"] or Decimal("0")
+
+    # Get rows (but we won't return them for summary)
+    rows = []
+    if total_in > 0 or total_out > 0:
+        period_ledger = period_ledger.order_by("date", "id")
+        running = opening
+        for entry in period_ledger:
+            stock_in = Decimal(str(entry.Stock_In or 0))
+            stock_out = Decimal(str(entry.Stock_Out or 0))
+            running = running + stock_in - stock_out
+            rows.append({
+                "stock_in": stock_in,
+                "stock_out": stock_out,
+                "balance": running,
+            })
+
+    return opening, rows, {"stock_in": total_in, "stock_out": total_out}
+
+
+def _build_product_ledger(request, product, date_from, date_to, store_obj=None):
+    """
+    Build full ledger rows for a single product.
+    Used for AJAX loading.
+    """
+    from decimal import Decimal
+
+    # Opening balance
+    opening_ledger = data_filter_user_wise(request, StockLadger, item=product)
+    if store_obj:
+        opening_ledger = opening_ledger.filter(Store=store_obj)
+
+    opening_in = opening_ledger.filter(date__lt=date_from).aggregate(
+        total=Coalesce(Sum("Stock_In"), Decimal("0"))
+    )["total"] or Decimal("0")
+    
+    opening_out = opening_ledger.filter(date__lt=date_from).aggregate(
+        total=Coalesce(Sum("Stock_Out"), Decimal("0"))
+    )["total"] or Decimal("0")
+
+    unit_opening = Decimal("0")
+    unit_qs = UnitListProductMaster.objects.filter(product_master=product)
+    if store_obj:
+        unit_qs = unit_qs.filter(unit=store_obj)
+    unit_total = unit_qs.aggregate(
+        total=Coalesce(Sum("Opening_Balance_1"), Decimal("0"))
+    )["total"] or Decimal("0")
+    unit_opening = Decimal(str(unit_total))
+
+    opening = unit_opening + opening_in - opening_out
+
+    # Period transactions
+    period_ledger = data_filter_user_wise(request, StockLadger, item=product)
+    if store_obj:
+        period_ledger = period_ledger.filter(Store=store_obj)
+    period_ledger = period_ledger.filter(date__gte=date_from, date__lte=date_to)
+    period_ledger = period_ledger.order_by("date", "id")
+
+    rows = []
+    running = opening
+    total_in = Decimal("0")
+    total_out = Decimal("0")
+
+    for entry in period_ledger:
+        stock_in = Decimal(str(entry.Stock_In or 0))
+        stock_out = Decimal(str(entry.Stock_Out or 0))
+        running = running + stock_in - stock_out
+        total_in += stock_in
+        total_out += stock_out
+
+        ref_no = "—"
+        ref_url = None
+        entry_type = "Adjustment"
+        description = entry.description or ""
+        date_val = entry.date
+
+        # try:
+        if entry.voucher:
+            if hasattr(entry.voucher, "inovice"):
+                inv = entry.voucher.inovice
+                if hasattr(inv, "Voucher_Number"):
+                    ref_no = inv.Voucher_Number
+                    ref_url = f"/app/{inv._meta.model_name}/{inv.id}/change/"
+                if inv.Invoice_Type == "PURCHASE":
+                    entry_type = "Purchase" 
+                elif inv.Invoice_Type == "PURCHASE RETURN":
+                    entry_type = "Purchase Return"
+                elif inv.Invoice_Type == "SALE":
+                    entry_type = "Sale"
+                elif inv.Invoice_Type == "SALE RETURN":
+                    entry_type = "Sale Return"
+              
+                else:
+                    entry_type = "Adjustment"
+
+                if hasattr(inv, "invoice_date"):
+                    date_val = inv.invoice_date
+
+            
+            elif hasattr(entry.voucher, "invoice"):
+                inv = entry.voucher.invoice
+                if hasattr(inv, "invoice_number"):
+                    ref_no = inv.invoice_number
+                    ref_url = f"/app/{inv._meta.model_name}/{inv.id}/change/"
+                if inv.invoice_type == "SALE":
+                    entry_type = "POS Sale"
+                elif inv.invoice_type == "SALE RETURN":
+                    entry_type = "POS Sale Return"
+                else:
+                    entry_type = "Adjustment"
+                    
+                if hasattr(inv, "invoice_date"):
+                    date_val = inv.invoice_date
+
+
+            elif hasattr(entry.voucher, "challan"):
+                challan = entry.voucher.challan
+                if hasattr(challan, "Code"):
+                    ref_no = challan.Code
+                    ref_url = f"/app/{challan._meta.model_name}/{challan.id}/change/"
+                entry_type = "Depart Challan" if challan.Voucher == "Delivery" else "Receive Challan"
+                date_val = challan.date
+
+            elif hasattr(entry.voucher, "challan"):
+                challan = entry.voucher.challan
+                if hasattr(challan, "Code"):
+                    ref_no = challan.Code
+                    ref_url = f"/app/{challan._meta.model_name}/{challan.id}/change/"
+                entry_type = "Depart Challan" if challan.Voucher == "Delivery" else "Receive Challan"
+                date_val = challan.date
+            else:
+                date_val = entry.date
+        # except Exception:
+        #     date_val = entry.date
+    
+
+        rows.append({
+            "date": date_val,
+            "type": entry_type,
+            "ref_no": ref_no,
+            "ref_url": ref_url,
+            "store": entry.Store.unit_name if entry.Store else "—",
+            "description": description,
+            "stock_in": stock_in,
+            "stock_out": stock_out,
+            "balance": running,
+        })
+
+    return opening, rows, {"stock_in": total_in, "stock_out": total_out}
+
+
+def _get_type_badge_html(entry_type):
+    """Generate HTML for type badge"""
+    badges = {
+        "Purchase": '<span class="type-badge type-purchase"><i class="fa fa-truck-loading"></i> Purchase</span>',
+        "Sale": '<span class="type-badge type-sale"><i class="fa fa-shopping-cart"></i> Sale</span>',
+        "Sale Return": '<span class="type-badge type-sale-return"><i class="fa fa-undo"></i> Sale Return</span>',
+        "Purchase Return": '<span class="type-badge type-purchase-return"><i class="fa fa-undo"></i> Purch. Return</span>',
+        "POS Sale": '<span class="type-badge type-pos"><i class="fa fa-cash-register"></i> POS</span>',
+        "Depart Challan": '<span class="type-badge type-challan"><i class="fa fa-exchange-alt"></i> Challan</span>',
+        "Receive Challan": '<span class="type-badge type-challan"><i class="fa fa-exchange-alt"></i> Receive</span>',
+    }
+    return badges.get(entry_type, '<span class="type-badge type-adjustment">Adjustment</span>')
+
+
+def _parse_date(date_str):
+    if not date_str:
+        return None
+    try:
+        return datetime.strptime(date_str, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+
 
 @login_required
 def stock_ledger_export_excel(request):
@@ -7027,29 +7372,22 @@ def stock_ledger_export_excel(request):
     if date_from and date_to:
         pass
     else:
-        # Default to current month
         date_from = today.replace(day=1)
         date_to   = today
         date_from_str = date_from.strftime("%Y-%m-%d")
         date_to_str   = date_to.strftime("%Y-%m-%d")
 
-   
-    # stores_qs   = data_filter_user_wise(request , CompanyUnits ).order_by("unit_name")
-
-    # products_qs = ProductMaster.objects.filter(unitlistproductmaster__unit__in=stores_qs , status="Active").distinct().order_by("item_name")
-
-    products_qs = data_filter_user_wise(request , ProductMaster , status="Active").order_by("item_name")
+    products_qs = data_filter_user_wise(request, ProductMaster, status="Active").order_by("item_name")
 
     store_obj = None
     if store_id:
         try:
-            store_obj = data_filter_user_wise(request, CompanyUnits , id=store_id).first()
+            store_obj = data_filter_user_wise(request, CompanyUnits, id=store_id).first()
         except CompanyUnits.DoesNotExist:
             pass
 
     if product_ids:
         products_qs = products_qs.filter(pk__in=product_ids)
-
 
     try:
         company = data_filter_user_wise(request, Company).last()
@@ -7076,9 +7414,12 @@ def stock_ledger_export_excel(request):
     thin        = Side(style="thin", color="AAAAAA")
     BORDER      = Border(left=thin, right=thin, top=thin, bottom=thin)
 
+    # ── number format with thousands separator + 2 decimals ─────────────────
+    NUM_FMT = '#,##0.00'
+
     COLS = ["Type", "Date", "Invoice / Ref No", "Store",
             "Product Name", "Description", "Stock In", "Stock Out", "Balance"]
-    COL_WIDTHS = [15, 14, 22, 20, 30, 35, 13, 13, 14]
+    COL_WIDTHS = [15, 14, 22, 20, 30, 35, 15, 15, 16]
 
     row = 1
 
@@ -7126,7 +7467,7 @@ def stock_ledger_export_excel(request):
 
     for product in products_qs:
         opening, rows, totals = _build_product_ledger(
-            request , product, date_from, date_to, store_obj
+            request, product, date_from, date_to, store_obj
         )
         if not rows and opening == 0:
             continue
@@ -7152,8 +7493,10 @@ def stock_ledger_export_excel(request):
         for c in range(1, 10):
             ws.cell(row=row, column=c).fill   = OPB_FILL
             ws.cell(row=row, column=c).border = BORDER
-        ws.cell(row=row, column=9, value=float(opening)).alignment = RIGHT
-        ws.cell(row=row, column=9).font = BOLD_FONT
+        opb_val = ws.cell(row=row, column=9, value=float(opening))
+        opb_val.alignment = RIGHT
+        opb_val.font = BOLD_FONT
+        opb_val.number_format = NUM_FMT
         row += 1
 
         # ── detail rows ──────────────────────────────────────────────────────
@@ -7166,8 +7509,8 @@ def stock_ledger_export_excel(request):
                 r["store"],
                 product.item_name,
                 r["description"],
-                float(r["stock_in"])  if r["stock_in"]  else "",
-                float(r["stock_out"]) if r["stock_out"] else "",
+                float(r["stock_in"])  if r["stock_in"]  else None,
+                float(r["stock_out"]) if r["stock_out"] else None,
                 float(r["balance"]),
             ]
             for c, val in enumerate(data, start=1):
@@ -7176,6 +7519,8 @@ def stock_ledger_export_excel(request):
                 cell.font      = BODY_FONT
                 cell.border    = BORDER
                 cell.alignment = RIGHT if c >= 7 else LEFT
+                if c >= 7 and val is not None:
+                    cell.number_format = NUM_FMT
             row += 1
 
         # ── product total row ────────────────────────────────────────────────
@@ -7187,11 +7532,16 @@ def stock_ledger_export_excel(request):
         ws.cell(row=row, column=1, value=f"  Total — {product.item_name}").font = BOLD_FONT
         ws.cell(row=row, column=1).alignment = LEFT
         ws.cell(row=row, column=1).fill = TOT_FILL
-        ws.cell(row=row, column=7, value=float(totals["stock_in"])).font  = BOLD_FONT
-        ws.cell(row=row, column=8, value=float(totals["stock_out"])).font = BOLD_FONT
-        ws.cell(row=row, column=9, value=float(closing)).font             = BOLD_FONT
-        for c in (7, 8, 9):
-            ws.cell(row=row, column=c).alignment = RIGHT
+
+        ti = ws.cell(row=row, column=7, value=float(totals["stock_in"]))
+        ti.font = BOLD_FONT; ti.number_format = NUM_FMT; ti.alignment = RIGHT
+
+        to = ws.cell(row=row, column=8, value=float(totals["stock_out"]))
+        to.font = BOLD_FONT; to.number_format = NUM_FMT; to.alignment = RIGHT
+
+        cl = ws.cell(row=row, column=9, value=float(closing))
+        cl.font = BOLD_FONT; cl.number_format = NUM_FMT; cl.alignment = RIGHT
+
         row += 2
 
         grand_in      += totals["stock_in"]
@@ -7207,11 +7557,20 @@ def stock_ledger_export_excel(request):
         ws.cell(row=row, column=c).border = BORDER
 
     ws.merge_cells(f"A{row}:F{row}")
-    ws.cell(row=row, column=1, value="  GRAND TOTAL").alignment = LEFT
+    ws.cell(
+        row=row, column=1,
+        value=f"  GRAND TOTAL      Opening: {grand_opening:,.2f}"
+    ).alignment = LEFT
     ws.cell(row=row, column=1).fill = GRAND_FILL
-    ws.cell(row=row, column=7, value=float(grand_in)).alignment = RIGHT
-    ws.cell(row=row, column=8, value=float(grand_out)).alignment = RIGHT
-    ws.cell(row=row, column=9, value=float(grand_closing)).alignment = RIGHT
+
+    gin = ws.cell(row=row, column=7, value=float(grand_in))
+    gin.alignment = RIGHT; gin.number_format = NUM_FMT
+
+    gout = ws.cell(row=row, column=8, value=float(grand_out))
+    gout.alignment = RIGHT; gout.number_format = NUM_FMT
+
+    gcl = ws.cell(row=row, column=9, value=float(grand_closing))
+    gcl.alignment = RIGHT; gcl.number_format = NUM_FMT
 
     # ── freeze panes & response ──────────────────────────────────────────────
     ws.freeze_panes = ws["A7"]
@@ -7224,7 +7583,7 @@ def stock_ledger_export_excel(request):
     return response
 
 
-# ─── PDF export ───────────────────────────────────────────────────────────────
+
 
 @login_required
 def stock_ledger_export_pdf(request):
@@ -7256,19 +7615,17 @@ def stock_ledger_export_pdf(request):
     if date_from and date_to:
         pass
     else:
-        # Default to current month
         date_from = today.replace(day=1)
         date_to   = today
         date_from_str = date_from.strftime("%Y-%m-%d")
         date_to_str   = date_to.strftime("%Y-%m-%d")
 
-   
-    products_qs = data_filter_user_wise(request , ProductMaster , status="Active").order_by("item_name")
+    products_qs = data_filter_user_wise(request, ProductMaster, status="Active").order_by("item_name")
 
     store_obj = None
     if store_id:
         try:
-            store_obj = data_filter_user_wise(request, CompanyUnits , id=store_id).first()
+            store_obj = data_filter_user_wise(request, CompanyUnits, id=store_id).first()
         except CompanyUnits.DoesNotExist:
             pass
 
@@ -7279,6 +7636,23 @@ def stock_ledger_export_pdf(request):
         company = data_filter_user_wise(request, Company).last()
     except Exception:
         company = None
+
+    # ── number formatter ────────────────────────────────────────────────────
+    def fmt(v):
+        """Return comma-separated number with 2 decimals, or '' if falsy."""
+        if v in (None, "", 0, Decimal("0")):
+            return ""
+        try:
+            return f"{Decimal(str(v)):,.2f}"
+        except Exception:
+            return str(v)
+
+    def fmt0(v):
+        """Always format (even zero) — used for totals."""
+        try:
+            return f"{Decimal(str(v)):,.2f}"
+        except Exception:
+            return str(v)
 
     # ── document ─────────────────────────────────────────────────────────────
     buffer = io.BytesIO()
@@ -7324,14 +7698,13 @@ def stock_ledger_export_pdf(request):
     COL_HEADERS  = ["Type", "Date", "Invoice/Ref", "Store",
                     "Product", "Description", "In", "Out", "Balance"]
     COL_WIDTHS_P = [2.4*cm, 2.4*cm, 3.5*cm, 3.2*cm,
-                    4.5*cm, 5.5*cm, 2*cm, 2*cm, 2.5*cm]
+                    4.5*cm, 5.5*cm, 2.2*cm, 2.2*cm, 2.6*cm]
 
     grand_in = grand_out = grand_opening = Decimal("0")
-    elements = []
 
     for product in products_qs:
         opening, rows, totals = _build_product_ledger(
-            request,  product, date_from, date_to, store_obj
+            request, product, date_from, date_to, store_obj
         )
         if not rows and opening == 0:
             continue
@@ -7344,7 +7717,7 @@ def stock_ledger_export_pdf(request):
         table_data.append([
             Paragraph("<b>Opening Balance (b/f)</b>",
                       ParagraphStyle("", fontName="Helvetica-Bold", fontSize=7.5)),
-            "", "", "", "", "", "",  "", str(opening)
+            "", "", "", "", "", "", "", fmt0(opening)
         ])
 
         for r in rows:
@@ -7355,9 +7728,9 @@ def stock_ledger_export_pdf(request):
                 r["store"],
                 product.item_name,
                 r["description"][:45],
-                str(r["stock_in"])  if r["stock_in"]  else "",
-                str(r["stock_out"]) if r["stock_out"] else "",
-                str(r["balance"]),
+                fmt(r["stock_in"]),
+                fmt(r["stock_out"]),
+                fmt0(r["balance"]),
             ])
 
         # product total
@@ -7365,16 +7738,15 @@ def stock_ledger_export_pdf(request):
             Paragraph(f"<b>Total — {product.item_name}</b>",
                       ParagraphStyle("", fontName="Helvetica-Bold", fontSize=7.5)),
             "", "", "", "", "",
-            str(totals["stock_in"]),
-            str(totals["stock_out"]),
-            str(closing),
+            fmt0(totals["stock_in"]),
+            fmt0(totals["stock_out"]),
+            fmt0(closing),
         ])
 
         t = Table(table_data, colWidths=COL_WIDTHS_P, repeatRows=1)
 
         n = len(table_data)
         ts = TableStyle([
-            # header
             ("BACKGROUND",  (0, 0), (-1,  0), NAVY),
             ("TEXTCOLOR",   (0, 0), (-1,  0), Text_color),
             ("FONTNAME",    (0, 0), (-1,  0), "Helvetica-Bold"),
@@ -7382,10 +7754,8 @@ def stock_ledger_export_pdf(request):
             ("ALIGN",       (6, 0), (-1, -1), "RIGHT"),
             ("ALIGN",       (0, 0), (5,  -1), "LEFT"),
             ("ROWBACKGROUNDS", (0, 1), (-1, n-2), [colors.white, colors.HexColor("#F5F8FC")]),
-            # opening balance row
             ("BACKGROUND",  (0, 1), (-1,  1), LTBLUE),
             ("SPAN",        (0, 1), (5,   1)),
-            # product total row
             ("BACKGROUND",  (0, n-1), (-1, n-1), GREEN),
             ("FONTNAME",    (0, n-1), (-1, n-1), "Helvetica-Bold"),
             ("SPAN",        (0, n-1), (5,  n-1)),
@@ -7413,9 +7783,15 @@ def stock_ledger_export_pdf(request):
 
     grand_closing = grand_opening + grand_in - grand_out
 
-    # ── grand total table ─────────────────────────────────────────────────────
+    # ── grand total table ────────────────────────────────────────────────────
     gt_data = [
-        ["GRAND TOTAL", "", "", "", "", "", str(grand_in), str(grand_out), str(grand_closing)]
+        [
+            f"GRAND TOTAL    Opening: {fmt0(grand_opening)}",
+            "", "", "", "", "",
+            fmt0(grand_in),
+            fmt0(grand_out),
+            fmt0(grand_closing),
+        ]
     ]
     gt = Table(gt_data, colWidths=COL_WIDTHS_P)
     gt.setStyle(TableStyle([
@@ -7439,13 +7815,6 @@ def stock_ledger_export_pdf(request):
     response = HttpResponse(buffer, content_type="application/pdf")
     response["Content-Disposition"] = 'attachment; filename="Stock_Ledger_Report.pdf"'
     return response
-
-
-
-
-
-
-
 
 
 # ── Optional export libs ────────────────────────────────────────────────────

@@ -42,6 +42,321 @@ DEVELOPED_BY = "IEPS NETWORK"
 DEVELOPED_BY_URL = "https://iepsnetwork.com/"
 
 
+
+
+
+def calculate_cogs_for_product(request, product_id, quantity_sold, from_date=None, to_date=None):
+    """
+    Calculate COGS for a specific product using FIFO method.
+
+    FIFO layers:
+    1. Opening Stock from UnitListProductMaster
+    2. Purchase Invoice Items
+
+    Returns:
+        {
+            'total_cogs': float,
+            'details': list,
+            'quantity_tracked': float
+        }
+    """
+
+    from decimal import Decimal
+    from django.db.models import Sum
+
+    remaining_quantity = Decimal(str(quantity_sold))
+    total_cogs = Decimal('0.00')
+    cogs_details = []
+
+    # ---------------------------------------------------------
+    # 1. GET PRODUCT OPENING STOCK
+    # ---------------------------------------------------------
+
+    product = ProductMaster.objects.get(id=product_id)
+
+    opening_stocks = UnitListProductMaster.objects.filter(
+        product_master=product
+    )
+
+
+    for opening_stock in opening_stocks:
+
+        if remaining_quantity <= 0:
+            break
+
+        opening_qty = Decimal(str(
+            opening_stock.Opening_Balance_1 or 0
+        ))
+
+        opening_amount = Decimal(str(
+            opening_stock.Opening_Amount or 0
+        ))
+
+        if opening_qty <= 0:
+            continue
+
+        opening_rate = opening_amount / opening_qty
+
+        quantity_used = min(
+            opening_qty,
+            remaining_quantity
+        )
+
+        cogs_amount = quantity_used * opening_rate
+
+        total_cogs += cogs_amount
+
+        cogs_details.append({
+            'purchase_invoice': 'Opening Stock',
+            'purchase_date': None,
+            'quantity_used': float(quantity_used),
+            'rate_per_unit': float(opening_rate),
+            'total_cost': float(cogs_amount),
+            'product': product.item_name,
+            'store': opening_stock.unit.unit_name if opening_stock.unit else None,
+        })
+
+        remaining_quantity -= quantity_used
+
+    # ---------------------------------------------------------
+    # 2. GET PURCHASE INVOICE ITEMS
+    # ---------------------------------------------------------
+
+    if remaining_quantity > 0:
+
+        purchase_items = data_filter_user_wise(
+            request,
+            PurchaseInvoiceItem
+        ).filter(
+            Product_id=product_id,
+            Quantity_Primary__gt=0,
+            inovice__Invoice_Type='PURCHASE'
+        )
+
+        # IMPORTANT:
+        # If from_date is supplied, don't only look at purchases
+        # inside the report period.
+        #
+        # For FIFO, we need previous purchases as inventory layers.
+        # Therefore only use to_date as the upper limit.
+
+        if to_date:
+            purchase_items = purchase_items.filter(
+                inovice__invoice_date__lte=to_date
+            )
+
+        purchase_items = purchase_items.select_related(
+            'Product',
+            'inovice'
+        ).order_by(
+            'inovice__invoice_date',
+            'id'
+        )
+
+        # -----------------------------------------------------
+        # 3. FIFO PURCHASE LAYERS
+        # -----------------------------------------------------
+
+        for item in purchase_items:
+
+            if remaining_quantity <= 0:
+                break
+
+            item_qty = Decimal(str(
+                item.Quantity_Primary
+            ))
+
+            item_rate = Decimal(str(
+                item.Rate
+            ))
+
+            if item_qty <= 0:
+                continue
+
+            quantity_used = min(
+                item_qty,
+                remaining_quantity
+            )
+
+            cogs_amount = (
+                quantity_used * item_rate
+            )
+
+            total_cogs += cogs_amount
+
+            cogs_details.append({
+                'purchase_invoice': item.inovice.Voucher_Number,
+                'purchase_date': item.inovice.invoice_date,
+                'quantity_used': float(quantity_used),
+                'rate_per_unit': float(item_rate),
+                'total_cost': float(cogs_amount),
+                'product': item.Product.item_name
+            })
+
+            remaining_quantity -= quantity_used
+
+    # ---------------------------------------------------------
+    # 4. IF STOCK IS STILL NOT AVAILABLE
+    # ---------------------------------------------------------
+
+    if remaining_quantity > 0:
+
+        current_stock = item_store_wise_current_stock(
+            request,
+            product
+        )
+
+        if current_stock > 0:
+
+            last_purchase = purchase_items.order_by(
+                '-inovice__invoice_date'
+            ).first()
+
+            if last_purchase:
+
+                avg_rate = Decimal(str(
+                    last_purchase.Rate
+                ))
+
+                cogs_amount = (
+                    remaining_quantity * avg_rate
+                )
+
+                total_cogs += cogs_amount
+
+                cogs_details.append({
+                    'purchase_invoice': 'Current Stock (Estimate)',
+                    'purchase_date': None,
+                    'quantity_used': float(remaining_quantity),
+                    'rate_per_unit': float(avg_rate),
+                    'total_cost': float(cogs_amount),
+                    'product': product.item_name
+                })
+
+                remaining_quantity = Decimal('0.00')
+
+    return {
+        'total_cogs': float(total_cogs),
+        'details': cogs_details,
+        'quantity_tracked': float(quantity_sold) - float(remaining_quantity)
+    }
+
+
+
+
+def calculate_cogs_report(request, from_date, to_date, branch_id=None):
+    """
+    Calculate COGS report using UNION of SaleInvoiceItem and POSInvoiceItem
+    """
+
+    # --- Regular SaleInvoiceItem ---
+    sale_items = data_filter_user_wise(request, SaleInvoiceItem).filter(
+        inovice__invoice_date__range=[from_date, to_date],
+        inovice__Invoice_Type='SALE'
+    )
+
+    # --- POSInvoiceItem ---
+    pos_sale_items = data_filter_user_wise(request, POSInvoiceItem).filter(
+        invoice__invoice_date__date__range=[from_date, to_date],
+        invoice__invoice_type='SALE'
+    )
+
+    if branch_id:
+        sale_items = sale_items.filter(branche_id=branch_id)
+        pos_sale_items = pos_sale_items.filter(branche_id=branch_id)
+
+    # --- Annotate regular items ---
+    regular_qs = sale_items.annotate(
+        product_id=F('Product__id'),
+        product_name=F('Product__item_name'),
+        product_code=F('Product__Code'),
+        qty=F('Quantity_Primary'),
+        sale_amt=ExpressionWrapper(
+            F('Rate') * F('Quantity_Primary') - F('Discount_Amount'),
+            output_field=DecimalField(max_digits=20, decimal_places=2)
+        ),
+    ).values('product_id', 'product_name', 'product_code', 'qty', 'sale_amt')
+
+    # --- Annotate POS items ---
+    pos_qs = pos_sale_items.annotate(
+        product_ids=F('product__id'),
+        product_name=F('product__item_name'),
+        product_code=F('product__Code'),
+        qty=F('quantity'),
+        sale_amt=ExpressionWrapper(
+            F('unit_price') * F('quantity') - F('discount_amount'),
+            output_field=DecimalField(max_digits=20, decimal_places=2)
+        ),
+    ).values('product_ids', 'product_name', 'product_code', 'qty', 'sale_amt')
+
+    # --- Combine with union ---
+    combined = regular_qs.union(pos_qs, all=True)
+
+    # --- Aggregate by product ---
+    from collections import defaultdict
+    product_totals = defaultdict(lambda: {
+        'product_name': '',
+        'product_code': '',
+        'total_quantity': Decimal('0.00'),
+        'sale_amount': Decimal('0.00'),
+    })
+
+    for row in combined:
+        pid = row['product_id']
+        product_totals[pid]['product_name'] = row['product_name']
+        product_totals[pid]['product_code'] = row['product_code']
+        product_totals[pid]['total_quantity'] += Decimal(str(row['qty'] or 0))
+        product_totals[pid]['sale_amount'] += Decimal(str(row['sale_amt'] or 0))
+
+    # --- Calculate COGS for each product ---
+    cogs_report = []
+    total_cogs = Decimal('0.00')
+    total_sale_amount = Decimal('0.00')
+
+    for pid, data in product_totals.items():
+        quantity_sold = data['total_quantity']
+        sale_total = data['sale_amount']
+
+        if quantity_sold <= 0:
+            continue
+
+        cogs_result = calculate_cogs_for_product(
+            request, pid, quantity_sold,
+            from_date=from_date, to_date=to_date
+        )
+
+        if cogs_result['total_cogs'] == 0 and quantity_sold > 0:
+            cogs_result = calculate_cogs_for_product(
+                request, pid, quantity_sold, to_date=to_date
+            )
+
+        profit = float(sale_total) - cogs_result['total_cogs']
+
+        cogs_report.append({
+            'product_code': data['product_code'],
+            'product_name': data['product_name'],
+            'product_id': pid,
+            'quantity_sold': float(quantity_sold),
+            'sale_amount': float(sale_total),
+            'cogs': cogs_result['total_cogs'],
+            'gross_profit': profit,
+            'profit_margin': (profit / float(sale_total) * 100) if sale_total > 0 else 0,
+            'cogs_details': cogs_result['details']
+        })
+
+        total_cogs += Decimal(str(cogs_result['total_cogs']))
+        total_sale_amount += sale_total
+
+    return {
+        'products': cogs_report,
+        'total_sale_amount': float(total_sale_amount),
+        'total_cogs': float(total_cogs),
+        'total_gross_profit': float(total_sale_amount - total_cogs),
+        'overall_margin': (
+            (float(total_sale_amount - total_cogs)) / float(total_sale_amount) * 100
+        ) if total_sale_amount > 0 else 0
+    }
+
 def code_increment(prefix , current_code , ctrl_obj , child_obj):
 
     last_code = None
@@ -6492,7 +6807,13 @@ class POSInvoiceItem(models.Model):
     net_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
     create_at = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        if  self.product:
+            return self.product.item_name + " | " + self.invoice.invoice_number
+        else:
+            return '-------'
 
+            
     
     def Total_Gross_Amount(self):
         multiply_total = self.unit_price * self.quantity

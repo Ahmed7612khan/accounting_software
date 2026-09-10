@@ -128,10 +128,10 @@ urlpatterns = [
     path('demand-order-report/get-stores/', views.get_stores_by_branch, name='get_stores_by_branch'),
 
     path('reports/stock-ledger/',views.stock_ledger_report, name='stock_ledger_report'),
+    path('stock-ledger/ajax/', views.stock_ledger_ajax, name='stock_ledger_ajax'),
 
-    path('reports/stock-ledger/export/excel/', views.stock_ledger_export_excel,name='stock_ledger_excel',),
-
-    path('reports/stock-ledger/export/pdf/',views.stock_ledger_export_pdf,name='stock_ledger_pdf',),
+    path('stock-ledger/export/excel/', views.stock_ledger_export_excel, name='stock_ledger_export_excel'),
+    path('stock-ledger/export/pdf/', views.stock_ledger_export_pdf, name='stock_ledger_export_pdf'),
 
 
 

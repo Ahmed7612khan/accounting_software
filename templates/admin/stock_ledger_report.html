@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet"  href="{% static 'admin/css/vendor/select2/select2.css' %}">
+<link rel="stylesheet" href="{% static 'admin/css/vendor/select2/select2.css' %}">
 
 <style>
   /* ── Reset & Tokens ─────────────────────────────────────────────────────── */
@@ -106,6 +106,12 @@
   .btn-sm { padding: 5px 12px; font-size: .76rem; }
   .btn-white { background: #fff; color: var(--navy); }
   .btn-white:hover { background: #e8f0f8; }
+  .btn-toggle {
+    background: rgba(255,255,255,0.15);
+    color: var(--text_color);
+    border: 1px solid rgba(255,255,255,0.3);
+  }
+  .btn-toggle:hover { background: rgba(255,255,255,0.25); }
 
   /* ── Filter Panel ───────────────────────────────────────────────────────── */
   .filter-card {
@@ -162,7 +168,6 @@
     box-shadow: 0 0 0 3px rgba(45,106,159,.12);
   }
   select[multiple].form-control { height: 100px; }
-  .filter-actions { display: flex; gap: 10px; padding-top: 4px; }
 
   /* ── Active filter tags ─────────────────────────────────────────────────── */
   .filter-tags {
@@ -224,68 +229,121 @@
     opacity: .08;
   }
 
-  /* ── Product section ────────────────────────────────────────────────────── */
-  .product-section {
+  /* ── Collapsible Table Style ───────────────────────────────────────────── */
+  .ledger-table-wrap {
     background: var(--white);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
-    margin-bottom: 18px;
     overflow: hidden;
+    margin-bottom: 18px;
   }
-  .product-header {
-    background: var(--navy);
-    color: var(--text_color);
-    padding: 12px 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    user-select: none;
-  }
-  .product-header-left { display: flex; align-items: center; gap: 12px; }
-  .product-code {
-    background: rgba(255,255,255,.15);
-    padding: 3px 10px;
-    border-radius: 4px;
-    font-family: var(--ff-mono);
-    font-size: .78rem;
-    letter-spacing: .5px;
-  }
-  .product-name { font-size: .95rem; font-weight: 700; }
-  .product-category { font-size: .78rem; opacity: .75; }
-  .product-header-right { display: flex; gap: 20px; align-items: center; }
-  .product-stat { text-align: right; }
-  .product-stat .stat-label { font-size: .68rem; opacity: .7; text-transform: uppercase; letter-spacing: .5px; }
-  .product-stat .stat-value { font-family: var(--ff-mono); font-size: .95rem; font-weight: 700; }
-  .product-stat .stat-value.green { color: #7DEFA8; }
-  .product-stat .stat-value.red   { color: #FF8FA3; }
-  .product-body { overflow-x: auto; }
-
-  /* ── Ledger Table ───────────────────────────────────────────────────────── */
+  
   .ledger-table {
     width: 100%;
     border-collapse: collapse;
     font-size: .84rem;
   }
   .ledger-table thead tr {
-    background: #F0F4F8;
-   
-    top: 52px;
+    background: var(--navy);
+    color: var(--text_color);
   }
-  .ledger-table th {
+  .ledger-table thead th {
     padding: 10px 14px;
     text-align: left;
     font-size: .72rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .5px;
-    color: var(--muted);
-    border-bottom: 2px solid var(--border);
     white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 10;
   }
   .ledger-table th.right, .ledger-table td.right { text-align: right; }
   .ledger-table th.center, .ledger-table td.center { text-align: center; }
+
+  /* ── Product Header (Clickable) ────────────────────────────────────────── */
+  .row-product-header {
+    cursor: pointer;
+    transition: background .15s;
+    user-select: none;
+  }
+  .row-product-header:hover {
+    background: #E8F0F8 !important;
+  }
+  .row-product-header td {
+    background: #F0F4F8 !important;
+    font-weight: 700;
+    font-size: .9rem;
+    border-top: 2px solid var(--border);
+    border-bottom: 2px solid var(--border);
+    padding: 12px 14px;
+    position: relative;
+  }
+  .row-product-header td:first-child {
+    padding-left: 20px;
+  }
+  .row-product-header .toggle-icon {
+    display: inline-block;
+    margin-right: 10px;
+    transition: transform .25s ease;
+    font-size: .85rem;
+    color: var(--navy);
+  }
+  .row-product-header .toggle-icon.collapsed {
+    transform: rotate(-90deg);
+  }
+  .row-product-header .toggle-icon.loading {
+    animation: spin 1s linear infinite;
+    color: var(--navy-light);
+  }
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  .product-code-tag {
+    display: inline-block;
+    background: var(--navy);
+    color: var(--text_color);
+    padding: 2px 10px;
+    border-radius: 4px;
+    font-family: var(--ff-mono);
+    font-size: .72rem;
+    margin-right: 10px;
+  }
+  .product-summary-stats {
+    display: inline-flex;
+    gap: 16px;
+    margin-left: 16px;
+    font-weight: 400;
+    font-size: .78rem;
+    color: var(--muted);
+  }
+  .product-summary-stats span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .product-summary-stats .stat-in { color: var(--green); }
+  .product-summary-stats .stat-out { color: var(--red); }
+  .product-summary-stats .stat-close { color: var(--navy); font-weight: 600; }
+  .product-summary-stats .stat-count { color: var(--muted); font-weight: 400; }
+
+  /* ── Product Detail Rows (Collapsible) ────────────────────────────────── */
+  .product-detail-rows {
+    display: table-row-group;
+  }
+  .product-detail-rows.collapsed {
+    display: none;
+  }
+  .product-detail-rows.loading td {
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    font-style: italic;
+  }
 
   .ledger-table tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
   .ledger-table tbody tr:hover { background: var(--navy-pale); }
@@ -294,14 +352,19 @@
 
   .ledger-table td { padding: 9px 14px; vertical-align: middle; }
 
-  /* opening balance row */
+  /* Opening balance row */
   .row-opening td {
-    background: #868686 !important;
-    font-weight: 700;
-    color: #ffffff;
+    background: #F8F9FA !important;
+    font-weight: 600;
+    color: var(--muted);
     font-style: italic;
   }
-  /* product total row */
+  .row-opening td:last-child {
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  /* Product total row */
   .row-total td {
     background: var(--green-pale) !important;
     font-weight: 700;
@@ -326,6 +389,7 @@
   .type-purchase-return { background: #FFF3CD; color: #856404; }
   .type-pos           { background: #E2D9F3; color: #4A235A; }
   .type-adjustment    { background: #F8F9FA; color: #495057; border: 1px solid var(--border); }
+  .type-challan       { background: #E3F0FF; color: #004085; }
 
   /* ── Invoice link ───────────────────────────────────────────────────────── */
   .inv-link {
@@ -368,70 +432,149 @@
     justify-content: space-between;
     margin-top: 8px;
     box-shadow: var(--shadow-lg);
+    flex-wrap: wrap;
+    gap: 16px;
   }
   .grand-total h3 { font-size: 1rem; font-weight: 700; opacity: .85; text-transform: uppercase; letter-spacing: 1px; }
-  .grand-total-numbers { display: flex; gap: 36px; }
+  .grand-total-numbers { display: flex; gap: 36px; flex-wrap: wrap; }
   .grand-num .label { font-size: .68rem; opacity: .65; text-transform: uppercase; letter-spacing: .5px; }
   .grand-num .value { font-family: var(--ff-mono); font-size: 1.3rem; font-weight: 700; margin-top: 2px; }
   .grand-num.in    .value { color: #7DEFA8; }
   .grand-num.out   .value { color: #FF8FA3; }
   .grand-num.close .value { color: var(--text_color);}
 
+  /* ── Pagination ─────────────────────────────────────────────────────────── */
+  .pagination-wrap {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-top: 16px;
+  }
+  .pagination {
+    display: flex;
+    gap: 6px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .pagination li {
+    display: inline-block;
+  }
+  .pagination li a, .pagination li span {
+    display: inline-block;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    text-decoration: none;
+    color: var(--navy);
+    font-size: .85rem;
+    transition: .15s;
+  }
+  .pagination li a:hover {
+    background: var(--navy-pale);
+    border-color: var(--navy);
+  }
+  .pagination li.active span {
+    background: var(--navy);
+    color: var(--text_color);
+    border-color: var(--navy);
+  }
+  .pagination li.disabled span {
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+  .pagination-info {
+    font-size: .82rem;
+    color: var(--muted);
+  }
+
   /* ── Empty state ────────────────────────────────────────────────────────── */
   .empty-state {
     text-align: center;
-    padding: 60px 20px;
+    padding: 80px 20px;
     color: var(--muted);
   }
-  .empty-state i { font-size: 3rem; margin-bottom: 14px; opacity: .35; display: block; }
-  .empty-state h3 { font-size: 1rem; margin-bottom: 6px; }
+  .empty-state i { font-size: 4rem; margin-bottom: 20px; opacity: .25; display: block; }
+  .empty-state h3 { font-size: 1.2rem; margin-bottom: 8px; color: var(--text); }
+  .empty-state p { font-size: .95rem; }
+
+  /* ── Loading indicator ──────────────────────────────────────────────────── */
+  .loading-indicator {
+    display: none;
+    text-align: center;
+    padding: 40px;
+  }
+  .loading-indicator i {
+    font-size: 2rem;
+    color: var(--navy);
+    animation: spin 1s linear infinite;
+  }
 
   /* ── Print ──────────────────────────────────────────────────────────────── */
   @media print {
-    .top-bar, .filter-card, .filter-tags, .btn, .no-print { display: none !important; }
-    .product-header { cursor: default; }
+    .top-bar, .filter-card, .filter-tags, .btn, .no-print, .pagination-wrap { display: none !important; }
+    .product-detail-rows { display: table-row-group !important; }
     body { background: #fff; font-size: 11px; }
-    .product-body.collapsed { display: block !important; }
+    .ledger-table-wrap { box-shadow: none; border: 1px solid #ddd; }
+    .row-product-header .toggle-icon { display: none; }
   }
 
   /* ── Responsive ─────────────────────────────────────────────────────────── */
   @media (max-width: 768px) {
-    .product-header-right { display: none; }
-    .grand-total { flex-direction: column; gap: 14px; }
+    .grand-total { flex-direction: column; align-items: stretch; }
+    .grand-total-numbers { gap: 16px; justify-content: space-between; }
     .top-bar-actions .btn span { display: none; }
+    .pagination-wrap { flex-direction: column; gap: 12px; }
+    .ledger-table { font-size: .75rem; }
+    .ledger-table th, .ledger-table td { padding: 6px 8px; }
+    .product-summary-stats { display: none; }
   }
-
 
   .select2-container .select2-search--inline {
     float: none;
-}
+  }
 
+  .table-scroll {
+    overflow-x: auto;
+  }
+
+  /* ── Error message ──────────────────────────────────────────────────────── */
+  .ajax-error {
+    color: var(--red);
+    background: var(--red-pale);
+    padding: 10px 15px;
+    border-radius: var(--radius);
+    text-align: center;
+  }
 </style>
 </head>
 <body>
 
 <!-- ── Top Bar ──────────────────────────────────────────────────────────────── -->
+
+
+
 <div class="top-bar">
   <div class="top-bar-left">
     <h1><i class="fa fa-layer-group" style="margin-right:8px;opacity:.8;"></i>Stock Ledger Report</h1>
     {% if company %}<span>{{ company.Company_Name }}</span>{% endif %}
   </div>
   <div class="top-bar-actions">
-    <a href="?{{ request.GET.urlencode }}&export=excel"
-       id="btnExcel"
-       class="btn btn-success btn-sm">
+    <button onclick="toggleAllSections()" class="btn btn-toggle btn-sm no-print" id="btnToggleAll">
+      <i class="fa fa-expand-alt"></i><span>Expand All</span>
+    </button>
+    <a href="/api/stock-ledger/export/excel/?{{ request.GET.urlencode }}&export=excel" class="btn btn-success btn-sm" id="btnExcel">
       <i class="fa fa-file-excel"></i><span>Excel</span>
     </a>
-    <a href="?{{ request.GET.urlencode }}&export=pdf"
-       id="btnPdf"
-       class="btn btn-danger btn-sm">
+    <a href="/api/stock-ledger/export/pdf/?{{ request.GET.urlencode }}&export=pdf" class="btn btn-danger btn-sm" id="btnPdf">
       <i class="fa fa-file-pdf"></i><span>PDF</span>
     </a>
     <button onclick="window.print()" class="btn btn-white btn-sm no-print">
       <i class="fa fa-print"></i><span>Print</span>
-    </button>
-    <button onclick="toggleAllSections()" class="btn btn-white btn-sm no-print" id="btnToggleAll">
-      <i class="fa fa-compress-alt"></i><span>Collapse All</span>
     </button>
   </div>
 </div>
@@ -445,16 +588,12 @@
     <i class="fa fa-chevron-up" id="filterChevron"></i>
   </div>
   <div class="filter-body" id="filterBody">
-    <form method="GET" id="filterForm">
+    <form method="GET" id="filterForm" onsubmit="showLoading()">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;align-items:end;">
-
-
-         <div class="form-group">
+        <div class="form-group">
           <label>Reports Panel</label>
-        
-            {% include 'admin/filter_select.html' %}
+          {% include 'admin/filter_select.html' %}
         </div>
-
 
         <div class="form-group">
           <label><i class="fa fa-calendar-alt" style="margin-right:4px;"></i>Date From</label>
@@ -494,7 +633,7 @@
           <button type="submit" class="btn btn-primary">
             <i class="fa fa-search"></i> Apply
           </button>
-          <a href="{% url 'stock_ledger_report' %}" class="btn btn-outline">
+          <a href="{% url 'stock_ledger_report' %}" class="btn btn-outline" onclick="showLoading()">
             <i class="fa fa-times"></i> Clear
           </a>
         </div>
@@ -520,27 +659,33 @@
 </div>
 {% endif %}
 
+<!-- ── Loading Indicator ─────────────────────────────────────────────────────── -->
+<div class="loading-indicator" id="loadingIndicator">
+  <i class="fa fa-spinner"></i>
+  <p>Loading report...</p>
+</div>
+
 <!-- ── Summary Cards ──────────────────────────────────────────────────────────── -->
-{% if report_data %}
+{% if report_data and has_filters %}
 <div class="summary-grid">
   <div class="summary-card navy">
     <div class="label">Products</div>
-    <div class="value">{{ report_data|length }}</div>
+    <div class="value">{{ page_obj.paginator.count }}</div>
     <i class="fa fa-boxes icon"></i>
   </div>
   <div class="summary-card amber">
     <div class="label">Grand Opening</div>
-    <div class="value">{{ grand_opening|floatformat:2|intcomma  }}</div>
+    <div class="value">{{ grand_opening|floatformat:2|intcomma }}</div>
     <i class="fa fa-hourglass-start icon"></i>
   </div>
   <div class="summary-card green">
     <div class="label">Total Stock In</div>
-    <div class="value">{{ grand_in|floatformat:2|intcomma  }}</div>
+    <div class="value">{{ grand_in|floatformat:2|intcomma }}</div>
     <i class="fa fa-arrow-down icon"></i>
   </div>
   <div class="summary-card red">
     <div class="label">Total Stock Out</div>
-    <div class="value">{{ grand_out|floatformat:2|intcomma  }}</div>
+    <div class="value">{{ grand_out|floatformat:2|intcomma }}</div>
     <i class="fa fa-arrow-up icon"></i>
   </div>
   <div class="summary-card navy">
@@ -551,169 +696,125 @@
 </div>
 {% endif %}
 
-<!-- ── Product Sections ───────────────────────────────────────────────────────── -->
-{% if report_data %}
+<!-- ── No Filters Message ────────────────────────────────────────────────────── -->
+{% if not has_filters %}
+<div class="empty-state">
+  <i class="fa fa-filter"></i>
+  <h3>Apply Filters to View Report</h3>
+  <p>Please select a date range and any other filters above, then click "Apply".</p>
+</div>
+{% elif not report_data %}
+<div class="empty-state">
+  <i class="fa fa-box-open"></i>
+  <h3>No stock ledger entries found</h3>
+  <p>Try adjusting your filters or date range.</p>
+</div>
+{% endif %}
 
-  {% for item in report_data %}
-  <div class="product-section" data-section>
-    <!-- Product Header -->
-    <div class="product-header" onclick="toggleSection(this)">
-      <div class="product-header-left">
-        <span class="product-code">{{ item.product.Code }}</span>
-        <div>
-          <div class="product-name">{{ item.product.item_name }}</div>
-          <div class="product-category">{{ item.product.category }}</div>
-        </div>
-      </div>
-      <div class="product-header-right">
-        <div class="product-stat">
-          <div class="stat-label">Opening</div>
-          <div class="stat-value">{{ item.opening|floatformat:-3|intcomma  }}</div>
-        </div>
-        <div class="product-stat">
-          <div class="stat-label">Stock In</div>
-          <div class="stat-value green">+{{ item.total_in|floatformat:-3|intcomma  }}</div>
-        </div>
-        <div class="product-stat">
-          <div class="stat-label">Stock Out</div>
-          <div class="stat-value red">-{{ item.total_out|floatformat:-3|intcomma  }}</div>
-        </div>
-        <div class="product-stat">
-          <div class="stat-label">Closing</div>
-          <div class="stat-value">{{ item.closing|floatformat:-3|intcomma  }}</div>
-        </div>
-        <i class="fa fa-chevron-up" style="margin-left:8px;opacity:.7;transition:.2s;"></i>
-      </div>
+<!-- ── Collapsible Ledger Table ───────────────────────────────────────────────── -->
+{% if report_data and has_filters %}
+<div class="ledger-table-wrap">
+  <div class="table-scroll">
+    <table class="ledger-table">
+      <thead>
+        <tr>
+          <th style="min-width:200px;">Product</th>
+          <th style="min-width:120px;">Type</th>
+          <th style="min-width:100px;">Date</th>
+          <th style="min-width:140px;">Invoice / Ref No</th>
+          <th style="min-width:120px;">Store</th>
+          <th class="right" style="min-width:100px;">Stock In</th>
+          <th class="right" style="min-width:100px;">Stock Out</th>
+          <th class="right" style="min-width:110px;">Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in report_data %}
+          <!-- Product Header Row (Clickable) -->
+          <tr class="row-product-header" onclick="toggleProductRows('{{ item.product_id }}')" data-product="{{ item.product_id }}">
+            <td colspan="8">
+              <span class="toggle-icon collapsed" id="toggleIcon_{{ item.product_id }}">▶</span>
+              <span class="product-code-tag">{{ item.product_code }}</span>
+              {{ item.product_name }}
+              <span class="product-summary-stats">
+                <span class="stat-in">▼ Opening: {{ item.opening|floatformat:2|intcomma }}</span>
+                <span class="stat-in">▼ In: {{ item.total_in|floatformat:2|intcomma }}</span>
+                <span class="stat-out">▲ Out: {{ item.total_out|floatformat:2|intcomma }}</span>
+                <span class="stat-close">● Close: {{ item.closing|floatformat:2|intcomma }}</span>
+                {% if item.has_rows %}
+                  <span class="stat-count"><i class="fa fa-list-ul"></i> {{ item.row_count }} entries</span>
+                {% else %}
+                  <span class="stat-count" style="color:var(--muted);">No entries</span>
+                {% endif %}
+              </span>
+            </td>
+          </tr>
+
+          <!-- Product Detail Rows (Collapsible - Initially Collapsed) -->
+          <tbody class="product-detail-rows collapsed" id="detailRows_{{ item.product_id }}" data-loaded="false">
+            <tr class="loading-placeholder">
+              <td colspan="8" style="padding:20px;text-align:center;color:var(--muted);font-style:italic;">
+                <i class="fa fa-spinner fa-spin" style="margin-right:8px;"></i>
+                Click to load ledger entries...
+              </td>
+            </tr>
+          </tbody>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Grand Total ───────────────────────────────────────────────────────────── -->
+<div class="grand-total">
+  <h3><i class="fa fa-calculator" style="margin-right:10px;"></i>Grand Total — All Products</h3>
+  <div class="grand-total-numbers">
+    <div class="grand-num">
+      <div class="label">Opening Balance</div>
+      <div class="value">{{ grand_opening|floatformat:2|intcomma }}</div>
     </div>
-
-    <!-- Ledger Table -->
-    <div class="product-body">
-      <table class="ledger-table">
-        <thead>
-          <tr>
-            <th>Type</th>
-            <th>Date</th>
-            <th>Invoice / Ref No</th>
-            <th>Store</th>
-            <th>Product Name</th>
-            <th>Description</th>
-            <th class="right">Stock In</th>
-            <th class="right">Stock Out</th>
-            <th class="right">Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-
-          <!-- Opening Balance Row -->
-          <tr class="row-opening">
-            <td colspan="6" style="font-style:italic;">
-              <i class="fa fa-clock" style="margin-right:6px;opacity:.6;"></i>
-              Opening Balance (brought forward as of {% if date_from %}{{ date_from }}{% else %}all time{% endif %})
-            </td>
-            <td class="right num"></td>
-            <td class="right num"></td>
-            <td class="right num num-bal">{{ item.opening|floatformat:-2|intcomma  }}</td>
-          </tr>
-
-          <!-- Ledger Rows -->
-          {% for row in item.rows %}
-          <tr>
-            <td>
-              {% if row.type == "Purchase" %}
-                <span class="type-badge type-purchase"><i class="fa fa-truck-loading"></i> Purchase</span>
-              {% elif row.type == "Sale" %}
-                <span class="type-badge type-sale"><i class="fa fa-shopping-cart"></i> Sale</span>
-              {% elif row.type == "Sale Return" %}
-                <span class="type-badge type-sale-return"><i class="fa fa-undo"></i> Sale Return</span>
-              {% elif row.type == "Purchase Return" %}
-                <span class="type-badge type-purchase-return"><i class="fa fa-undo"></i> Purch. Return</span>
-              {% elif row.type == "POS Sale" %}
-                <span class="type-badge type-pos"><i class="fa fa-cash-register"></i> POS</span>
-              {% elif row.type == "Adjustment" %}
-                <span class="type-badge type-adjustment"><i class="fa fa-sliders-h"></i> Adjust</span>
-              {% elif row.type == "Depart Challan" %}
-              <span class="type-badge type-adjustment"><i class="fa fa-sliders-h"></i> Challan</span>
-              {% else %}
-                <span class="type-badge type-adjustment">{{ row.type }}</span>
-              {% endif %}
-            </td>
-            <td style="white-space:nowrap;color:var(--muted);font-size:.82rem;">
-              <i class="fa fa-calendar-day" style="margin-right:4px;opacity:.5;"></i>
-              {% if row.date %}{{ row.date|date:"d M Y" }}{% else %}—{% endif %}
-            </td>
-            <td>
-              {% if row.ref_url %}
-                <a href="{{ row.ref_url }}" target="_blank" class="inv-link">
-                  {{ row.ref_no }}<i class="fa fa-external-link-alt"></i>
-                </a>
-              {% elif row.ref_no and row.ref_no != "—" %}
-                <span class="inv-ref">{{ row.ref_no }}</span>
-              {% else %}
-                <span style="color:var(--border);">—</span>
-              {% endif %}
-            </td>
-            <td style="font-size:.82rem;">{{ row.store }}</td>
-            <td style="font-size:.82rem;">{{ item.product.item_name }}</td>
-            <td style="font-size:.8rem;color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
-                title="{{ row.description }}">
-              {{ row.description|default:"—" }}
-            </td>
-            <td class="right num {% if row.stock_in %}num-in{% else %}num-zero{% endif %}">
-              {% if row.stock_in %}{{ row.stock_in|floatformat:-3|intcomma  }}{% else %}—{% endif %}
-            </td>
-            <td class="right num {% if row.stock_out %}num-out{% else %}num-zero{% endif %}">
-              {% if row.stock_out %}{{ row.stock_out|floatformat:-3|intcomma  }}{% else %}—{% endif %}
-            </td>
-            <td class="right num num-bal">{{ row.balance|floatformat:-3|intcomma  }}</td>
-          </tr>
-          {% endfor %}
-
-          <!-- Product Total Row -->
-          <tr class="row-total">
-            <td colspan="6" style="font-weight:700;font-size:.85rem;">
-              <i class="fa fa-sigma" style="margin-right:6px;opacity:.7;"></i>
-              Total — {{ item.product.item_name }}
-            </td>
-            <td class="right num">{{ item.total_in|floatformat:-3|intcomma  }}</td>
-            <td class="right num">{{ item.total_out|floatformat:-3|intcomma  }}</td>
-            <td class="right num" style="font-size:.92rem;">{{ item.closing|floatformat:-3|intcomma  }}</td>
-          </tr>
-
-        </tbody>
-      </table>
+    <div class="grand-num in">
+      <div class="label">Total Stock In</div>
+      <div class="value">{{ grand_in|floatformat:2|intcomma }}</div>
+    </div>
+    <div class="grand-num out">
+      <div class="label">Total Stock Out</div>
+      <div class="value">{{ grand_out|floatformat:2|intcomma }}</div>
+    </div>
+    <div class="grand-num close">
+      <div class="label">Grand Closing Balance</div>
+      <div class="value">{{ grand_closing|floatformat:2|intcomma }}</div>
     </div>
   </div>
-  {% endfor %}
+</div>
 
-  <!-- ── Grand Total ─────────────────────────────────────────────────────────── -->
-  <div class="grand-total">
-    <h3><i class="fa fa-calculator" style="margin-right:10px;"></i>Grand Total — All Products</h3>
-    <div class="grand-total-numbers">
-      <div class="grand-num">
-        <div class="label">Opening Balance</div>
-        <div class="value">{{ grand_opening|floatformat:-3|intcomma  }}</div>
-      </div>
-      <div class="grand-num in">
-        <div class="label">Total Stock In</div>
-        <div class="value">{{ grand_in|floatformat:-3|intcomma  }}</div>
-      </div>
-      <div class="grand-num out">
-        <div class="label">Total Stock Out</div>
-        <div class="value">{{ grand_out|floatformat:-3|intcomma  }}</div>
-      </div>
-      <div class="grand-num close">
-        <div class="label">Grand Closing Balance</div>
-        <div class="value">{{ grand_closing|floatformat:-3|intcomma  }}</div>
-      </div>
-    </div>
+<!-- ── Pagination ─────────────────────────────────────────────────────────────── -->
+<div class="pagination-wrap no-print">
+  <div class="pagination-info">
+    Showing {{ page_obj.start_index }} - {{ page_obj.end_index }} of {{ page_obj.paginator.count }} products
   </div>
+  <ul class="pagination">
+    {% if page_obj.has_previous %}
+      <li><a href="?{{ request.GET.urlencode }}&page={{ page_obj.previous_page_number }}">&laquo; Previous</a></li>
+    {% else %}
+      <li class="disabled"><span>&laquo; Previous</span></li>
+    {% endif %}
 
-{% else %}
-  <div class="empty-state">
-    <i class="fa fa-box-open"></i>
-    <h3>No stock ledger entries found</h3>
-    <p>Try adjusting your filters or date range.</p>
-  </div>
+    {% for num in page_obj.paginator.page_range %}
+      {% if page_obj.number == num %}
+        <li class="active"><span>{{ num }}</span></li>
+      {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+        <li><a href="?{{ request.GET.urlencode }}&page={{ num }}">{{ num }}</a></li>
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+      <li><a href="?{{ request.GET.urlencode }}&page={{ page_obj.next_page_number }}">Next &raquo;</a></li>
+    {% else %}
+      <li class="disabled"><span>Next &raquo;</span></li>
+    {% endif %}
+  </ul>
+</div>
 {% endif %}
 
 <p style="text-align:center;color:var(--muted);font-size:.73rem;margin-top:28px;" class="no-print">
@@ -723,21 +824,14 @@
 
 </div><!-- /page-wrap -->
 
-
-
-  <script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-
+<script src="https://code.jquery.com/jquery-3.7.1.js" integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 <script>
-
-$("select").select2({
-
+$(document).ready(function() {
+  $("select").select2();
 });
 
-</script>
-
-<script>
 // ── Filter panel toggle ───────────────────────────────────────────────────────
 function toggleFilters() {
   const body    = document.getElementById('filterBody');
@@ -747,42 +841,206 @@ function toggleFilters() {
     ? 'fa fa-chevron-down' : 'fa fa-chevron-up';
 }
 
-// ── Individual product section toggle ────────────────────────────────────────
-function toggleSection(headerEl) {
-  const section = headerEl.closest('[data-section]');
-  const body    = section.querySelector('.product-body');
-  const chevron = headerEl.querySelector('.fa-chevron-up, .fa-chevron-down');
-  const isOpen  = !body.classList.contains('collapsed');
-  body.style.display = isOpen ? 'none' : '';
-  body.classList.toggle('collapsed', isOpen);
-  if (chevron) chevron.className = isOpen
-    ? 'fa fa-chevron-down' : 'fa fa-chevron-up';
+// ── AJAX: Toggle individual product section ──────────────────────────────────
+function toggleProductRows(productId) {
+  const detailRows = document.getElementById('detailRows_' + productId);
+  const toggleIcon = document.getElementById('toggleIcon_' + productId);
+  
+  // If already loaded or loading, just toggle visibility
+  if (detailRows.dataset.loaded === 'true') {
+    detailRows.classList.toggle('collapsed');
+    toggleIcon.classList.toggle('collapsed');
+    toggleIcon.textContent = detailRows.classList.contains('collapsed') ? '▶' : '▼';
+    return;
+  }
+  
+  // If currently loading, don't do anything
+  if (detailRows.dataset.loading === 'true') {
+    return;
+  }
+  
+  // Mark as loading and show spinner
+  detailRows.dataset.loading = 'true';
+  toggleIcon.textContent = '⏳';
+  toggleIcon.classList.add('loading');
+  
+  // Show loading message
+  const placeholder = detailRows.querySelector('.loading-placeholder');
+  if (placeholder) {
+    placeholder.innerHTML = '<td colspan="8" style="padding:20px;text-align:center;color:var(--muted);font-style:italic;"><i class="fa fa-spinner fa-spin" style="margin-right:8px;"></i> Loading ledger entries...</td>';
+  }
+  
+  // Expand the section
+  detailRows.classList.remove('collapsed');
+  toggleIcon.classList.remove('collapsed');
+  
+  // ── AJAX Call ──────────────────────────────────────────────────────────────
+  const url = "{% url 'stock_ledger_ajax' %}";
+  const params = new URLSearchParams({
+    product_id: productId,
+    date_from: "{{ date_from }}",
+    date_to: "{{ date_to }}",
+    store_id: "{{ selected_store|default:'' }}"
+  });
+  
+  fetch(`${url}?${params.toString()}`)
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        // Build the HTML for rows
+        let html = '';
+        
+        // Opening balance row
+        html += `
+          <tr class="row-opening">
+            <td colspan="7" style="padding-left:20px;">
+              <i class="fa fa-clock" style="margin-right:6px;opacity:.6;"></i>
+              Opening Balance (brought forward as of {{ date_from }})
+            </td>
+            <td class="right num num-bal">${formatNumber(data.opening)}</td>
+          </tr>
+        `;
+        
+        // Ledger rows
+        data.rows.forEach(row => {
+          html += `
+            <tr>
+              <td style="font-size:.82rem;padding-left:20px;color:var(--muted);">${escapeHtml(data.product_name)}</td>
+              <td>${row.type_badge}</td>
+              <td style="white-space:nowrap;color:var(--muted);font-size:.82rem;">
+                <i class="fa fa-calendar-day" style="margin-right:4px;opacity:.5;"></i>
+                ${row.date || '—'}
+              </td>
+              <td>${row.ref_url ? `<a href="${row.ref_url}" target="_blank" class="inv-link">${escapeHtml(row.ref_no)}<i class="fa fa-external-link-alt"></i></a>` : 
+                  (row.ref_no && row.ref_no !== '—' ? `<span class="inv-ref">${escapeHtml(row.ref_no)}</span>` : 
+                  '<span style="color:var(--border);">—</span>')}</td>
+              <td style="font-size:.82rem;">${escapeHtml(row.store)}</td>
+              <td class="right num ${row.stock_in > 0 ? 'num-in' : 'num-zero'}">${row.stock_in > 0 ? formatNumber(row.stock_in) : '—'}</td>
+              <td class="right num ${row.stock_out > 0 ? 'num-out' : 'num-zero'}">${row.stock_out > 0 ? formatNumber(row.stock_out) : '—'}</td>
+              <td class="right num num-bal">${formatNumber(row.balance)}</td>
+            </tr>
+          `;
+        });
+        
+        // Product total row
+        html += `
+          <tr class="row-total">
+            <td colspan="5" style="font-weight:700;font-size:.85rem;padding-left:20px;">
+              <i class="fa fa-sigma" style="margin-right:6px;opacity:.7;"></i>
+              Total — ${escapeHtml(data.product_name)}
+            </td>
+            <td class="right num">${formatNumber(data.total_in)}</td>
+            <td class="right num">${formatNumber(data.total_out)}</td>
+            <td class="right num" style="font-size:.92rem;">${formatNumber(data.closing)}</td>
+          </tr>
+        `;
+        
+        // Replace content
+        detailRows.innerHTML = html;
+        detailRows.dataset.loaded = 'true';
+        detailRows.dataset.loading = 'false';
+        toggleIcon.textContent = '▼';
+        toggleIcon.classList.remove('loading');
+        
+        // Update the product summary stats with actual row count
+        const headerRow = document.querySelector(`.row-product-header[data-product="${productId}"]`);
+        if (headerRow) {
+          const statCount = headerRow.querySelector('.stat-count');
+          if (statCount) {
+            statCount.innerHTML = `<i class="fa fa-list-ul"></i> ${data.row_count} entries`;
+          }
+        }
+      } else {
+        throw new Error(data.error || 'Failed to load data');
+      }
+    })
+    .catch(error => {
+      console.error('Error loading ledger:', error);
+      detailRows.innerHTML = `
+        <tr>
+          <td colspan="8" class="ajax-error">
+            <i class="fa fa-exclamation-triangle" style="margin-right:8px;"></i>
+            Error loading ledger entries. Please try again.
+          </td>
+        </tr>
+      `;
+      detailRows.dataset.loading = 'false';
+      toggleIcon.textContent = '▶';
+      toggleIcon.classList.remove('loading');
+      toggleIcon.classList.add('collapsed');
+      detailRows.classList.add('collapsed');
+    });
 }
 
 // ── Toggle all sections ───────────────────────────────────────────────────────
-let allCollapsed = false;
+let allCollapsed = true; // Start collapsed
+
 function toggleAllSections() {
-  const btn      = document.getElementById('btnToggleAll');
-  const sections = document.querySelectorAll('[data-section]');
+  const btn = document.getElementById('btnToggleAll');
+  const detailRows = document.querySelectorAll('.product-detail-rows');
+  const toggleIcons = document.querySelectorAll('.toggle-icon');
+  
   allCollapsed = !allCollapsed;
-  sections.forEach(sec => {
-    const body    = sec.querySelector('.product-body');
-    const chevron = sec.querySelector('.fa-chevron-up, .fa-chevron-down');
-    body.style.display = allCollapsed ? 'none' : '';
-    body.classList.toggle('collapsed', allCollapsed);
-    if (chevron) chevron.className = allCollapsed
-      ? 'fa fa-chevron-down' : 'fa fa-chevron-up';
-  });
-  btn.innerHTML = allCollapsed
-    ? '<i class="fa fa-expand-alt"></i><span>Expand All</span>'
-    : '<i class="fa fa-compress-alt"></i><span>Collapse All</span>';
+  
+  if (allCollapsed) {
+    // Collapse all
+    detailRows.forEach(row => {
+      row.classList.add('collapsed');
+    });
+    toggleIcons.forEach(icon => {
+      icon.textContent = '▶';
+      icon.classList.add('collapsed');
+    });
+    btn.innerHTML = '<i class="fa fa-expand-alt"></i><span>Expand All</span>';
+  } else {
+    // Expand all - load data for each
+    detailRows.forEach((row, index) => {
+      const productId = row.id.replace('detailRows_', '');
+      // If not loaded, load it
+      if (row.dataset.loaded !== 'true') {
+        toggleProductRows(productId);
+      } else {
+        row.classList.remove('collapsed');
+        const icon = document.getElementById('toggleIcon_' + productId);
+        if (icon) {
+          icon.textContent = '▼';
+          icon.classList.remove('collapsed');
+        }
+      }
+    });
+    btn.innerHTML = '<i class="fa fa-compress-alt"></i><span>Collapse All</span>';
+  }
 }
 
-// ── Excel / PDF export: pass current filters ──────────────────────────────────
-document.getElementById('btnExcel').href =
-  '/api/reports/stock-ledger/export/excel/?' + window.location.search.substring(1);
-document.getElementById('btnPdf').href =
-  '/api/reports/stock-ledger/export/pdf/?'  + window.location.search.substring(1);
+// ── Utility: Format numbers ─────────────────────────────────────────────────
+function formatNumber(num) {
+  if (num === undefined || num === null) return '0';
+  return parseFloat(num).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+// ── Utility: Escape HTML ──────────────────────────────────────────────────
+function escapeHtml(text) {
+  if (!text) return '';
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// ── Show loading indicator ───────────────────────────────────────────────────
+function showLoading() {
+  document.getElementById('loadingIndicator').style.display = 'block';
+}
+
+// ── Hide loading on page load ────────────────────────────────────────────────
+window.onload = function() {
+  document.getElementById('loadingIndicator').style.display = 'none';
+}
+
+// ── Preserve collapsed state ─────────────────────────────────────────────────
+// All sections start collapsed by default (class="collapsed" on detail rows)
 </script>
 
 </body>

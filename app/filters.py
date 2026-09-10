@@ -5,8 +5,8 @@ from .models import *
 
 
 class JeReportFilter(django_filters.FilterSet):
-    from_date = DateFilter(field_name="created_at" , lookup_expr="gte")
-    to_date = DateFilter(field_name="created_at" , lookup_expr="lte")
+    from_date = DateFilter(field_name="created_at__date" , lookup_expr="gte")
+    to_date = DateFilter(field_name="created_at__date" , lookup_expr="lte")
     class Meta:
         model = JournalEntry
         fields = ['branche' , 'voucher_type' , 'voucher_id' , 'description']

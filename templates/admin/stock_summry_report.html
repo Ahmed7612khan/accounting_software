@@ -185,7 +185,18 @@
                                 <span class="visually-hidden">Loading...</span>
                             </div>
                         </div>
-                        <div id="accountsTree" class="p-3" style="min-height: 600px; overflow: scroll;"></div>
+                        <div id="accountsTree" class="p-3" style="min-height: 600px; overflow: scroll;">
+
+                            <div class="width_box">
+                                <p style="text-align: center;
+                                font-size: 16px;
+                                color: #252525;
+                                font-family: sans-serif;
+                                margin-top: 20px;"> No Records Found <br> <small>Select Date Filter to View Records</small> </p>
+                                
+                            </div>
+
+                        </div>
                         <div class="tree-totals">
                             <div id="summry_total_row">
 
@@ -528,7 +539,7 @@
             }
             
             // Initialize tree on page load
-            initTree();
+            // initTree();
         });
     </script>
 
