@@ -23,8 +23,8 @@ urlpatterns = [
     # path('jet/dashboard/', include('jet.dashboard.urls', 'jet-dashboard')),
     # path('', admin.site.urls),
     path(f'backup/', include('dbbackup_ui.urls')),
+    path('api/', include('app.urls')),
     path('', custom_admin_site.urls),
     
-    path('api/', include('app.urls')),
 
 ]+ static (settings.MEDIA_URL , document_root=settings.MEDIA_ROOT)
