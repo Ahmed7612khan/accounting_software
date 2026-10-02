@@ -1,7 +1,10 @@
 from django.shortcuts import render 
 
 from django.http import HttpResponse , JsonResponse
+from decimal import Decimal, InvalidOperation
+
 from rest_framework.response import Response 
+from django.http import HttpRequest , Http404
 from django.shortcuts import redirect , render
 from rest_framework import status , generics
 from rest_framework.views import APIView
@@ -10091,4 +10094,486 @@ def pos_session_details_api(request):
             'total_expense': str(total_expense),
             'net': str(net_total),
         }
+    })
+
+
+
+
+
+
+# ------------------------------------------------------------
+# 1. AJAX picker endpoint
+# ------------------------------------------------------------
+@login_required
+def stock_transfer_picker_api(request):
+    """
+    Returns a paginated list of Active products (visible to the user)
+    along with their current stock at the given store.
+
+    Query params:
+        store_id   : CompanyUnits id (required)
+        q          : search term (matches item_name OR Code)
+        page       : 1-based page number (default 1)
+        page_size  : items per page (default 100, max 200)
+    """
+    if request.headers.get('X-Requested-With') != 'XMLHttpRequest':
+        return JsonResponse(
+            {'success': False, 'error': 'Invalid request'}, status=400
+        )
+
+    store_id = request.GET.get('store_id')
+    query = (request.GET.get('q') or '').strip()
+
+    try:
+        page = max(1, int(request.GET.get('page', 1)))
+    except (TypeError, ValueError):
+        page = 1
+
+    try:
+        page_size = int(request.GET.get('page_size', 100))
+    except (TypeError, ValueError):
+        page_size = 100
+    page_size = min(200, max(10, page_size))
+
+    if not store_id:
+        return JsonResponse(
+            {'success': False, 'error': 'store_id required'}, status=400
+        )
+
+    store = data_filter_user_wise(request, CompanyUnits, id=store_id).first()
+    if not store:
+        return JsonResponse(
+            {'success': False, 'error': 'Invalid or unauthorized store'},
+            status=404
+        )
+
+    # Base queryset: user-visible, Active products
+    qs = data_filter_user_wise(request, ProductMaster).filter(status='Active')
+
+    if query:
+        qs = qs.filter(
+            Q(item_name__icontains=query) | Q(Code__icontains=query)
+        )
+
+    qs = qs.order_by('item_name')
+
+    paginator = Paginator(qs, page_size)
+    try:
+        page_obj = paginator.page(page)
+    except EmptyPage:
+        page_obj = paginator.page(paginator.num_pages if paginator.num_pages else 1)
+
+    results = []
+    for product in page_obj.object_list:
+        try:
+            current_stock = item_store_wise_current_stock(
+                request, product, store_filter=store.id
+            )
+        except Exception:
+            current_stock = 0
+
+        results.append({
+            'id':        product.id,
+            'code':      product.Code or '',
+            'name':      product.item_name or '',
+            'uom_pri':   product.pri_uom.unit_value if product.pri_uom else '',
+            'uom_sec':   product.sec_uom.unit_value if product.sec_uom else '',
+            'available': float(current_stock or 0),
+        })
+
+    return JsonResponse({
+        'success':     True,
+        'results':     results,
+        'total_count': paginator.count,
+        'page':        page_obj.number,
+        'num_pages':   paginator.num_pages,
+    })
+
+
+# ------------------------------------------------------------
+# 2. ADD
+# ------------------------------------------------------------
+@login_required
+def stock_transfer_add(request):
+    """
+    Handles:
+      - GET  : (normally admin renders the add form; this is a safe redirect)
+      - POST : create StockTransfer + line items + ledger sync
+
+    POST fields (parallel arrays, one entry per selected row):
+        store_from, store_to, date, comment, attachment
+        product[], qty_pri[], qty_sec[], description[]
+    """
+    if request.method != 'POST':
+        # Normally the admin's add_view renders the form template.
+        # If someone hits this URL directly with GET, just send them back.
+        return redirect('/app/stocktransfer/add/')
+
+    # ---------- 0. Employee / branch ----------
+    try:
+        emp = Employee.objects.get(user=request.user, status='Active')
+    except Employee.DoesNotExist:
+        messages.error(request, "Employee profile not found or inactive.")
+        return redirect('/app/stocktransfer/add/')
+
+    # ---------- 1. Read + validate header ----------
+    store_from_id = request.POST.get('store_from')
+    store_to_id   = request.POST.get('store_to')
+    date_value    = request.POST.get('date')
+    comment       = (request.POST.get('comment') or '').strip()
+
+    if not store_from_id or not store_to_id:
+        messages.error(request, "From-Store and To-Store are required.")
+        return redirect('/app/stocktransfer/add/')
+
+    if store_from_id == store_to_id:
+        messages.error(request, "From-Store and To-Store must be different.")
+        return redirect('/app/stocktransfer/add/')
+
+    store_from = data_filter_user_wise(
+        request, CompanyUnits, id=store_from_id
+    ).first()
+    store_to = data_filter_user_wise(
+        request, CompanyUnits, id=store_to_id
+    ).first()
+
+    if not store_from or not store_to:
+        messages.error(request, "Invalid or unauthorized store selected.")
+        return redirect('/app/stocktransfer/add/')
+
+    # ---------- 2. Read line items ----------
+    products     = request.POST.getlist('product')
+    qty_pris     = request.POST.getlist('qty_pri')
+    qty_secs     = request.POST.getlist('qty_sec')
+    descriptions = request.POST.getlist('description')
+
+    if not products:
+        messages.error(request, "Please select at least one item to transfer.")
+        return redirect('/app/stocktransfer/add/')
+
+    # Pre-validate so we don't create a half-broken voucher
+    prepared = []          # list of dicts ready to save
+    errors   = []
+    seen_ids = set()
+
+    for idx, prod_id in enumerate(products):
+        if not prod_id:
+            continue
+
+        if prod_id in seen_ids:
+            continue   # ignore accidental duplicates
+        seen_ids.add(prod_id)
+
+        product = data_filter_user_wise(
+            request, ProductMaster, id=prod_id
+        ).first()
+        if not product:
+            errors.append(f"[{prod_id}] product not found / not authorized")
+            continue
+
+        # qty_pri
+        try:
+            qty_pri = Decimal((qty_pris[idx] if idx < len(qty_pris) else '0') or '0')
+        except (InvalidOperation, ValueError):
+            qty_pri = Decimal('0')
+
+        if qty_pri <= 0:
+            errors.append(f"{product.item_name}: qty_pri must be > 0")
+            continue
+
+        # qty_sec (optional)
+        try:
+            qty_sec = Decimal((qty_secs[idx] if idx < len(qty_secs) else '0') or '0')
+        except (InvalidOperation, ValueError):
+            qty_sec = Decimal('0')
+
+        # stock check at From-Store
+        try:
+            available = Decimal(str(
+                item_store_wise_current_stock(
+                    request, product, store_filter=store_from.id
+                ) or 0
+            ))
+        except Exception:
+            available = Decimal('0')
+
+        if qty_pri > available:
+            errors.append(
+                f"{product.item_name}: requested {qty_pri}, "
+                f"available {available}"
+            )
+            continue
+
+        desc = ''
+        if idx < len(descriptions):
+            desc = (descriptions[idx] or '').strip()
+
+        prepared.append({
+            'product':     product,
+            'qty_pri':     qty_pri,
+            'qty_sec':     qty_sec,
+            'description': desc,
+        })
+
+    if not prepared:
+        messages.error(
+            request,
+            "No valid items to transfer. " + ("; ".join(errors) if errors else "")
+        )
+        return redirect('/app/stocktransfer/add/')
+
+    # ---------- 3. Create the header ----------
+    transfer = StockTransfer.objects.create(
+        user=request.user,
+        branche=emp.branche,
+        Store_from=store_from,
+        Store_to=store_to,
+        date=date_value or timezone.now().date(),
+        comment=comment,
+        Attachment=request.FILES.get('attachment'),
+    )
+
+    # ---------- 4. Create line items (each save() syncs StockLadger) ----------
+    for row in prepared:
+        StockTransferLineItem.objects.create(
+            user=request.user,
+            branche=emp.branche,
+            transfer=transfer,
+            product=row['product'],
+            product_description=row['description'],
+            quantity_pri=row['qty_pri'],
+            UOM_pri=row['product'].pri_uom,
+            quantity_sec=row['qty_sec'],
+            UOM_sec=row['product'].sec_uom,
+        )
+
+    # ---------- 5. Surface any partial warnings ----------
+    if errors:
+        messages.warning(
+            request,
+            "Some items were skipped: " + "; ".join(errors)
+        )
+
+    messages.success(
+        request,
+        f"Stock Transfer {transfer.Voucher_Code} created successfully."
+    )
+
+    # ---------- 6. Redirect based on submit button ----------
+    if '_save_print' in request.POST:
+        return redirect(f'/api/stock_transfer_print/{transfer.id}/')
+    if '_addanother' in request.POST:
+        return redirect('/app/stocktransfer/add/')
+    if '_continue' in request.POST:
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+    return redirect('/app/stocktransfer/')
+
+
+# ------------------------------------------------------------
+# 3. UPDATE
+# ------------------------------------------------------------
+@login_required
+def stock_transfer_update(request, pk):
+    """
+    Replace header + line items, rebuild the StockLadger rows.
+    """
+    transfer = data_filter_user_wise(request, StockTransfer, id=pk).first()
+    if not transfer:
+        raise Http404
+
+    if request.method != 'POST':
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+
+    # ---------- 0. Employee / branch ----------
+    try:
+        emp = Employee.objects.get(user=request.user, status='Active')
+    except Employee.DoesNotExist:
+        messages.error(request, "Employee profile not found.")
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+
+    # ---------- 1. Header ----------
+    store_from_id = request.POST.get('store_from')
+    store_to_id   = request.POST.get('store_to')
+
+    if not store_from_id or not store_to_id:
+        messages.error(request, "From-Store and To-Store are required.")
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+
+    if store_from_id == store_to_id:
+        messages.error(request, "From-Store and To-Store must be different.")
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+
+    store_from = data_filter_user_wise(
+        request, CompanyUnits, id=store_from_id
+    ).first()
+    store_to = data_filter_user_wise(
+        request, CompanyUnits, id=store_to_id
+    ).first()
+
+    if not store_from or not store_to:
+        messages.error(request, "Invalid store selected.")
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+
+    # ---------- 2. Line items ----------
+    products     = request.POST.getlist('product')
+    qty_pris     = request.POST.getlist('qty_pri')
+    qty_secs     = request.POST.getlist('qty_sec')
+    descriptions = request.POST.getlist('description')
+
+    if not products:
+        messages.error(request, "Please select at least one item.")
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+
+    prepared = []
+    errors   = []
+    seen_ids = set()
+
+    for idx, prod_id in enumerate(products):
+        if not prod_id or prod_id in seen_ids:
+            continue
+        seen_ids.add(prod_id)
+
+        product = data_filter_user_wise(
+            request, ProductMaster, id=prod_id
+        ).first()
+        if not product:
+            errors.append(f"[{prod_id}] product not found")
+            continue
+
+        try:
+            qty_pri = Decimal((qty_pris[idx] if idx < len(qty_pris) else '0') or '0')
+        except (InvalidOperation, ValueError):
+            qty_pri = Decimal('0')
+        if qty_pri <= 0:
+            errors.append(f"{product.item_name}: qty_pri must be > 0")
+            continue
+
+        try:
+            qty_sec = Decimal((qty_secs[idx] if idx < len(qty_secs) else '0') or '0')
+        except (InvalidOperation, ValueError):
+            qty_sec = Decimal('0')
+
+        # We'll check stock AFTER removing the old ledger entries so the
+        # user isn't blocked by their own previous transfer.
+        desc = (descriptions[idx] if idx < len(descriptions) else '') or ''
+
+        prepared.append({
+            'product':     product,
+            'qty_pri':     qty_pri,
+            'qty_sec':     qty_sec,
+            'description': desc.strip(),
+        })
+
+    if not prepared:
+        messages.error(
+            request,
+            "No valid items. " + ("; ".join(errors) if errors else "")
+        )
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+
+    # ---------- 3. Delete old line items + their ledger rows ----------
+    old_line_ids = list(transfer.line_items.values_list('id', flat=True))
+    if old_line_ids:
+        ct = ContentType.objects.get_for_model(StockTransferLineItem)
+        StockLadger.objects.filter(
+            voucher_type=ct,
+            voucher_id__in=old_line_ids
+        ).delete()
+        transfer.line_items.all().delete()
+
+    # ---------- 4. Update header ----------
+    transfer.Store_from = store_from
+    transfer.Store_to   = store_to
+    transfer.date       = request.POST.get('date') or transfer.date
+    transfer.comment    = (request.POST.get('comment') or '').strip()
+    if request.FILES.get('attachment'):
+        transfer.Attachment = request.FILES['attachment']
+    transfer.save()
+
+    # ---------- 5. Stock check now that old rows are gone ----------
+    final_rows = []
+    for row in prepared:
+        try:
+            available = Decimal(str(
+                item_store_wise_current_stock(
+                    request, row['product'], store_filter=store_from.id
+                ) or 0
+            ))
+        except Exception:
+            available = Decimal('0')
+
+        if row['qty_pri'] > available:
+            errors.append(
+                f"{row['product'].item_name}: requested {row['qty_pri']}, "
+                f"available {available}"
+            )
+            continue
+        final_rows.append(row)
+
+    # ---------- 6. Recreate line items ----------
+    for row in final_rows:
+        StockTransferLineItem.objects.create(
+            user=request.user,
+            branche=emp.branche,
+            transfer=transfer,
+            product=row['product'],
+            product_description=row['description'],
+            quantity_pri=row['qty_pri'],
+            UOM_pri=row['product'].pri_uom,
+            quantity_sec=row['qty_sec'],
+            UOM_sec=row['product'].sec_uom,
+        )
+
+    if errors:
+        messages.warning(request, "Some items skipped: " + "; ".join(errors))
+    else:
+        messages.success(request, "Stock Transfer updated successfully.")
+
+    if '_save_print' in request.POST:
+        return redirect(f'/api/stock_transfer_print/{transfer.id}/')
+    if '_addanother' in request.POST:
+        return redirect('/app/stocktransfer/add/')
+    if '_continue' in request.POST:
+        return redirect(f'/app/stocktransfer/{transfer.id}/change/')
+    return redirect('/app/stocktransfer/')
+
+
+# ------------------------------------------------------------
+# 4. DELETE
+# ------------------------------------------------------------
+@login_required
+def stock_transfer_delete(request, pk):
+    transfer = data_filter_user_wise(request, StockTransfer, id=pk).first()
+    if not transfer:
+        raise Http404
+
+    line_ids = list(transfer.line_items.values_list('id', flat=True))
+    if line_ids:
+        ct = ContentType.objects.get_for_model(StockTransferLineItem)
+        StockLadger.objects.filter(
+            voucher_type=ct,
+            voucher_id__in=line_ids
+        ).delete()
+
+    code = transfer.Voucher_Code
+    transfer.delete()
+
+    messages.success(request, f"Stock Transfer {code} deleted.")
+    return redirect('/app/stocktransfer/')
+
+
+# ------------------------------------------------------------
+# 5. PRINT
+# ------------------------------------------------------------
+@login_required
+def stock_transfer_print(request, pk):
+    transfer = data_filter_user_wise(request, StockTransfer, id=pk).first()
+    if not transfer:
+        raise Http404
+
+    return render(request, 'admin/stock_transfer_print.html', {
+        'transfer': transfer,
+        'items':    transfer.line_items.select_related(
+            'product', 'UOM_pri', 'UOM_sec'
+        ).all(),
     })

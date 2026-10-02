@@ -1,0 +1,341 @@
+{% extends "admin/base_site.html" %}
+{% load static humanize %}
+{% block content_title %}<h1>Update Stock Transfer</h1>{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'app/css/stock_transfer.css' %}">
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<style>
+
+    
+:root {
+  /* Fallback theme values – overridden inline in the template */
+  --st-primary: {{web_color}};
+
+  --st-text-on-primary: {{text_color}};
+  --st-primary-dark: {{web_color}}{{hls}};
+  
+
+}
+ 
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container stock_transfer_container">
+
+  <div class="voucher_header">
+    <h2><i class="fa fa-exchange"></i>Update Stock Transfer</h2>
+    <div class="badge">{{ transfer.Voucher_Code }}</div>
+  </div>
+
+  <form action="/api/stock_transfer_update/{{ transfer.id }}/"
+        method="post" enctype="multipart/form-data" id="stock_transfer_form">
+    {% csrf_token %}
+
+    <div class="transfer_meta">
+      <div class="meta_box">
+        <label>Voucher Code</label>
+        <input type="text" name="voucher_code" value="{{ transfer.Voucher_Code }}" readonly>
+
+        <label>Date</label>
+        <input type="date" name="date"
+               value="{{ transfer.date|date:'Y-m-d' }}" required>
+
+        <label>Reference / Comment</label>
+        <input type="text" name="comment"
+               value="{{ transfer.comment|default:'' }}"
+               placeholder="Optional reference">
+
+        <label>Attachment</label>
+        <input type="file" name="attachment" accept="image/*">
+   
+        {% if transfer.Attachment %}
+        <div class="attachment_preview">
+          <small>Current attachment:</small><br>
+          <a href="{{ transfer.Attachment.url }}" target="_blank">
+            <img src="{{ transfer.Attachment.url }}" alt="attachment">
+          </a>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="meta_box">
+        <label>Store (From)</label>
+        <select name="store_from" id="store_from" required>
+          <option value="">---------</option>
+          {% for s in all_stores %}
+          <option value="{{ s.id }}"
+            {% if transfer.Store_from_id == s.id %}selected{% endif %}>
+            {{ s.unit_name }} | {{ s.id }}
+          </option>
+          {% endfor %}
+        </select>
+
+        <label>Store (To)</label>
+        <select name="store_to" id="store_to" required>
+          <option value="">---------</option>
+          {% for s in all_stores %}
+          <option value="{{ s.id }}"
+            {% if transfer.Store_to_id == s.id %}selected{% endif %}>
+            {{ s.unit_name }} | {{ s.id }}
+          </option>
+          {% endfor %}
+        </select>
+
+        <div style="margin-top:14px;color:#666;font-size:13px;">
+          <i class="fa fa-info-circle"></i>
+          Stock moves FROM the first store TO the second store.
+          Changing items will re-sync the ledger.
+        </div>
+      </div>
+    </div>
+
+    <h3>Transfer Items</h3>
+    <table class="stock_table" id="items_table">
+      <thead>
+        <tr>
+          <th style="width:40px;">#</th>
+          <th>Product</th>
+          <th style="width:120px;">Qty (Primary)</th>
+          <th style="width:120px;">UOM Pri</th>
+          <th style="width:120px;">Qty (Secondary)</th>
+          <th style="width:120px;">UOM Sec</th>
+          <th>Description</th>
+          <th style="width:50px;">&nbsp;</th>
+        </tr>
+      </thead>
+      <tbody id="items_body">
+        {% for item in line_items %}
+        <tr id="row_{{ forloop.counter }}" data-existing="1">
+          <td class="row_no">{{ forloop.counter }}</td>
+
+          <td>
+            <select name="product" class="product_select"
+                    id="product_{{ forloop.counter }}" required>
+              <option value="{{ item.product.id }}" selected>
+                {{ item.product.item_name }} | {{ item.product.Code }}
+              </option>
+            </select>
+            <div class="stock_avail" id="avail_{{ forloop.counter }}"></div>
+          </td>
+
+          <td>
+            <input type="number" step="any" min="0"
+                   name="qty_pri" id="qty_pri_{{ forloop.counter }}"
+                   value="{{ item.quantity_pri }}" required>
+          </td>
+
+          <td>
+            <input type="text" name="uom_pri"
+                   id="uom_pri_{{ forloop.counter }}"
+                   value="{{ item.UOM_pri.unit_value|default:'' }}" readonly>
+          </td>
+
+          <td>
+            <input type="number" step="any" min="0"
+                   name="qty_sec" id="qty_sec_{{ forloop.counter }}"
+                   value="{{ item.quantity_sec }}">
+          </td>
+
+          <td>
+            <input type="text" name="uom_sec"
+                   id="uom_sec_{{ forloop.counter }}"
+                   value="{{ item.UOM_sec.unit_value|default:'' }}" readonly>
+          </td>
+
+          <td>
+            <input type="text" name="description"
+                   id="desc_{{ forloop.counter }}"
+                   value="{{ item.product_description|default:'' }}">
+          </td>
+
+          <td style="text-align:center;">
+            <span class="remove_row_btn"
+                  onclick="this.closest('tr').remove()">✖</span>
+          </td>
+        </tr>
+        {% empty %}
+        {# no items yet — add one row automatically via JS #}
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <a class="add_row_btn" onclick="addTransferRow()">+ Add Row</a>
+
+    <div class="action_row">
+      <input type="submit" value="Save" name="_save">
+      <input type="submit" value="Save and add another" name="_addanother">
+      <input type="submit" value="Save and continue editing" name="_continue">
+      <input type="submit" value="Save and print" name="_save_print">
+
+      <a href="/app/stocktransfer/" class="cancel_btn">Cancel</a>
+
+      <a href="/api/stock_transfer_delete/{{ transfer.id }}/"
+         class="delete_btn"
+         onclick="return confirm('Delete this stock transfer permanently? Ledger entries will also be removed.');">
+        <i class="fa fa-trash"></i> Delete
+      </a>
+    </div>
+  </form>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+<script>
+let rowCounter = {{ line_items|length }};   // continue numbering from existing rows
+const existingCount = {{ line_items|length }};
+
+/* ---------------- Add Row ---------------- */
+function addTransferRow() {
+  rowCounter++;
+  const row = document.createElement('tr');
+  row.id = `row_${rowCounter}`;
+  row.innerHTML = `
+    <td class="row_no">${rowCounter}</td>
+    <td>
+      <select name="product" class="product_select" id="product_${rowCounter}" required>
+        <option value="">---------</option>
+      </select>
+      <div class="stock_avail" id="avail_${rowCounter}"></div>
+    </td>
+    <td><input type="number" step="any" min="0" name="qty_pri" id="qty_pri_${rowCounter}" value="0" required></td>
+    <td><input type="text" name="uom_pri" id="uom_pri_${rowCounter}" readonly></td>
+    <td><input type="number" step="any" min="0" name="qty_sec" id="qty_sec_${rowCounter}" value="0"></td>
+    <td><input type="text" name="uom_sec" id="uom_sec_${rowCounter}" readonly></td>
+    <td><input type="text" name="description" id="desc_${rowCounter}"></td>
+    <td style="text-align:center;">
+      <span class="remove_row_btn" onclick="this.closest('tr').remove()">✖</span>
+    </td>
+  `;
+  document.getElementById('items_body').appendChild(row);
+
+  // Init select2 immediately if store_from already chosen
+  const storeId = $('#store_from').val();
+  if (storeId) initProductSelect($('#product_' + rowCounter), storeId);
+}
+
+/* ---------------- Renumber rows after remove ---------------- */
+$(document).on('click', '.remove_row_btn', function () {
+  // renumber remaining rows visually
+  setTimeout(() => {
+    $('#items_body tr').each(function (i) {
+      $(this).find('.row_no').text(i + 1);
+    });
+  }, 0);
+});
+
+/* ---------------- Select2 init ---------------- */
+function initProductSelect(selectEl, storeId) {
+  if (selectEl.hasClass('select2-hidden-accessible')) {
+    selectEl.select2('destroy');
+  }
+  selectEl.select2({
+    width: '100%',
+    placeholder: 'Search product',
+    minimumInputLength: 1,
+    ajax: {
+      url: '/api/ajax/get-store-products/',
+      dataType: 'json',
+      delay: 250,
+      data: params => ({
+        store_id: storeId,
+        q: params.term || '',
+        page: params.page || 1
+      }),
+      processResults: data => ({
+        results: data.results || [],
+        pagination: data.pagination || { more: false }
+      })
+    }
+  });
+}
+
+/* ---------------- Load stock + UOM for a product row ---------------- */
+function loadProductMeta(rowId) {
+  const productId = $('#product_' + rowId).val();
+  const storeId = $('#store_from').val();
+  if (!productId || !storeId) return;
+
+  $.ajax({
+    url: '/api/ajax/get-product-stock/',
+    data: { product_id: productId, store_id: storeId },
+    success: function (res) {
+      // Only fill UOM if empty (don't overwrite existing saved values on load)
+      if (!$('#uom_pri_' + rowId).val()) $('#uom_pri_' + rowId).val(res.uom_pri || '');
+      if (!$('#uom_sec_' + rowId).val()) $('#uom_sec_' + rowId).val(res.uom_sec || '');
+
+      const avail = parseFloat(res.current_stock) || 0;
+      // Add back this item's own outgoing qty to show true available
+      const ownQty = parseFloat($('#qty_pri_' + rowId).val()) || 0;
+      const trueAvail = avail + (parseFloat(res.transfer_out_qty || 0));
+
+      const box = $('#avail_' + rowId);
+      box.text('Available: ' + avail);
+      box.toggleClass('err', avail <= 0);
+    }
+  });
+}
+
+/* ---------------- Wire events ---------------- */
+$(document).ready(function () {
+
+  // Init existing product selects
+  $('.product_select').each(function () {
+    const rowId = this.id.replace('product_', '');
+    if ($(this).val()) {
+      // Existing row → fetch stock info
+      loadProductMeta(rowId);
+    }
+    // select2 will be initialized after store_from known
+  });
+
+  // If store_from is set on load → initialize all selects
+  if ($('#store_from').val()) {
+    const storeId = $('#store_from').val();
+    $('.product_select').each(function () {
+      initProductSelect($(this), storeId);
+    });
+  }
+
+  // Store_from changed → re-init all product selects
+  $(document).on('change', '#store_from', function () {
+    const storeId = $(this).val();
+    $('.product_select').each(function () {
+      initProductSelect($(this), storeId);
+      const rowId = this.id.replace('product_', '');
+      if ($(this).val()) loadProductMeta(rowId);
+    });
+  });
+
+  // Product changed → fetch meta
+  $(document).on('change', '.product_select', function () {
+    const rowId = this.id.replace('product_', '');
+    loadProductMeta(rowId);
+  });
+
+  // Qty validation
+  $(document).on('input', 'input[name="qty_pri"]', function () {
+    const rowId = this.id.replace('qty_pri_', '');
+    const qty = parseFloat($(this).val()) || 0;
+    const availText = $('#avail_' + rowId).text().replace('Available: ', '');
+    const avail = parseFloat(availText) || 0;
+    if (qty > avail && avail >= 0) {
+      alert('Transfer qty (' + qty + ') exceeds available stock at From-Store (' + avail + ').');
+      $(this).val(avail);
+    }
+  });
+
+  // Safety: block submit if from == to
+  $('#stock_transfer_form').on('submit', function (e) {
+    if ($('#store_from').val() === $('#store_to').val()) {
+      e.preventDefault();
+      alert('From-Store and To-Store must be different.');
+    }
+  });
+});
+</script>
+
+{% endblock %}

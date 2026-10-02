@@ -1,0 +1,32 @@
+{% extends "admin/change_list.html" %}
+{% load static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .transfer_add_btn_group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+  }
+  .transfer_add_btn_group a {
+    display: inline-block;
+    padding: 9px 18px;
+    background: #417690;
+    color: #fff !important;
+    border-radius: 4px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .transfer_add_btn_group a:hover {
+    background: #2b5163;
+  }
+</style>
+{% endblock %}
+
+{% block object-tools %}
+
+{{ block.super }}
+{% endblock %}

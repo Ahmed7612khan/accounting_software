@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{{transfer.Voucher_Code}}</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 30px; }
+    h1 { margin: 0 0 4px 0; }
+    .meta { display: flex; justify-content: space-between; margin-bottom: 20px; }
+    .meta div { line-height: 1.6; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #333; padding: 8px; text-align: left; }
+    th { background: #f0f0f0; }
+    .sign { margin-top: 60px; display: flex; justify-content: space-between; }
+    .sign div { border-top: 1px solid #000; padding-top: 6px; width: 200px; text-align: center; }
+  </style>
+</head>
+<body onload="window.print()">
+  <h1>Stock Transfer Voucher</h1>
+  <div class="meta">
+    <div>
+      <strong>Voucher:</strong> {{transfer.Voucher_Code}}<br>
+      <strong>Date:</strong> {{transfer.date}}
+    </div>
+    <div>
+      <strong>From:</strong> {{transfer.Store_from.unit_name}}<br>
+      <strong>To:</strong> {{transfer.Store_to.unit_name}}
+    </div>
+  </div>
+
+  {% if transfer.comment %}<p><strong>Reference:</strong> {{transfer.comment}}</p>{% endif %}
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Product</th>
+        <th>Description</th>
+        <th>Qty (Pri)</th>
+        <th>UOM Pri</th>
+        <th>Qty (Sec)</th>
+        <th>UOM Sec</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{forloop.counter}}</td>
+        <td>{{item.product.item_name}}</td>
+        <td>{{item.product_description}}</td>
+        <td>{{item.quantity_pri}}</td>
+        <td>{{item.UOM_pri.unit_value}}</td>
+        <td>{{item.quantity_sec}}</td>
+        <td>{{item.UOM_sec.unit_value}}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="sign">
+    <div>Prepared By</div>
+    <div>Received By</div>
+  </div>
+</body>
+</html>

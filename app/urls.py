@@ -190,6 +190,13 @@ urlpatterns = [
     path('barcode/', barcode_views.barcode_selector, name='barcode_selector'),
     path('barcode/search/', barcode_views.search_products_api, name='barcode_search'),
     path('barcode/products/', barcode_views.get_product_details, name='barcode_products'),
+
+    path('stock_transfer_add/', views.stock_transfer_add, name='stock_transfer_add'),
+    path('stock_transfer_update/<int:pk>/', views.stock_transfer_update, name='stock_transfer_update'),
+    path('stock_transfer_delete/<int:pk>/', views.stock_transfer_delete, name='stock_transfer_delete'),
+    path('stock_transfer_print/<int:pk>/', views.stock_transfer_print, name='stock_transfer_print'),
+
+    path('ajax/stock-transfer-picker/',views.stock_transfer_picker_api, name='stock_transfer_picker_api'),
     
 
 

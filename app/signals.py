@@ -84,3 +84,10 @@ def delete_related_interalchallanitems_stock_entries(sender, instance, **kwargs)
     challan_item_ct = ContentType.objects.get_for_model(InternalChallanLineItem)
     StockLadger.objects.filter(voucher_type=challan_item_ct, voucher_id=instance.id).delete()
     DepartmentStockLadger.objects.filter(voucher_type=challan_item_ct, voucher_id=instance.id).delete()
+
+
+
+@receiver(pre_delete, sender=StockTransferLineItem)
+def delete_related_stocktransferlineitem_stock_entries(sender, instance, **kwargs):
+    st_voucher_item_ct = ContentType.objects.get_for_model(StockTransferLineItem)
+    StockLadger.objects.filter(voucher_type=st_voucher_item_ct, voucher_id=instance.id).delete()

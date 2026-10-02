@@ -1,0 +1,833 @@
+/* ==========================================================================
+   STOCK TRANSFER MODULE STYLES
+   Theme colors are driven by CSS custom properties set from the template.
+   Company.Color, Company.Text_Color, and Company.logo are used below.
+   ========================================================================== */
+
+:root {
+  /* Fallback theme values – overridden inline in the template */
+
+  --st-primary-dark: #2b5163;
+   --st-primary-light: #e8f0f4;
+  --st-text: #1a1a1a;
+  --st-text-muted: #666666;
+  --st-text-light: #888888;
+  --st-bg: #f7f8fa;
+  --st-surface: #ffffff;
+  --st-border: #d9dde3;
+  --st-border-light: #eef0f3;
+  --st-danger: #dc3545;
+  --st-danger-dark: #a71d2a;
+  --st-danger-bg: #fdecea;
+  --st-success: #28a745;
+  --st-success-dark: #1e7e34;
+  --st-success-bg: #eafaf0;
+  --st-warning: #f0ad4e;
+  --st-warning-bg: #fff8e6;
+  --st-radius: 6px;
+  --st-radius-sm: 4px;
+  --st-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --st-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.10);
+  --st-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* --------------------------------------------------------------------------
+   Page shell
+   -------------------------------------------------------------------------- */
+
+.stock_transfer_container {
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  font-family: var(--st-font);
+  color: var(--st-text);
+  background: var(--st-bg);
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.stock_transfer_container *,
+.stock_transfer_container *::before,
+.stock_transfer_container *::after {
+  box-sizing: border-box;
+}
+
+/* --------------------------------------------------------------------------
+   Company logo / branding strip
+   -------------------------------------------------------------------------- */
+
+.stock_transfer_company_header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 10px 0;
+}
+
+.stock_transfer_company_header img {
+  max-height: 46px;
+  width: auto;
+  object-fit: contain;
+  border-radius: var(--st-radius-sm);
+  background: #fff;
+  padding: 3px 6px;
+  border: 1px solid var(--st-border-light);
+}
+
+.stock_transfer_company_header .company_name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--st-primary);
+  letter-spacing: 0.2px;
+}
+
+/* --------------------------------------------------------------------------
+   Voucher header (used on update page)
+   -------------------------------------------------------------------------- */
+
+.voucher_header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 22px;
+  background: linear-gradient(135deg, var(--st-primary) 0%, var(--st-primary-dark) 100%);
+  color: var(--st-text-on-primary);
+  border-radius: var(--st-radius);
+  margin-bottom: 24px;
+  box-shadow: var(--st-shadow-lg);
+  flex-wrap: wrap;
+}
+
+.voucher_header h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--st-text-on-primary);
+}
+
+.voucher_header h2 i {
+  opacity: 0.85;
+  font-size: 17px;
+}
+
+.voucher_header .badge {
+  background: rgba(255, 255, 255, 0.18);
+  padding: 7px 18px;
+  border-radius: 20px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  white-space: nowrap;
+  color: var(--st-text-on-primary);
+}
+
+/* --------------------------------------------------------------------------
+   Meta boxes (Voucher code / Date / Stores)
+   -------------------------------------------------------------------------- */
+
+.transfer_meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.transfer_meta .meta_box {
+  background: var(--st-surface);
+  padding: 20px 22px;
+  border-radius: var(--st-radius);
+  box-shadow: var(--st-shadow);
+  border: 1px solid var(--st-border-light);
+}
+
+.transfer_meta label {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 6px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--st-text);
+  letter-spacing: 0.2px;
+}
+
+.transfer_meta label:first-child {
+  margin-top: 0;
+}
+
+.transfer_meta select,
+.transfer_meta input[type="text"],
+.transfer_meta input[type="date"],
+.transfer_meta input[type="file"] {
+  width: 100%;
+  height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--st-border);
+  border-radius: var(--st-radius-sm);
+  font-size: 14px;
+  font-family: var(--st-font);
+  color: var(--st-text);
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.transfer_meta select:focus,
+.transfer_meta input[type="text"]:focus,
+.transfer_meta input[type="date"]:focus,
+.transfer_meta input[type="file"]:focus {
+  outline: none;
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 3px rgba(65, 118, 144, 0.14);
+}
+
+.transfer_meta input[readonly] {
+  background: #f4f6f8;
+  color: var(--st-text-muted);
+  cursor: not-allowed;
+}
+
+.transfer_meta .meta_hint {
+  margin-top: 14px;
+  color: var(--st-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.transfer_meta .meta_hint i {
+  color: var(--st-primary);
+  margin-top: 2px;
+}
+
+/* Attachment preview */
+.attachment_preview {
+  margin-top: 12px;
+}
+
+.attachment_preview small {
+  color: var(--st-text-muted);
+  font-size: 12px;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.attachment_preview img {
+  max-height: 130px;
+  width: auto;
+  border-radius: var(--st-radius-sm);
+  border: 1px solid var(--st-border);
+  padding: 4px;
+  background: #fff;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.attachment_preview img:hover {
+  transform: scale(1.02);
+  box-shadow: var(--st-shadow);
+}
+
+/* --------------------------------------------------------------------------
+   Items table
+   -------------------------------------------------------------------------- */
+
+.stock_transfer_container > h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--st-text);
+  margin: 28px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--st-primary-light);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stock_table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-top: 8px;
+  background: var(--st-surface);
+  border-radius: var(--st-radius);
+  overflow: hidden;
+  box-shadow: var(--st-shadow);
+  border: 1px solid var(--st-border-light);
+}
+
+.stock_table thead th {
+  background: var(--st-primary);
+  color: var(--st-text-on-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 12px 10px;
+  text-align: left;
+  white-space: nowrap;
+  border: none;
+}
+
+.stock_table thead th:first-child {
+  border-top-left-radius: var(--st-radius);
+}
+
+.stock_table thead th:last-child {
+  border-top-right-radius: var(--st-radius);
+}
+
+.stock_table tbody tr {
+  transition: background 0.12s ease;
+}
+
+.stock_table tbody tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+.stock_table tbody tr:hover {
+  background: var(--st-primary-light);
+}
+
+.stock_table td {
+  border-bottom: 1px solid var(--st-border-light);
+  padding: 10px 10px;
+  text-align: left;
+  vertical-align: top;
+  font-size: 14px;
+  color: var(--st-text);
+}
+
+.stock_table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.stock_table input,
+.stock_table select {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--st-border);
+  border-radius: var(--st-radius-sm);
+  padding: 6px 9px;
+  font-size: 13.5px;
+  font-family: var(--st-font);
+  color: var(--st-text);
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stock_table input:focus,
+.stock_table select:focus {
+  outline: none;
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 3px rgba(65, 118, 144, 0.14);
+}
+
+.stock_table input[readonly] {
+  background: #f4f6f8;
+  color: var(--st-text-muted);
+  cursor: not-allowed;
+}
+
+.stock_table input[type="number"] {
+  text-align: right;
+}
+
+/* Row number cell */
+.stock_table .row_no {
+  font-weight: 700;
+  color: var(--st-primary);
+  text-align: center;
+  width: 40px;
+  font-size: 13px;
+}
+
+/* --------------------------------------------------------------------------
+   Stock availability indicator
+   -------------------------------------------------------------------------- */
+
+.stock_avail {
+  font-size: 12px;
+  color: var(--st-text-muted);
+  margin-top: 4px;
+  padding: 2px 0;
+  line-height: 1.4;
+  transition: color 0.15s ease;
+}
+
+.stock_avail.err {
+  color: var(--st-danger);
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
+
+.add_row_btn {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+      padding: 5px 20px;
+    background: #0081002e;
+    color: #004924;
+    border-radius: var(--st-radius-sm);
+  border-radius: var(--st-radius-sm);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13.5px;
+  border: none;
+  transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  user-select: none;
+  text-decoration: none;
+}
+
+.add_row_btn:hover {
+  background: var(--st-primary-dark);
+  box-shadow: var(--st-shadow);
+}
+
+.add_row_btn:active {
+  transform: translateY(1px);
+}
+
+.remove_row_btn {
+  color: var(--st-danger);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  line-height: 1;
+  user-select: none;
+}
+
+.remove_row_btn:hover {
+  background: var(--st-danger-bg);
+  color: var(--st-danger-dark);
+  transform: scale(1.12);
+}
+
+/* --------------------------------------------------------------------------
+   Action row (save buttons)
+   -------------------------------------------------------------------------- */
+
+.stock_transfer_container .action_row,
+.stock_transfer_container form > div[style*="display:flex"] {
+  margin-top: 30px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.stock_transfer_container input[type="submit"] {
+  padding: 11px 24px;
+  border: none;
+  border-radius: var(--st-radius-sm);
+  cursor: pointer;
+  background: var(--st-primary);
+  color: var(--st-text-on-primary);
+  font-weight: 600;
+  font-size: 13.5px;
+  font-family: var(--st-font);
+  transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+  letter-spacing: 0.2px;
+}
+
+.stock_transfer_container input[type="submit"]:hover {
+  background: var(--st-primary-dark);
+  box-shadow: var(--st-shadow);
+}
+
+.stock_transfer_container input[type="submit"]:active {
+  transform: translateY(1px);
+}
+
+
+
+
+
+/* Cancel / secondary buttons */
+.cancel_btn {
+  padding: 11px 24px;
+  background: #d5d9de;
+  color: #333;
+  border-radius: var(--st-radius-sm);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cancel_btn:hover {
+  background: #c2c7cd;
+  box-shadow: var(--st-shadow);
+  color: #222;
+}
+
+/* Delete button */
+.delete_btn {
+  padding: 11px 24px;
+  background: var(--st-danger);
+  color: #fff !important;
+  border-radius: var(--st-radius-sm);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13.5px;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.delete_btn:hover {
+  background: var(--st-danger-dark);
+  box-shadow: var(--st-shadow);
+  color: #fff;
+}
+
+.delete_btn i {
+  font-size: 13px;
+}
+
+/* --------------------------------------------------------------------------
+   Select2 overrides
+   -------------------------------------------------------------------------- */
+
+.select2-container--default .select2-selection--single {
+  height: 36px;
+  border: 1px solid var(--st-border);
+  border-radius: var(--st-radius-sm);
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.select2-container--default .select2-selection--single:focus,
+.select2-container--default.select2-container--focus .select2-selection--single {
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 3px rgba(65, 118, 144, 0.14);
+  outline: none;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+  line-height: 34px;
+  padding-left: 10px;
+  color: var(--st-text);
+  font-size: 13.5px;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+  height: 34px;
+  right: 6px;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__placeholder {
+  color: var(--st-text-light);
+}
+
+/* Dropdown */
+.select2-container--default .select2-results__option--highlighted[aria-selected] {
+  background-color: var(--st-primary) !important;
+  color: var(--st-text-on-primary) !important;
+}
+
+.select2-container--default .select2-results__option[aria-selected="true"] {
+  background-color: var(--st-primary-light);
+  color: var(--st-text);
+}
+
+.select2-dropdown {
+  border: 1px solid var(--st-border);
+  border-radius: var(--st-radius-sm);
+  box-shadow: var(--st-shadow-lg);
+  z-index: 9999;
+}
+
+.select2-search--dropdown .select2-search__field {
+  border: 1px solid var(--st-border);
+  border-radius: var(--st-radius-sm);
+  padding: 6px 9px;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.select2-search--dropdown .select2-search__field:focus {
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 2px rgba(65, 118, 144, 0.14);
+}
+
+.select2-results__message {
+  color: var(--st-text-muted);
+  font-size: 13px;
+}
+
+
+/* ================= PICKER BAR ================= */
+.st-picker-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.st-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 260px;
+  max-width: 480px;
+}
+
+.st-search-box > i.fa-search {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--st-text-muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.st-search-box input {
+  width: 100%;
+  height: 42px;
+  padding: 0 36px 0 34px;
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-sm);
+  background: #fff;
+  font-size: 14px;
+  color: var(--st-text);
+  box-sizing: border-box;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.st-search-box input:focus {
+  outline: none;
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+}
+
+.st-search-box input:disabled {
+  background: #f3f4f6;
+  cursor: not-allowed;
+}
+
+.st-search-box #item_search_clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--st-text-muted);
+  font-size: 18px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.st-search-box #item_search_clear:hover {
+  background: #f3f4f6;
+  color: var(--st-text);
+}
+
+.st-picker-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.st-selected-count {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ================= EMPTY STATE ================= */
+.st-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--st-text-muted);
+}
+
+.st-empty p {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+/* ================= LOADING CELL ================= */
+.st-loading {
+  text-align: center;
+  padding: 30px 10px !important;
+  color: var(--st-text-muted);
+  font-style: italic;
+}
+
+/* ================= PAGINATION ================= */
+.st-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.st-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-sm);
+  background: #fff;
+  color: var(--st-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+
+.st-page-btn:hover:not(:disabled) {
+  background: var(--st-primary);
+  color: #fff;
+  border-color: var(--st-primary);
+}
+
+.st-page-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.st-page-info {
+  font-size: 13px;
+  color: var(--st-text-muted);
+  font-weight: 600;
+}
+
+/* checkbox in table */
+.st-table input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: var(--st-primary);
+}
+
+.st-table tbody tr.is-selected {
+  background: #eff6ff;
+}
+.st-table tbody tr.is-selected:hover {
+  background: #dbeafe;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 992px) {
+  .transfer_meta {
+    grid-template-columns: 1fr;
+  }
+
+  .stock_transfer_container {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .voucher_header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .voucher_header .badge {
+    align-self: flex-start;
+  }
+
+  .stock_transfer_container .action_row,
+  .stock_transfer_container form > div[style*="display:flex"] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .stock_transfer_container input[type="submit"],
+  .cancel_btn,
+  .delete_btn {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    margin-left: 0;
+  }
+
+  .stock_table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .stock_table thead th,
+  .stock_table td {
+    padding: 8px 6px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 480px) {
+  .stock_transfer_company_header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .stock_transfer_company_header img {
+    max-height: 36px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Utility / print
+   -------------------------------------------------------------------------- */
+
+@media print {
+  .add_row_btn,
+  .remove_row_btn,
+  .action_row,
+  .delete_btn,
+  .cancel_btn,
+  .stock_transfer_container input[type="submit"] {
+    display: none !important;
+  }
+
+  .stock_transfer_container {
+    background: #fff;
+    padding: 0;
+  }
+
+  .voucher_header {
+    background: #eee !important;
+    color: #000 !important;
+    box-shadow: none;
+  }
+}

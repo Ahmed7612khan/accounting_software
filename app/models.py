@@ -5865,6 +5865,163 @@ class SaleInvoiceItem(models.Model):
 
 
 
+# ============================================================
+# STOCK TRANSFER MODULE
+# ============================================================
+
+class StockTransfer(models.Model):
+    """
+    Store to Store Stock Transfer Voucher.
+    Moving stock between two CompanyUnits (stores).
+    """
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True, verbose_name="Branch")
+    Voucher_Code = models.CharField(default="", max_length=255, blank=True, null=True, unique=True)
+    Store_from = models.ForeignKey(
+        CompanyUnits, on_delete=models.CASCADE, related_name="transfer_from_store"
+    )
+    Store_to = models.ForeignKey(
+        CompanyUnits, on_delete=models.CASCADE, related_name="transfer_to_store"
+    )
+    date = models.DateField(auto_now_add=False, default=timezone.now)
+    comment = models.CharField(default="", max_length=500, blank=True, null=True)
+    Attachment = models.ImageField(
+        upload_to="app/attachmnt", max_length=1000,
+        default=None, blank=True, null=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.Voucher_Code
+
+    def voucher_code(self):
+        return mark_safe(
+            f"<div><a href='/app/stocktransfer/{self.id}/change/'>{self.Voucher_Code}</a></div>"
+        )
+
+    def invoicecommondetails(self):
+        comm = self.comment if self.comment else "N/A"
+        return {
+            'invoice_no': self.Voucher_Code,
+            'invoice_amount': 0,
+            'date': self.date,
+            'due_date': self.date,
+            'invoice_type': "Stock Transfer",
+            'url': 'stocktransfer',
+            'invoice_details': (
+                f"From: {self.Store_from.unit_name if self.Store_from else '-'} "
+                f"To: {self.Store_to.unit_name if self.Store_to else '-'} | {comm}"
+            )
+        }
+
+    def export_option(self):
+        return mark_safe(
+            f"<div class='flex-btn-grp'>"
+            f"<a class='my-btn my-btn-primary' target='_blank' "
+            f"href='/api/stock_transfer_print/{self.id}/'>Print Voucher</a> "
+            f"</div>"
+        )
+
+    def Total_Items(self):
+        return self.line_items.count() if hasattr(self, 'line_items') else 0
+
+    def Total_Qty(self):
+        agg = StockTransferLineItem.objects.filter(transfer=self).aggregate(
+            total=Sum('quantity_pri')
+        )
+        return agg['total'] or 0
+
+    def save(self, *args, **kwargs):
+        if not self.Voucher_Code:
+            self.Voucher_Code = modal_code_gen("ST", StockTransfer)
+        super(StockTransfer, self).save(*args, **kwargs)
+
+    class Meta:
+        verbose_name_plural = '33 Stock Transfer'
+
+
+class StockTransferLineItem(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True, verbose_name="Branch")
+    transfer = models.ForeignKey(
+        StockTransfer, on_delete=models.CASCADE, related_name="line_items"
+    )
+    product = models.ForeignKey(ProductMaster, on_delete=models.CASCADE)
+    product_description = models.CharField(default="", max_length=255, blank=True, null=True)
+    quantity_pri = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    UOM_pri = models.ForeignKey(
+        Units, related_name='Transfer_UOM_Primary',
+        on_delete=models.SET_DEFAULT, default=None, blank=True, null=True
+    )
+    quantity_sec = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    UOM_sec = models.ForeignKey(
+        Units, related_name='Transfer_UOM_Sec',
+        on_delete=models.SET_DEFAULT, default=None, blank=True, null=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.transfer.Voucher_Code} - {self.product.item_name}"
+
+    def save(self, *args, **kwargs):
+        super(StockTransferLineItem, self).save(*args, **kwargs)
+        self.sync_stockladger_entry()
+
+    def sync_stockladger_entry(self):
+        """
+        Store_from → Stock Out
+        Store_to   → Stock In
+        """
+        transfer_item_ct = ContentType.objects.get_for_model(StockTransferLineItem)
+
+        # FROM store -> Stock Out
+        StockLadger.objects.update_or_create(
+            voucher_type=transfer_item_ct,
+            voucher_id=self.id,
+            Store=self.transfer.Store_from,
+            defaults={
+                'user': self.transfer.user,
+                'branche': self.transfer.branche,
+                'Store': self.transfer.Store_from,
+                'department': None,
+                'item': self.product,
+                'voucher_type': transfer_item_ct,
+                'voucher_id': self.id,
+                'description': f"Transfer Out → {self.transfer.Store_to.unit_name}",
+                'Stock_In': 0,
+                'Stock_Out': self.quantity_pri,
+                'date': self.transfer.date,
+            }
+        )
+
+        # TO store -> Stock In
+        # NOTE: update_or_create can't key on same (voucher_type, voucher_id) for two
+        # different rows in same model. So we use get_or_create + update pattern.
+        # Alternative: give Store as part of lookup is not possible with only PK.
+        # Hence we use a helper to create/lookup separately.
+        # We'll use a different approach: delete existing "in" entry then create.
+        StockLadger.objects.filter(
+            voucher_type=transfer_item_ct,
+            voucher_id=self.id,
+            Stock_In__gt=0,
+        ).delete()
+
+        StockLadger.objects.create(
+            user=self.transfer.user,
+            branche=self.transfer.branche,
+            Store=self.transfer.Store_to,
+            department=None,
+            item=self.product,
+            voucher_type=transfer_item_ct,
+            voucher_id=self.id,
+            description=f"Transfer In ← {self.transfer.Store_from.unit_name}",
+            Stock_In=self.quantity_pri,
+            Stock_Out=0,
+            date=self.transfer.date,
+        )
+
+
 class StockLadger(models.Model):
     user = models.ForeignKey(User , on_delete=models.SET_NULL , default=None , blank=True , null=True)
     branche = models.ForeignKey(Branche , on_delete=models.SET_DEFAULT , default=None , blank=True , null=True , verbose_name="Branch")

@@ -2529,6 +2529,142 @@ custom_admin_site.register(Units , UnitsAdmin)
 
 
 
+class StockTransferLineItemInline(admin.TabularInline):
+    model = StockTransferLineItem
+    extra = 1
+    fields = (
+        'product', 'product_description',
+        'quantity_pri', 'UOM_pri',
+        'quantity_sec', 'UOM_sec',
+        'created_at',
+    )
+    autocomplete_fields = ("product",)
+    readonly_fields = ('created_at',)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == 'product':
+            kwargs['queryset'] = data_filter_user_wise(request, ProductMaster)
+        if db_field.name == 'UOM_pri' or db_field.name == 'UOM_sec':
+            kwargs['queryset'] = data_filter_user_wise(request, Units)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+
+class StoreFromFilter(admin.SimpleListFilter):
+    title = 'From Store'
+    parameter_name = 'store_from'
+
+    def lookups(self, request, model_admin):
+        # Data-filter stores the same way the admin does
+        stores = data_filter_user_wise(request, CompanyUnits)
+        return [(s.id, f"{s.unit_name} | {s.id}") for s in stores]
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(Store_from_id=self.value())
+        return queryset
+
+
+class StoreToFilter(admin.SimpleListFilter):
+    title = 'To Store'
+    parameter_name = 'store_to'
+
+    def lookups(self, request, model_admin):
+        stores = data_filter_user_wise(request, CompanyUnits)
+        return [(s.id, f"{s.unit_name} | {s.id}") for s in stores]
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(Store_to_id=self.value())
+        return queryset
+
+class StockTransferAdmin(admin.ModelAdmin):
+    list_display = (
+        'Voucher_Code', 'date',
+        'Store_from', 'Store_to',
+        'branche', 'user',
+        'Total_Items', 'Total_Qty',
+        'created_at', 'export_option',
+    )
+    list_filter = (
+        StoreFromFilter,
+        StoreToFilter,
+        ('branche', admin.RelatedOnlyFieldListFilter),
+        ('date', DateRangeFilter),
+    )
+    search_fields = ('Voucher_Code', 'comment', 'Store_from__unit_name', 'Store_to__unit_name')
+    readonly_fields = ('Voucher_Code', 'branche', 'user')
+    inlines = [StockTransferLineItemInline]
+    actions = [export_all_to_excel, export_to_excel]
+
+    def get_queryset(self, request):
+        return data_filter_user_wise(request, StockTransfer)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name in ('Store_from', 'Store_to'):
+            kwargs['queryset'] = data_filter_user_wise(request, CompanyUnits)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            super().save_model(request, obj, form, change)
+        else:
+            set_com_user = user_branch_save(request, obj, form, change)
+            if set_com_user:
+                super().save_model(request, obj, form, change)
+
+    def has_view_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._has_obj_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return user_wise_has_delete_permission(self, request, obj)
+
+    def _has_obj_permission(self, request, obj):
+        return user_wise_has_obj_permission(self, request, obj)
+
+    add_form_template = 'admin/stock_transfer.html'
+
+    change_list_template = 'admin/stock_transfer_list.html'
+
+    change_form_template = 'admin/stock_transfer_update.html'
+
+
+    def add_view(self, request, form_url='', extra_context=None):
+        extra_context = extra_context or {}
+        extra_context.update({
+            'voucher_code': modal_code_gen("ST", StockTransfer),
+            'all_stores':   data_filter_user_wise(request, CompanyUnits),
+        })
+        return super().add_view(request, form_url, extra_context)
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        transfer = data_filter_user_wise(
+            request, StockTransfer, id=object_id
+        ).first()
+        if not transfer:
+            raise Http404
+
+        extra_context = extra_context or {}
+        extra_context.update({
+            'transfer':    transfer,
+            'line_items':  transfer.line_items.select_related(
+                'product', 'UOM_pri', 'UOM_sec'
+            ).all(),
+            'all_stores':  data_filter_user_wise(request, CompanyUnits),
+        })
+        return super().change_view(
+            request, object_id, form_url, extra_context
+        )
+
+    
+
+
+custom_admin_site.register(StockTransfer, StockTransferAdmin)
+
+
 class  StockLadgerAdmin(admin.ModelAdmin):
     list_display = ('Store', 'department' , 'item','branche','user','voucher_type','Stock_in','Stock_out','date')
     list_filter = ( ('Store' , admin.RelatedOnlyFieldListFilter), ('department' , admin.RelatedOnlyFieldListFilter), ('item'  , admin.RelatedOnlyFieldListFilter), 'branche','user','voucher_type','date')
