@@ -1,0 +1,40 @@
+{% extends "admin/reports/base_report.html" %}
+{% load humanize %}
+
+{% block table_header %}
+<th>#</th>
+<th>SO No</th>
+<th>Date</th>
+<th>Customer</th>
+<th>Items</th>
+<th>Total Qty</th>
+<th>Net Amount</th>
+<th>Status</th>
+{% endblock %}
+
+{% block table_rows %}
+{% for o in qs %}
+<tr>
+  <td>{{ forloop.counter }}</td>
+  <td><strong>{{ o.so_no }}</strong></td>
+  <td>{{ o.date|date:"d-M-Y" }}</td>
+  <td>{{ o.customer.Account_Name|default:"—" }}</td>
+  <td>{{ o.total_items }}</td>
+  <td>{{ o.total_qty|floatformat:3 }}</td>
+  <td>{{ currency }} {{ o.total_amount|floatformat:2|intcomma }}</td>
+  <td>
+    {% if o.status == 'Approved' %}
+      <span class="badge badge-active">{{ o.status }}</span>
+    {% elif o.status == 'Draft' %}
+      <span class="badge badge-pending">{{ o.status }}</span>
+    {% elif o.status == 'Cancelled' %}
+      <span class="badge badge-deactive">{{ o.status }}</span>
+    {% else %}
+      <span class="badge">{{ o.status }}</span>
+    {% endif %}
+  </td>
+</tr>
+{% empty %}
+<tr><td colspan="8" class="empty-row">No records found.</td></tr>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,216 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .lr-wrap { padding: 18px 22px; }
+  .lr-title { font-size: 22px; font-weight: 700; margin: 0 0 12px 0; }
+  .lr-filters {
+    display: grid; grid-template-columns: repeat(5, minmax(140px, 1fr));
+    gap: 12px; background: #fff; padding: 16px; border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 18px;
+  }
+  .lr-filters label { font-size: 12px; color: #555; display: block; margin-bottom: 4px; }
+  .lr-filters select, .lr-filters input[type=date] {
+    width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px;
+    background: #fff; font-size: 13px;
+  }
+  .lr-actions { grid-column: 1 / -1; display: flex; gap: 10px; margin: 10px 0px; }
+  .lr-btn {
+    padding: 8px 18px; border-radius: 6px; border: none;
+    cursor: pointer; font-size: 13px; font-weight: 600; text-decoration: none;
+    color: #fff;
+  }
+  .lr-btn-primary { background: #1f4e78; }
+  .lr-btn-ok { background: #1d6f42; }
+  .lr-btn-danger { background: #a32929; }
+  .lr-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .lr-summary { font-size: 13px; color: #444; margin-bottom: 10px; }
+  .lr-table-wrap { overflow-x: auto; background: #fff; border-radius: 8px;
+                   box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  table.lr-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.lr-table th, table.lr-table td {
+    border-bottom: 1px solid #eee; padding: 8px 6px; text-align: left;
+    vertical-align: top;
+  }
+  table.lr-table thead th { background: #1f4e78; color: #fff;
+                            position: sticky; top: 0; font-weight: 600; }
+  table.lr-table tbody tr:nth-child(even) { background: #f9f9f9; }
+  table.lr-table tfoot td { background: #eaf1f7; font-weight: 700; }
+  .num {font-variant-numeric: tabular-nums; }
+  .empty { padding: 40px; text-align: center; color: #777; }
+  .dashboard_header_logo{display:block}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lr-wrap">
+  <h1 class="lr-title">{{ title }}</h1>
+
+  <form method="get" class="lr-filters" id="lrForm"
+        action="{% url 'admin:purchase_sale_ledger' %}">
+
+    <div>
+      <label>Transaction Type</label>
+      <select name="tx_type" id="tx_type">
+        <option value="">— All —</option>
+        {% for code, label in tx_types %}
+          <option value="{{ code }}" {% if selected_tx_type == code %}selected{% endif %}>
+            {{ label }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label>Account Wise</label>
+      <select name="account" id="account">
+        <option value="">— All / Not Selected —</option>
+        {% for a in account_options %}
+          <option value="{{ a.id }}" {% if selected_account == a.id %}selected{% endif %}>
+            {{ a.label }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label>Document ID</label>
+      <select name="doc" id="doc" {% if not selected_tx_type %}disabled{% endif %}>
+        <option value="">— All —</option>
+        {% for d in doc_options %}
+          <option value="{{ d.id }}" {% if selected_doc == d.id %}selected{% endif %}>
+            {{ d.label }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label>From Date</label>
+      <input type="date" name="date_from" value="{{ date_from }}">
+    </div>
+    <div>
+      <label>To Date</label>
+      <input type="date" name="date_to" value="{{ date_to }}">
+    </div>
+
+    <div class="lr-actions">
+      <button type="submit" class="lr-btn lr-btn-primary">Run Report</button>
+      <button type="button" class="lr-btn lr-btn-ok" id="btnExcel">Excel</button>
+      <button type="button" class="lr-btn lr-btn-danger" id="btnPdf">PDF</button>
+    </div>
+  </form>
+
+  {% if report %}
+    {% if report.mode == "empty" %}
+      <div class="empty">{{ report.filter_summary }}</div>
+    {% else %}
+      <div class="lr-summary">
+        <strong>{{ report.title }}</strong> — {{ report.filter_summary }}
+        &nbsp;|&nbsp; {{ report.rows|length }} row{{ report.rows|length|pluralize }}
+      </div>
+      {% if report.rows %}
+      <div class="lr-table-wrap">
+        <table class="lr-table">
+          <thead>
+            <tr>
+              <th>Date</th><th>Type</th><th>Document #</th><th>Account</th>
+              <th>Product Code</th><th>Product Name</th><th>Description</th>
+              <th>UOM</th><th class="num">Qty</th>
+              <th>UOM2</th><th class="num">Qty2</th>
+              <th class="num">Rate</th>
+              <th class="num">Ordered</th>
+              <th class="num">Received / Disp</th>
+              <th class="num">Balance</th>
+              <th class="num">Balance (Sec)</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for r in report.rows %}
+            <tr>
+              <td>{{ r.date }}</td>
+              <td>{{ r.tx_label }}</td>
+              <td>{{ r.doc_no }}</td>
+              <td>{{ r.account }}</td>
+              <td>{{ r.product_code }}</td>
+              <td>{{ r.product_name }}</td>
+              <td>{{ r.product_description }}</td>
+              <td>{{ r.uom }}</td>
+              <td class="num">{{ r.qty|floatformat:3 }}</td>
+              <td>{{ r.uom2 }}</td>
+              <td class="num">{{ r.qty2|floatformat:3 }}</td>
+              <td class="num">{% if r.rate != "" and r.rate != None %}{{ r.rate|floatformat:3 }}{% else %}—{% endif %}</td>
+              <td class="num">{% if r.ordered != "" %}{{ r.ordered|floatformat:3 }}{% else %}—{% endif %}</td>
+              <td class="num">{% if r.received_or_dispatched != "" %}{{ r.received_or_dispatched|floatformat:3 }}{% else %}—{% endif %}</td>
+              <td class="num">{% if r.balance != "" %}{{ r.balance|floatformat:3 }}{% else %}—{% endif %}</td>
+              <td class="num">{% if r.balance2 != "" %}{{ r.balance2|floatformat:3 }}{% else %}—{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="8">TOTAL</td>
+              <td class="num">{{ report.totals.qty|floatformat:3 }}</td>
+              <td></td>
+              <td class="num">{{ report.totals.qty2|floatformat:3 }}</td>
+              <td></td>          <!-- Rate total blank -->
+              <td></td>          <!-- Ordered total blank (ya sum chahiye to add karein) -->
+              <td></td>
+              <td class="num">{{ report.totals.balance|floatformat:3 }}</td>
+              <td class="num">{{ report.totals.balance2|floatformat:3 }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {% else %}
+        <div class="empty">No records found for the selected filters.</div>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+</div>
+
+<script>
+(function(){
+  const form = document.getElementById('lrForm');
+  const tx = document.getElementById('tx_type');
+  const acct = document.getElementById('account');
+  const doc = document.getElementById('doc');
+  const ajaxUrl = "{% url 'admin:purchase_sale_ledger_ajax_docs' %}";
+  const excelUrl = "{% url 'admin:purchase_sale_ledger_excel' %}";
+  const pdfUrl = "{% url 'admin:purchase_sale_ledger_pdf' %}";
+
+  function qs(){ return new URLSearchParams(new FormData(form)).toString(); }
+
+  function refreshDocs(){
+    if(!tx.value){
+      doc.innerHTML = '<option value="">— All —</option>';
+      doc.disabled = true;
+      return;
+    }
+    doc.disabled = false;
+    const params = new URLSearchParams({tx_type: tx.value});
+    if(acct.value) params.set('account', acct.value);
+    fetch(ajaxUrl + '?' + params.toString(), {credentials:'same-origin'})
+      .then(r => r.json())
+      .then(data => {
+        const cur = doc.value;
+        doc.innerHTML = '<option value="">— All —</option>' +
+          (data||[]).map(d => '<option value="' + d.id + '">' + d.label + '</option>').join('');
+        if(cur) doc.value = cur;
+      })
+      .catch(() => { doc.innerHTML = '<option value="">— All —</option>'; });
+  }
+
+  tx.addEventListener('change', function(){ doc.value=''; refreshDocs(); });
+  acct.addEventListener('change', function(){ doc.value=''; refreshDocs(); });
+
+  document.getElementById('btnExcel').addEventListener('click', function(){
+    window.location.href = excelUrl + '?' + qs();
+  });
+  document.getElementById('btnPdf').addEventListener('click', function(){
+    window.location.href = pdfUrl + '?' + qs();
+  });
+})();
+</script>
+{% endblock %}

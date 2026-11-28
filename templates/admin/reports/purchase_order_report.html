@@ -1,0 +1,46 @@
+{% extends "admin/reports/base_report.html" %}
+{% load humanize %}
+
+{% block table_header %}
+<th>#</th>
+<th>PO No</th>
+<th>Date</th>
+<th>Supplier</th>
+<th>Items</th>
+<th>Total Qty</th>
+<th>Gross Amt</th>
+<th>Disc Amt</th>
+<th>Tax Amt</th>
+<th>Net Amt</th>
+<th>Status</th>
+{% endblock %}
+
+{% block table_rows %}
+{% for o in qs %}
+<tr>
+    <td>{{ forloop.counter }}</td>
+    <td><strong>{{ o.po_no }}</strong></td>
+    <td>{{ o.date|date:"d-M-Y" }}</td>
+    <td>{{ o.party_account.Account_Name|default:"—" }}</td>
+    <td>{{ o.total_items }}</td>
+    <td>{{ o.Total_Qty|floatformat:3 }}</td>
+    <td>{{ currency }} {{ o.Total_Gross|floatformat:2|intcomma }}</td>
+    <td>{{ currency }} {{ o.Total_Discount|floatformat:2|intcomma }}</td>
+    <td>{{ currency }} {{ o.Total_Tax|floatformat:2|intcomma }}</td>
+    <td><strong>{{ currency }} {{ o.Total_Net|floatformat:2|intcomma }}</strong></td>
+    <td>
+        {% if o.status == 'Approved' %}
+            <span class="badge badge-active">{{ o.status }}</span>
+        {% elif o.status == 'Draft' %}
+            <span class="badge badge-pending">{{ o.status }}</span>
+        {% elif o.status == 'Cancelled' %}
+            <span class="badge badge-deactive">{{ o.status }}</span>
+        {% else %}
+            <span class="badge">{{ o.status }}</span>
+        {% endif %}
+    </td>
+</tr>
+{% empty %}
+<tr><td colspan="7" class="empty-row">No records found.</td></tr>
+{% endfor %}
+{% endblock %}

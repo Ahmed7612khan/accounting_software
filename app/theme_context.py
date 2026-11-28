@@ -33,6 +33,8 @@ def ThemeContext(request):
             "Shipment_module_is":com.Shipment_module_is,
             "Payment_module_is":com.Payment_module_is,
             "POS_module_is":com.POS_module_is,
+            "direct_Purchase_module_is" : com.direct_Purchase_module_is,
+            "direct_Sale_module_is":com.direct_Sale_module_is,
             
         }
     else:
@@ -57,6 +59,8 @@ def ThemeContext(request):
             "Shipment_module_is":True,
             "Payment_module_is":True,
             "POS_module_is":True,
+            "direct_Purchase_module_is" : True,
+            "direct_Sale_module_is":True,
         }
 
     return params

@@ -619,6 +619,7 @@ p.order_name_inp > a {
 
 table.Order_list_main_table td {
     border: 1px solid #d7d7d7 ;
+    text-align: center;
 }
 
 tbody#expense_body_pdf > tr > td {

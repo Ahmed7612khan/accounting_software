@@ -1,0 +1,574 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+<style>
+  #content-main .pc-wrap { padding: 10px 0 40px; }
+  .pc-sheet {
+    background:#fff; border:1px solid #bbb; border-radius:6px;
+    padding:18px 22px; max-width:1000px; margin:0 auto 20px;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:12.5px;
+    color:#111;
+  }
+  .pc-brand { display:flex; align-items:flex-start; gap:12px;
+              border-bottom:1px solid #333; padding-bottom:8px; margin-bottom:10px; }
+  .pc-brand img { height:44px; width:auto; display:block; }
+  .pc-brand .info h2 { margin:0; font-size:14px; font-weight:700; }
+  .pc-brand .info .sub { font-size:10px; color:#555; line-height:1.35; }
+  .pc-brand .right { margin-left:auto; text-align:right; font-size:10px; color:#333; }
+  .pc-brand .right .code { color:#c0392b; font-weight:700; font-size:11px; }
+
+  .pc-title { text-align:center; font-size:16px; font-weight:700; margin:6px 0 10px; }
+  .pc-machine { display:flex; justify-content:flex-end; font-size:12px; font-weight:700;
+                margin-bottom:6px; }
+  .pc-machine span { border-bottom:1px solid #333; min-width:120px;
+                     display:inline-block; padding:0 6px; }
+
+  table.pc-top { width:100%; border-collapse:collapse; font-size:12px;
+                 margin-bottom:10px; }
+  table.pc-top td, table.pc-top th {
+    border:1px solid #333; padding:5px 8px; height:28px; vertical-align:middle;
+  }
+  table.pc-top th { background:#f5f5f5; font-weight:700; text-align:left;
+                    white-space:nowrap; width:14%; }
+  table.pc-top td { width:19%; }
+  table.pc-top input[type=text],
+  table.pc-top select { width:100%; border:none; background:transparent;
+                        font-size:12px; padding:0; outline:none; }
+  table.pc-top input[type=text]:focus { background:#fff8d6; }
+
+  .chk { display:inline-flex; align-items:center; gap:4px;
+         margin-right:12px; font-size:12px; cursor:pointer; }
+  .chk input { width:14px; height:14px; }
+
+  .pc-layout-title { text-align:center; font-size:13px; font-weight:700;
+                     margin:10px 0 2px; }
+  .pc-layout-sub { text-align:center; font-size:10px; color:#555; margin-bottom:6px; }
+  .pc-layout-box {
+    position:relative; border:1px solid #333; height:230px; margin-bottom:6px;
+    background:#fff;
+  }
+  .pc-lb-left  { position:absolute; top:8px; left:8px; font-size:10px; }
+  .pc-lb-right { position:absolute; top:8px; right:8px; font-size:10px; }
+  .pc-lb-cir   { position:absolute; right:8px; top:50%; transform:translateY(-50%);
+                 font-size:11px; }
+  .pc-lb-mark  { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+                 font-size:26px; color:#c9c9c9; font-weight:700; letter-spacing:2px;
+                 user-select:none; }
+
+  .pc-pw-row { display:flex; align-items:center; gap:8px; font-size:12px;
+               margin-bottom:6px; flex-wrap:wrap; }
+  .pc-pw-row input[type=number] {
+    width:80px; padding:3px 6px; border:1px solid #999; border-radius:3px;
+    font-size:12px; text-align:center;
+  }
+  .pc-pw-row input[readonly] { background:#f0f0f0; }
+  .pc-pw-row .arrow { font-size:14px; }
+
+  .pc-media-row { display:flex; gap:24px; font-size:12px; align-items:center;
+                  margin-bottom:6px; flex-wrap:wrap; }
+  .pc-media-row input[type=number] { width:90px; padding:3px 6px;
+                                     border:1px solid #999; border-radius:3px;
+                                     font-size:12px; text-align:center; }
+  .pc-mark-row { display:flex; align-items:center; gap:14px; font-size:12px;
+                 margin-bottom:10px; }
+
+  table.pc-mid { width:100%; border-collapse:collapse; font-size:12px;
+                 margin-bottom:8px; }
+  table.pc-mid td, table.pc-mid th {
+    border:1px solid #333; padding:5px 8px; height:28px; vertical-align:middle;
+  }
+  table.pc-mid th { background:#f5f5f5; font-weight:700; text-align:left;
+                    white-space:nowrap; width:14%; }
+  table.pc-mid input[type=text] {
+    width:100%; border:none; background:transparent; font-size:12px;
+    padding:0; outline:none;
+  }
+  table.pc-mid input:focus { background:#fff8d6; }
+
+  table.pc-grid { width:100%; border-collapse:collapse; font-size:11.5px;
+                  margin-bottom:8px; table-layout:fixed; }
+  table.pc-grid td, table.pc-grid th {
+    border:1px solid #333; padding:4px 3px; height:26px;
+    text-align:center; vertical-align:middle;
+  }
+  table.pc-grid th.pc-head-col,
+  table.pc-grid td.pc-head-col {
+    background:#f5f5f5; text-align:left; padding-left:8px; font-weight:700;
+    width:14%; white-space:nowrap;
+  }
+  table.pc-grid input[type=text] {
+    width:100%; border:none; background:transparent; font-size:11.5px;
+    padding:0; text-align:center; outline:none; box-sizing:border-box;
+  }
+  table.pc-grid input[type=text]:focus { background:#fff8d6; }
+  table.pc-grid td.pc-span { text-align:left; padding-left:8px; }
+  table.pc-grid td.pc-span input[type=text] { text-align:left; }
+
+  .pc-special { border:1px solid #333; margin-bottom:12px; }
+  .pc-special .label {
+    border-bottom:1px solid #333; padding:5px 8px; font-weight:700;
+    background:#f5f5f5; font-size:12px;
+  }
+  .pc-special textarea {
+    width:100%; border:none; padding:8px; font-size:12px;
+    min-height:110px; resize:vertical; box-sizing:border-box;
+    font-family:inherit; outline:none;
+  }
+
+  .pc-sign { display:flex; align-items:flex-end; gap:30px; font-size:12px;
+             margin-top:14px; }
+  .pc-sign .line { flex:1; }
+  .pc-sign .line .lbl { font-size:10px; color:#444; margin-bottom:2px; }
+  .pc-sign .line .val { border-bottom:1px solid #333; height:26px; }
+  .pc-sign .date-line { display:flex; gap:8px; align-items:flex-end; }
+  .pc-sign .date-line input {
+    width:46px; border:none; border-bottom:1px solid #333; font-size:12px;
+    text-align:center; padding:2px; outline:none;
+  }
+
+  .pc-actions { display:flex; align-items:center; gap:10px; padding:16px 0 0;
+                max-width:1000px; margin:0 auto; }
+  .pc-actions .left { margin-right:auto; display:flex; gap:10px; }
+  .pc-actions .btn { padding:10px 20px; border-radius:6px; font-size:13px;
+    font-weight:600; border:none; cursor:pointer; text-decoration:none;
+    display:inline-block; }
+  .btn-yellow { background:#f0a800; color:#fff; }
+  .btn-yellow:hover { background:#d99700; color:#fff; }
+  .btn-outline { background:#fff; color:#333; border:1px solid #ccc; }
+  .btn-outline:hover { background:#f2f2f2; color:#333; }
+
+  .errornote { background:#ffe6e6; color:#a30000; padding:10px 14px;
+               border-radius:6px; margin:0 auto 14px; max-width:1000px; font-size:13px; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="/app/cylinder/">Cylinders</a>
+  &rsaquo; Add Cylinder
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+<div class="pc-wrap">
+
+  {% if form.errors or form.non_field_errors %}
+    <div class="errornote">
+      <b>Please correct the errors below:</b>
+      <ul style="margin:8px 0 0 18px;">
+        {% for field, errors in form.errors.items %}
+          <li><b>{{ field }}</b>:
+            {% for e in errors %} {{ e }}{% if not forloop.last %}, {% endif %}{% endfor %}
+          </li>
+        {% endfor %}
+        {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+      <input type="hidden" name="date"
+        value="{% if cyl %}{{ cyl.date|date:'Y-m-d' }}{% else %}{% now 'Y-m-d' %}{% endif %}">
+
+    <div class="pc-sheet">
+
+      <!-- HEADER -->
+      <div class="pc-brand">
+        <img src="{{ company_logo }}" alt="logo">
+        <div class="info">
+          <h2>{{ company_name }}</h2>
+          <div class="sub">
+            {% if company_address %}{{ company_address }}<br>{% endif %}
+            {% if company_email %}{{ company_email }}{% endif %}
+            {% if company_phone %}{% if company_email %} · {% endif %}{{ company_phone }}{% endif %}
+          </div>
+        </div>
+        <div class="right">
+          <div class="code">Cylinder Code: {{ next_code }}</div>
+          <div>Date: {% now "Y-m-d" %}</div>
+        </div>
+      </div>
+
+      <!-- TITLE -->
+      <div class="pc-title">Gravure Cylinder Order Sheet</div>
+      <div class="pc-machine">Machine=<span>&nbsp;</span></div>
+
+      <!-- TOP INFO -->
+      <table class="pc-top">
+        <tr>
+          <th>Epson No:</th>
+          <td>
+            <select name="epson_job" id="id_epson_job">
+              <option value="">---------</option>
+              {% for j in all_epson_jobs %}
+                <option value="{{ j.id }}" data-customer="{{ j.customer.Account_Name }}"
+                  {% if form.data.epson_job|add:0 == j.id %}selected{% endif %}>
+                  {{ j.epson_no|default:j.JobNo }}
+                </option>
+              {% endfor %}
+            </select>
+          </td>
+          <th>Design/Product:</th>
+          <td><input type="text" name="design_product"
+                     value="{{ form.data.design_product|default:'' }}"></td>
+        </tr>
+        <tr>
+          <th>Cylinder No:</th>
+          <td><input type="text" name="cylinder_no"
+                     value="{{ form.data.cylinder_no|default:'' }}"></td>
+          <th>Customer Name:</th>
+          <td><input type="text" name="customer_name" id="id_customer_name"
+                     value="{{ form.data.customer_name|default:'' }}" readonly></td>
+        </tr>
+        <tr>
+          <th>pattern type</th>
+          <td>
+            <label class="chk"><input type="radio" name="pattern_type" value="half_tone"
+              {% if form.data.pattern_type == 'half_tone' %}checked{% endif %}> half tone</label>
+            <label class="chk"><input type="radio" name="pattern_type" value="solid"
+              {% if form.data.pattern_type == 'solid' %}checked{% endif %}> solid</label>
+          </td>
+          <th>Making method</th>
+          <td>
+            <label class="chk"><input type="radio" name="making_method" value="new"
+              {% if form.data.making_method == 'new' %}checked{% endif %}> new</label>
+            <label class="chk"><input type="radio" name="making_method" value="repeat"
+              {% if form.data.making_method == 'repeat' %}checked{% endif %}> repeat</label>
+            <label class="chk"><input type="radio" name="making_method" value="correcting"
+              {% if form.data.making_method == 'correcting' %}checked{% endif %}> correcting</label>
+          </td>
+        </tr>
+        <tr>
+          <th>cylinder brief</th>
+          <td>
+            <label class="chk"><input type="radio" name="cylinder_brief" value="hollow"
+              {% if form.data.cylinder_brief == 'hollow' %}checked{% endif %}> hollow</label>
+            <label class="chk"><input type="radio" name="cylinder_brief" value="new"
+              {% if form.data.cylinder_brief == 'new' %}checked{% endif %}> new</label>
+            <label class="chk"><input type="radio" name="cylinder_brief" value="prepared"
+              {% if form.data.cylinder_brief == 'prepared' %}checked{% endif %}> prepared</label>
+          </td>
+          <th>Customers pipe Inf.</th>
+          <td><input type="text" name="customers_pip_inf"
+                     value="{{ form.data.customers_pip_inf|default:'' }}"></td>
+        </tr>
+      </table>
+
+      <!-- LAYOUT -->
+      <div class="pc-layout-title">Layout &nbsp;&nbsp; Unit: mm</div>
+      <div class="pc-layout-sub">(Please use <b>|←</b> to show the direction of pattern)</div>
+
+      <div class="pc-layout-box">
+        <div class="pc-lb-left">&nbsp;mm bleeding</div>
+        <div class="pc-lb-right">
+          Slitting Line 2mm Color =
+          <input type="text" name="slitting_line_color"
+                 value="{{ form.data.slitting_line_color|default:'' }}"
+                 style="width:90px;border:none;border-bottom:1px solid #3333337d;font-size:10px; padding: 0px 3px;">
+        </div>
+        <div class="pc-lb-mark">LAYOUT</div>
+        <div class="pc-lb-cir">
+          cir.&nbsp;
+          <input type="number" step="0.01" name="cir_1" id="id_cir_1"
+                 value="{{ form.data.cir_1|default:'' }}"
+                 style="width:46px;border:none;border-bottom:1px solid #3333337d;font-size:11px;text-align:center;padding: 0px;">
+          ×
+          <input type="number" step="0.01" name="cir_2" id="id_cir_2"
+                 value="{{ form.data.cir_2|default:'' }}"
+                 style="width:46px;border:none;border-bottom:1px solid #3333337d;font-size:11px;text-align:center;padding: 0px;">
+          =
+          <span id="cir_total_display">{{ form.data.cir_total|default:"—" }}</span> mm
+          <input type="hidden" name="cir_total" id="id_cir_total"
+                 value="{{ form.data.cir_total|default:'' }}">
+        </div>
+      </div>
+
+      <div class="pc-pw-row">
+        <span class="arrow">|←</span>
+        <span class="lbl">whole pattern width</span>
+        <input type="number" step="0.01" name="pattern_width_1" id="id_pattern_width_1"
+               value="{{ form.data.pattern_width_1|default:'' }}">
+        <span>×</span>
+        <input type="number" step="0.01" name="pattern_width_2" id="id_pattern_width_2"
+               value="{{ form.data.pattern_width_2|default:'' }}">
+        <span>+</span>
+        <input type="number" step="0.01" name="pattern_width_add" id="id_pattern_width_add"
+               value="{{ form.data.pattern_width_add|default:'' }}">
+        <span>=</span>
+        <input type="number" step="0.01" name="pattern_width_total" id="id_pattern_width_total"
+               value="{{ form.data.pattern_width_total|default:'' }}" readonly>
+        <span>mm</span>
+        <span class="arrow" style="margin-left:auto;">→</span>
+      </div>
+
+      <div class="pc-media-row">
+        <div>承印物宽 print media width:
+          <input type="number" step="0.01" name="media_width"
+                 value="{{ form.data.media_width|default:'' }}"> mm</div>
+        <div>Engraving width:
+          <input type="number" step="0.01" name="engraving_width"
+                 value="{{ form.data.engraving_width|default:'' }}"> mm</div>
+      </div>
+
+      <div class="pc-mark-row">
+        <span>Mark Line:</span>
+        <label class="chk"><input type="radio" name="mark_line" value="standard"
+          {% if form.data.mark_line == 'standard' %}checked{% endif %}> Standard</label>
+        <label class="chk"><input type="radio" name="mark_line" value="special"
+          {% if form.data.mark_line == 'special' %}checked{% endif %}> Special</label>
+      </div>
+
+      <!-- MIDDLE TABLE -->
+      <table class="pc-mid">
+        <tr>
+          <th>print media</th>
+          <td><input type="text" name="print_media"
+                     value="{{ form.data.print_media|default:'' }}"></td>
+          <th>cylinder size</th>
+          <td>
+            length <input type="text" name="cylinder_size_length"
+                          style="width:60px;display:inline-block;border-bottom:1px solid #333;"
+                          value="{{ form.data.cylinder_size_length|default:'' }}"> mm
+            &nbsp;×&nbsp; cir.
+            <input type="text" name="cylinder_size_cir"
+                   style="width:60px;display:inline-block;border-bottom:1px solid #333;"
+                   value="{{ form.data.cylinder_size_cir|default:'' }}"> mm
+          </td>
+        </tr>
+        <tr>
+          <th>cylinder quantity</th>
+          <td>
+            <input type="text" name="quantity_color"
+                   style="width:40px;display:inline-block;border-bottom:1px solid #333;text-align:center;"
+                   value="{{ form.data.quantity_color|default:'' }}"> color
+            &nbsp;
+            <input type="text" name="quantity_pieces"
+                   style="width:40px;display:inline-block;border-bottom:1px solid #333;text-align:center;"
+                   value="{{ form.data.quantity_pieces|default:'' }}"> pieces
+          </td>
+          <th>method of print</th>
+          <td>
+            <label class="chk"><input type="radio" name="method_of_print" value="reverse"
+              {% if form.data.method_of_print == 'reverse' %}checked{% endif %}> reverse</label>
+            <label class="chk"><input type="radio" name="method_of_print" value="surface"
+              {% if form.data.method_of_print == 'surface' %}checked{% endif %}> surface</label>
+          </td>
+        </tr>
+      </table>
+
+      <!-- GRID -->
+      <table class="pc-grid">
+        <colgroup>
+          <col class="c-label">
+          <col><col><col><col><col>
+          <col><col><col><col><col>
+        </colgroup>
+
+        <!-- print order -->
+        <tr>
+          <th class="pc-head-col">print order</th>
+          <td>0</td><td>1</td><td>2</td><td>3</td><td>4</td>
+          <td>5</td><td>6</td><td>7</td><td>8</td><td>9</td>
+        </tr>
+
+        <!-- color -->
+        <tr>
+          <td class="pc-head-col">color</td>
+          {% for i in "0123456789" %}
+            <td><input type="text" name="grid_color_{{ forloop.counter0 }}" value=""></td>
+          {% endfor %}
+        </tr>
+
+        <!-- quantity -->
+        <tr>
+          <td class="pc-head-col">quantity</td>
+          {% for i in "0123456789" %}
+            <td><input type="text" name="grid_quantity_{{ forloop.counter0 }}" value=""></td>
+          {% endfor %}
+        </tr>
+
+        <!-- common -->
+        <tr>
+          <td class="pc-head-col">common</td>
+          {% for i in "0123456789" %}
+            <td><input type="text" name="grid_common_{{ forloop.counter0 }}" value=""></td>
+          {% endfor %}
+        </tr>
+
+        <!-- common No. :  4 + 3 + 3 = 10 ✅ -->
+        <tr>
+          <td class="pc-head-col">common No.</td>
+          <td class="pc-span" colspan="4">
+            <input type="text" name="common_no"
+                  value="{{ form.data.common_no|default:'' }}" style="width: 100%; box-sizing: border-box; border: none; background: transparent; outline: none;">
+          </td>
+          <td colspan="3" style="text-align:center; white-space: nowrap;">
+            seamless &nbsp;
+            <input type="checkbox" name="seamless" value="on"
+              {% if form.data.seamless %}checked{% endif %}>
+          </td>
+          <td colspan="3" class="pc-span" style="white-space: nowrap;">
+            Increase by diameter &nbsp;
+            <input type="text" name="increase_by_diameter"
+                  style="width:70px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.increase_by_diameter|default:'' }}">
+          </td>
+        </tr>
+
+        <!-- casing cap :  2 + 2 + 2 + 2 + 2 = 10 ✅ -->
+        <tr>
+          <td class="pc-head-col">casing cap</td>
+          <td colspan="2" class="pc-span" style="white-space: nowrap;">
+            outer diameter &nbsp;
+            <input type="text" name="outer_diameter"
+                  style="width:60px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.outer_diameter|default:'' }}">
+          </td>
+          <td colspan="2" class="pc-span" style="white-space: nowrap;">
+            inner diameter &nbsp;
+            <input type="text" name="inner_diameter"
+                  style="width:60px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.inner_diameter|default:'' }}">
+          </td>
+          <td colspan="2" class="pc-span" style="white-space: nowrap;">
+            taper &nbsp;
+            <input type="text" name="taper"
+                  style="width:40px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.taper|default:'' }}">
+          </td>
+          <td colspan="2" class="pc-span" style="white-space: nowrap;">
+            flange &nbsp;
+            <input type="text" name="flange"
+                  style="width:40px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.flange|default:'' }}">
+          </td>
+          <td colspan="2" class="pc-span" style="white-space: nowrap;">
+            Key Way &nbsp;
+            <input type="text" name="key_way"
+                  style="width:35px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.key_way|default:'' }}">
+            &nbsp;X&nbsp;
+            <input type="text" name="key_way_x"
+                  style="width:35px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.key_way_x|default:'' }}">
+          </td>
+        </tr>
+
+        <!-- outer bleeding :  2 + 2 + 3 + 3 = 10 ✅ -->
+        <tr>
+          <td class="pc-head-col">outer bleeding</td>
+          <td colspan="2" class="pc-span" style="white-space: nowrap;">
+            L. &nbsp;
+            <input type="text" name="outer_bleeding_l"
+                  style="width:35px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.outer_bleeding_l|default:'' }}"> mm
+          </td>
+          <td colspan="2" class="pc-span" style="white-space: nowrap;">
+            R. &nbsp;
+            <input type="text" name="outer_bleeding_r"
+                  style="width:35px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.outer_bleeding_r|default:'' }}"> mm
+          </td>
+          <td colspan="3" class="pc-span" style="white-space: nowrap;">
+            Eye Mark color &nbsp;
+            <input type="text" name="eye_mark_color"
+                  style="width:50px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.eye_mark_color|default:'' }}">
+          </td>
+          <td colspan="3" class="pc-span" style="white-space: nowrap;">
+            Size = &nbsp;
+            <input type="text" name="eye_mark_size"
+                  style="width:35px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.eye_mark_size|default:'' }}">
+            &nbsp;X&nbsp;
+            <input type="text" name="eye_mark_size_x"
+                  style="width:35px;border:none;border-bottom:1px solid #333;text-align:center; outline: none;"
+                  value="{{ form.data.eye_mark_size_x|default:'' }}">
+          </td>
+        </tr>
+      </table>
+
+      <!-- SPECIAL -->
+      <div class="pc-special">
+        <div class="label">Special Requirement =</div>
+        <textarea name="special_requirement">{{ form.data.special_requirement|default:'' }}</textarea>
+      </div>
+
+      <!-- SIGN -->
+      <div class="pc-sign">
+        <div class="line">
+          <div class="lbl">客户签字 / Customers sign</div>
+          <div class="val"></div>
+        </div>
+        <div class="date-line">
+          <input type="text" name="sign_year" value="{{ form.data.sign_year|default:'' }}" maxlength="4">
+          <span>年 year</span>
+          <input type="text" name="sign_month" value="{{ form.data.sign_month|default:'' }}" maxlength="2">
+          <span>月 month</span>
+          <input type="text" name="sign_day" value="{{ form.data.sign_day|default:'' }}" maxlength="2">
+          <span>日 day</span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="pc-actions">
+      <div class="left">
+        <a href="{{ cancel_url }}" class="btn btn-outline">✕ Cancel</a>
+      </div>
+      <button type="submit" name="_save" class="btn btn-yellow">Save</button>
+      <button type="submit" name="_addanother" class="btn btn-yellow">Save and add another</button>
+      <button type="submit" name="_continue" class="btn btn-yellow">Save and continue editing</button>
+      <button type="submit" name="_save_print" class="btn btn-yellow">Save and print</button>
+    </div>
+
+  </form>
+</div>
+</div>
+
+<script>
+(function () {
+  const epsonSel = document.getElementById('id_epson_job');
+  const custIn   = document.getElementById('id_customer_name');
+  if (epsonSel && custIn) {
+    epsonSel.addEventListener('change', function () {
+      const o = epsonSel.options[epsonSel.selectedIndex];
+      custIn.value = o.dataset.customer || '';
+    });
+  }
+
+  const pw1 = document.getElementById('id_pattern_width_1');
+  const pw2 = document.getElementById('id_pattern_width_2');
+  const pwa = document.getElementById('id_pattern_width_add');
+  const pwt = document.getElementById('id_pattern_width_total');
+  function calcPattern() {
+    if (!pw1 || !pw2 || !pwa || !pwt) return;
+    const a = parseFloat(pw1.value) || 0;
+    const b = parseFloat(pw2.value) || 0;
+    const c = parseFloat(pwa.value) || 0;
+    pwt.value = (a * b + c).toFixed(2);
+  }
+  [pw1, pw2, pwa].forEach(el => el && el.addEventListener('input', calcPattern));
+
+  const c1 = document.getElementById('id_cir_1');
+  const c2 = document.getElementById('id_cir_2');
+  const ct = document.getElementById('id_cir_total');
+  const ctd = document.getElementById('cir_total_display');
+  function calcCir() {
+    if (!c1 || !c2 || !ct) return;
+    const a = parseFloat(c1.value) || 0;
+    const b = parseFloat(c2.value) || 0;
+    const t = a * b;
+    ct.value = t.toFixed(2);
+    if (ctd) ctd.textContent = t ? t.toFixed(2) : '—';
+  }
+  [c1, c2].forEach(el => el && el.addEventListener('input', calcCir));
+})();
+</script>
+{% endblock %}

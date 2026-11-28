@@ -1,0 +1,373 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sale Invoice - {{ invoice_number }}</title>
+<style>
+    /* ============================================================
+       A4 PAPER SETUP — 210mm × 297mm, 12mm margins
+       ============================================================ */
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family: 'Segoe UI', Arial, sans-serif;
+    }
+
+    body {
+        font-size: 11px;
+        color: #222;
+        background: #f0f0f0;
+        padding: 20px 0;
+    }
+
+    /* Paper-style container (screen only) */
+    .paper {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 0 auto;
+        background: #fff;
+        padding: 12mm;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    /* ============================================================
+       PRINT TOOLBAR — visible on screen, hidden on print
+       ============================================================ */
+  .bar {
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:#222; color:#fff; padding:10px 14px; border-radius:40px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); display:flex; gap:8px; z-index:9999;
+  }
+  .bar button, .bar a {
+    padding:8px 16px; border-radius:30px; font-size:13px; font-weight:600;
+    border:none; cursor:pointer; text-decoration:none;
+  }
+  .btn-print { background:{{ main_company.Color }}; color:{{ company_text_color }}; }
+  .btn-back  { background:rgba(255,255,255,.15); color:#fff; }
+
+  @media print {
+    body { background:#fff; padding:0; }
+    .sheet { width:auto; min-height:auto; margin:0; padding:0;
+             box-shadow:none; border-radius:0; }
+    .bar { display:none !important; }
+  }
+
+    /* ============================================================
+       DOCUMENT STYLES
+       ============================================================ */
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 3px solid {{ main_company.Color }};
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+    }
+    .logo-wrap img { max-height: 65px; }
+    .company-info { text-align: right; }
+    .company-info h1 {
+        font-size: 18px;
+        color: {{ main_company.Color }};
+    }
+    .company-info p {
+        font-size: 10px;
+        color: #555;
+        margin-top: 2px;
+    }
+
+    .title-bar {
+        background: {{ main_company.Color }};
+        color: {{ main_company.Text_Color }};
+        padding: 8px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: 600;
+        font-size: 13px;
+        margin-bottom: 12px;
+    }
+    .no-stock-badge {
+        background: #f0ad4e;
+        color: #fff;
+        padding: 3px 10px;
+        border-radius: 10px;
+        font-size: 10px;
+        margin-left: 8px;
+    }
+
+    .info-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+    .info-box {
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        padding: 10px 14px;
+        background: #fafafa;
+    }
+    .info-box h4 {
+        color: {{ main_company.Color }};
+        font-size: 11px;
+        border-bottom: 1px solid #ddd;
+        padding-bottom: 4px;
+        margin-bottom: 6px;
+    }
+    .info-box p { font-size: 10px; margin: 3px 0; }
+    .info-box p strong { display: inline-block; min-width: 85px; color: #555; }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 8px;
+        font-size: 10px;
+    }
+    thead th {
+        background: {{ main_company.Color }};
+        color: {{ main_company.Text_Color }};
+        padding: 7px 5px;
+        text-align: left;
+        font-weight: 600;
+    }
+    tbody td {
+        padding: 6px 5px;
+        border-bottom: 1px solid #eee;
+    }
+    tbody tr:nth-child(even) { background: #f9f9f9; }
+    .num { text-align: right; }
+
+    .totals {
+        margin-top: 12px;
+        float: right;
+        width: 45%;
+    }
+    .totals table td {
+        padding: 5px 8px;
+        border: none;
+    }
+    .totals .row-label {
+        text-align: right;
+        color: #444;
+    }
+    .totals .row-val {
+        text-align: right;
+        font-weight: 500;
+        border-left: 1px solid #ddd;
+    }
+    .totals .grand {
+        background: {{ main_company.Color }};
+        color: {{ main_company.Text_Color }};
+        font-weight: 700;
+        font-size: 12px;
+    }
+
+    .footer {
+        clear: both;
+        margin-top: 40px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 10px;
+    }
+    .sign-box {
+        border-top: 1px solid #999;
+        padding-top: 6px;
+        width: 180px;
+        text-align: center;
+    }
+    .dev-credit {
+        text-align: center;
+        margin-top: 30px;
+        font-size: 9px;
+        color: #888;
+        border-top: 1px solid #eee;
+        padding-top: 6px;
+    }
+
+    /* ============================================================
+       PRINT-ONLY OVERRIDES
+       ============================================================ */
+    @media print {
+        body {
+            background: #fff;
+            padding: 0;
+            margin: 0;
+            font-size: 10px;
+        }
+        .bar { display: none !important; }
+        .paper {
+            width: auto;
+            min-height: auto;
+            margin: 0;
+            padding: 0;
+            box-shadow: none;
+        }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
+        .no-stock-badge {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .title-bar,
+        thead th,
+        .totals .grand {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+    }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     PAPER
+     ============================================================ -->
+<div class="paper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <div class="logo-wrap">
+            {% if logo_url %}<img src="{{ logo_url }}" alt="logo">{% endif %}
+        </div>
+        <div class="company-info">
+            <h1>{{ com_name }}</h1>
+            <p>{{ com_address }}</p>
+            <p>Tel: {{ main_company.contact_phone }} | {{ main_company.email }}</p>
+        </div>
+    </div>
+
+    <!-- TITLE BAR -->
+    <div class="title-bar">
+        <span>
+            {% if invoice_type == "SALE" %}SALE INVOICE{% else %}SALE RETURN INVOICE{% endif %}
+            {% if main_invoice.is_stock == "No" %}<span class="no-stock-badge">NO STOCK</span>{% endif %}
+        </span>
+        <span># {{ invoice_number }}</span>
+    </div>
+
+    <!-- INFO GRID -->
+    <div class="info-grid">
+        <div class="info-box">
+            <h4>Customer Info</h4>
+            <p><strong>Name:</strong> {{ party.Account_Name }}</p>
+            <p><strong>Code:</strong> {{ party.Code }}</p>
+            <p><strong>Phone:</strong> {{ party.Phone|default:"—" }}</p>
+            <p><strong>Address:</strong> {{ party.Address|default:"—" }}</p>
+        </div>
+        <div class="info-box">
+            <h4>Invoice Info</h4>
+            <p><strong>Date:</strong> {{ invoice_date }}</p>
+            <p><strong>Due Date:</strong> {{ main_invoice.invoice_due_date }}</p>
+            {% if main_invoice.sale_order %}
+                <p><strong>Sale Order:</strong> {{ main_invoice.sale_order.so_no }}</p>
+                {% if main_invoice.sale_challan %}
+                    <p><strong>Sale Challan:</strong> {{ main_invoice.sale_challan.challan_id }}</p>
+                {% endif %}
+            {% endif %}
+            <p><strong>Credit Days:</strong> {{ main_invoice.Credit_days }}</p>
+            <p><strong>GST:</strong> {{ main_invoice.GST }}</p>
+        </div>
+    </div>
+
+    <!-- ITEMS TABLE -->
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Product</th>
+                <th>UOM</th>
+                <th class="num">Qty</th>
+                <th class="num">Rate</th>
+                <th class="num">Gross</th>
+                <th class="num">Disc</th>
+                <th class="num">Tax</th>
+                <th class="num">Net</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for i in items %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>
+                    <strong>{{ i.Product.item_name }}</strong>
+                    {% if i.Product.Code %}<br><small style="color:#777;">{{ i.Product.Code }}</small>{% endif %}
+                </td>
+                <td>{{ i.UOM_Primary.unit_value|default:"—" }}</td>
+                <td class="num">{{ i.Quantity_Primary }}</td>
+                <td class="num">{{ i.Rate|floatformat:2 }}</td>
+                <td class="num">{{ i.Total_Gross_Amount }}</td>
+                <td class="num">{{ i.Total_Discount_Amount }}</td>
+                <td class="num">{{ i.Total_Sale_tax_Amount }}</td>
+                <td class="num">{{ i.Total_Net_total }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- TOTALS -->
+    <div class="totals">
+        <table>
+            <tr><td class="row-label">Gross Total</td><td class="row-val">{{ gross_total }}</td></tr>
+            <tr><td class="row-label">Discount (-)</td><td class="row-val">{{ disc_total }}</td></tr>
+            <tr><td class="row-label">Sale Tax (+)</td><td class="row-val">{{ tax_total }}</td></tr>
+            <tr><td class="row-label">Further Tax (+)</td><td class="row-val">{{ further_tax_total }}</td></tr>
+            <tr><td class="row-label">Sub Total</td><td class="row-val">{{ sub_total }}</td></tr>
+            {% if main_invoice.Advance_Tax_236_percentage > 0 %}
+            <tr>
+                <td class="row-label">236 Tax ({{ main_invoice.Advance_Tax_236_percentage }}%)</td>
+                <td class="row-val">{{ sum_with_236_tax_amount }}</td>
+            </tr>
+            {% endif %}
+            <tr class="grand">
+                <td class="row-label">NET TOTAL</td>
+                <td class="row-val">{{ net_total }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- SIGNATURES -->
+    <div class="footer">
+        <div class="sign-box">Prepared By</div>
+        <div class="sign-box">Authorized Signature</div>
+    </div>
+
+    <!-- DEV CREDIT -->
+    <div class="dev-credit">
+        Developed by <a href="{{ DEVELOPED_BY_URL }}">{{ DEVELOPED_BY }}</a>
+    </div>
+
+    <!-- ============================================================
+     PRINT TOOLBAR — hidden in print
+     ============================================================ -->
+    <div class="bar">
+        <a href="/app/saleinvoice/{{ main_invoice.id }}/change/" class="btn-back">← Back</a>
+        <button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button>
+    </div>
+
+</div>
+
+
+
+<!-- ============================================================
+     AUTO-PRINT TRIGGER — ?print=1
+     ============================================================ -->
+<script>
+(function () {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('print') === '1') {
+        window.addEventListener('load', function () {
+            setTimeout(function () { window.print(); }, 250);
+        });
+    }
+})();
+</script>
+
+</body>
+</html>

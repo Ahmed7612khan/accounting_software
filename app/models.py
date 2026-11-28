@@ -1122,6 +1122,7 @@ def item_store_wise_current_stock(request , single_item , store_filter=None):
 
 
 
+
 def data_filter_user_wise(request, obj, **kwargs):
 
     if request.user.is_authenticated and request.user.is_superuser:
@@ -1456,15 +1457,68 @@ class Company(models.Model):
     CornJob_Logs = models.CharField(max_length=255 , choices=CRON_JOBS , default="Yes")
     logo = models.ImageField(upload_to="app/image", default=None , blank=True, null=True , max_length=1000)
 
+        
+
     Purchase_module_is = models.BooleanField(default=True)
+    direct_Purchase_module_is = models.BooleanField(default=True)
     Sale_module_is = models.BooleanField(default=True)
+    direct_Sale_module_is = models.BooleanField(default=True)
+
     Inventory_module_is = models.BooleanField(default=True)
     Shipment_module_is = models.BooleanField(default=True)
     Payment_module_is = models.BooleanField(default=True)
     POS_module_is = models.BooleanField(default=True)
+    EpsonJob_module_is = models.BooleanField(default=True)
+
+
+    purchase_request_is_enable   = models.BooleanField(default=False)
+    purchase_request_is_required = models.BooleanField(default=False)
+
+    purchase_order_is_enable     = models.BooleanField(default=False)
+    purchase_order_is_required   = models.BooleanField(default=False)
+
+    purchase_receiving_is_enable   = models.BooleanField(default=False)
+    purchase_receiving_is_required = models.BooleanField(default=False)
+
+    # Sales Workflow Configuration
+    sale_order_is_enable   = models.BooleanField(default=False)
+    sale_order_is_required = models.BooleanField(default=False)
+
+    sale_challan_is_enable   = models.BooleanField(default=False)
+    sale_challan_is_required = models.BooleanField(default=False)
+
 
     def __str__(self):
         return self.Company_Name
+
+    def save(self, *args, **kwargs):
+        # Enforce: Required=True must always Enable=True
+        if self.purchase_request_is_required:
+            self.purchase_request_is_enable = True
+        if self.purchase_order_is_required:
+            self.purchase_order_is_enable = True
+        if self.purchase_receiving_is_required:
+            self.purchase_receiving_is_enable = True
+        if self.sale_order_is_required:
+            self.sale_order_is_enable = True
+        if self.sale_challan_is_required:
+            self.sale_challan_is_enable = True
+        super().save(*args, **kwargs)
+
+    def workflow_config(self):
+        """Return a plain dict of workflow flags for template/view use."""
+        return {
+            'purchase_request_is_enable':   self.purchase_request_is_enable,
+            'purchase_request_is_required': self.purchase_request_is_required,
+            'purchase_order_is_enable':     self.purchase_order_is_enable,
+            'purchase_order_is_required':   self.purchase_order_is_required,
+            'purchase_receiving_is_enable': self.purchase_receiving_is_enable,
+            'purchase_receiving_is_required': self.purchase_receiving_is_required,
+            'sale_order_is_enable':         self.sale_order_is_enable,
+            'sale_order_is_required':       self.sale_order_is_required,
+            'sale_challan_is_enable':       self.sale_challan_is_enable,
+            'sale_challan_is_required':     self.sale_challan_is_required,
+        }
     
     class Meta:
         verbose_name_plural  = 'Company'
@@ -3055,24 +3109,6 @@ class SaleTaxType(models.Model):
             return "---------"
 
 
-YES_OR_NO = (
-    ('YES' , "YES"),
-    ('NO' , 'NO')
-)
-
-
-PURCHASE_INVOICE_TPYE = (
-    ('PURCHASE' , "PURCHASE"),
-    ('PURCHASE RETURN' , 'PURCHASE RETURN'),
-)
-
-
-INVOICE_TAX_TYPE = (
-    ('Item Wise Tax' , "Item Wise Tax"),
-    ('Party Wise Tax' , 'Party Wise Tax'),
-    ('Manually Enter Tax' , 'Manually Enter Tax'),
-    
-)
 
 
 
@@ -3160,6 +3196,1433 @@ class OpeningBills(models.Model):
 
 
 
+
+
+
+# ==================== Ahmed Code start ====================
+
+class Layer(models.Model):
+    name = models.CharField(max_length=255)
+    date = models.DateField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = 'Layers'
+        ordering = ('name',)
+
+    def __str__(self):
+        return self.name
+
+# ============================================================
+# EPSON JOB MODULE
+# ============================================================
+
+EPSON_JOB_STATUS = (
+    ('Pending', 'Pending'),
+    ('Working', 'Working'),
+    ('Completed', 'Completed'),
+    ('On Hold', 'On Hold'),
+    ('Cancelled', 'Cancelled'),
+)
+
+METHOD_OF_PRINTING = (
+    ('Reverse', 'Reverse'),
+    ('Surface', 'Surface'),
+)
+
+class EpsonJob(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL,
+                             default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    # Changed to editable=False so it is removed from the form validation entirely
+    JobNo = models.CharField(max_length=255, unique=True, blank=True, null=True, editable=False)
+    
+    job_name = models.CharField(max_length=255, default="",
+                                blank=True, null=True,
+                                verbose_name="Job Name")
+    epson_no = models.CharField(max_length=255, default="",
+                                blank=True, null=True,
+                                verbose_name="Epson No (Manual)")
+
+    customer = models.ForeignKey(OpenAccount, on_delete=models.CASCADE)
+    Comments = models.TextField(default="", max_length=5000,
+                                blank=True, null=True)
+
+    unit_width = models.CharField(max_length=255, default="",
+                                  blank=True, null=True,
+                                  verbose_name="Unit Width")
+    unit_height = models.CharField(max_length=255, default="",
+                                   blank=True, null=True,
+                                   verbose_name="Unit Height")
+
+    vendor = models.CharField(max_length=255, default="",
+                              blank=True, null=True,
+                              verbose_name="Vendor")  
+                              
+    sample = models.CharField(max_length=255, default="",
+                              blank=True, null=True,
+                              verbose_name="Sample")
+    
+    cd = models.CharField(max_length=10, choices=YES_OR_NO, default='NO',
+                          blank=True, null=True, verbose_name="CD")
+                          
+    client_color_print = models.CharField(max_length=10, choices=YES_OR_NO, default='NO',
+                                          blank=True, null=True, verbose_name="Client Color Print")
+                                          
+    printing_material = models.CharField(max_length=10, choices=YES_OR_NO, default='NO',
+                                         blank=True, null=True, verbose_name="Printing Material")
+                                         
+    method_of_printing = models.CharField(max_length=50, choices=METHOD_OF_PRINTING,
+                                          default='Reverse', blank=True, null=True,
+                                          verbose_name="Method of Printing")
+
+    # Color Sequence Slots
+    color_seq_1 = models.CharField(max_length=100, default="", blank=True, null=True)
+    color_seq_2 = models.CharField(max_length=100, default="", blank=True, null=True)
+    color_seq_3 = models.CharField(max_length=100, default="", blank=True, null=True)
+    color_seq_4 = models.CharField(max_length=100, default="", blank=True, null=True)
+    color_seq_5 = models.CharField(max_length=100, default="", blank=True, null=True)
+    color_seq_6 = models.CharField(max_length=100, default="", blank=True, null=True)
+    color_seq_7 = models.CharField(max_length=100, default="", blank=True, null=True)
+    color_seq_8 = models.CharField(max_length=100, default="", blank=True, null=True)
+
+    seamless = models.CharField(max_length=10, choices=YES_OR_NO, default='NO',
+                                blank=True, null=True, verbose_name="Seamless")
+    logo = models.CharField(max_length=10, choices=YES_OR_NO, default='NO',
+                            blank=True, null=True, verbose_name="Logo")
+
+    # Photo cell mark
+    photo_cell_mark   = models.CharField(max_length=10, choices=YES_OR_NO, default='NO',
+                                         blank=True, null=True, verbose_name="Photo Cell Mark")
+    photo_cell_width  = models.CharField(max_length=100, default="", blank=True, null=True,
+                                         verbose_name="Photo Cell Width")
+    photo_cell_height = models.CharField(max_length=100, default="", blank=True, null=True,
+                                         verbose_name="Photo Cell Height")
+    photo_cell_color  = models.CharField(max_length=100, default="", blank=True, null=True,
+                                         verbose_name="Photo Cell Color")                              
+
+    status = models.CharField(max_length=50, choices=EPSON_JOB_STATUS,
+                              default="Pending", blank=True, null=True)
+    date = models.DateField(auto_now_add=False, default=timezone.now, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = 'Epson Jobs'
+        ordering = ('-date', '-id')
+
+    def __str__(self):
+        return self.JobNo if self.JobNo else f"Job-{self.id}"
+
+    def save(self, *args, **kwargs):
+        if not self.JobNo:
+            try:
+                # Attempt to generate code using modal_code_gen
+                base_code = modal_code_gen("TT", EpsonJob)
+                new_code = base_code
+                counter = 1
+                # Ensure it's 100% unique, just in case
+                while EpsonJob.objects.filter(JobNo=new_code).exists():
+                    new_code = f"{base_code}-{counter}"
+                    counter += 1
+                self.JobNo = new_code
+            except Exception:
+                self.JobNo = None # Fallback if modal_code_gen fails
+
+        is_new = self.pk is None
+        super(EpsonJob, self).save(*args, **kwargs)
+        
+        # Ultimate fallback: If modal_code_gen returned empty, use database ID
+        if is_new and not self.JobNo:
+            self.JobNo = f"TT-{self.pk:04d}"
+            EpsonJob.objects.filter(pk=self.pk).update(JobNo=self.JobNo)
+
+    def print_pdf(self):
+        if self.id:
+            return mark_safe(
+                f'<div class="btn-div">'
+                f'<a class="address_label_a" target="_blank" '
+                f'href="/api/epson_job_print/{self.id}/">Print PDF</a>'
+                f'</div>'
+            )
+        return mark_safe('------')
+
+    def customer_name(self):
+        return self.customer.Account_Name if self.customer else '-----'
+
+    def voucher_code(self):
+        return mark_safe(
+            f"<div><a href='/app/epsonjob/{self.id}/change/'>{self.JobNo}</a></div>"
+        )
+
+
+class EpsonJobLayer(models.Model):
+    epson_job = models.ForeignKey(EpsonJob, on_delete=models.CASCADE, related_name='layers')
+    layer = models.ForeignKey(Layer, on_delete=models.SET_NULL, default=None, blank=True, null=True, verbose_name="Layer Name")
+    text = models.CharField(max_length=255, default="", blank=True, null=True)
+    date = models.DateField(default=timezone.now, blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = 'Epson Job Layers'
+        ordering = ('id',)
+
+    def __str__(self):
+        if self.layer:
+            return f"{self.epson_job.JobNo} - {self.layer.name}"
+        return f"{self.epson_job.JobNo} - {self.text}"
+
+
+class EpsonJobHistory(models.Model):
+    epson_line_id = models.ForeignKey(EpsonJob, on_delete=models.CASCADE,
+                                      related_name='history')
+    working_descriptions = models.TextField(default="", max_length=5000,
+                                            blank=True, null=True)
+    attachment = models.FileField(upload_to="app/epson_attachment",
+                                  max_length=1000, default=None,
+                                  blank=True, null=True)
+
+    vendor_sent_date = models.DateField(auto_now_add=False, blank=True, null=True,
+                                        verbose_name="Vendor Sent Date")
+    vendor_received_date = models.DateField(auto_now_add=False, blank=True, null=True,
+                                            verbose_name="Vendor Received Date")
+    customer_sent_date = models.DateField(auto_now_add=False, blank=True, null=True,
+                                          verbose_name="Customer Sent Date")
+    customer_received_date = models.DateField(auto_now_add=False, blank=True, null=True,
+                                              verbose_name="Customer Received Date")
+
+    date_of_line_history = models.DateField(default=timezone.now, blank=True, null=True)
+
+    class Meta:
+        verbose_name_plural = '35 Epson Job History'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f"{self.epson_line_id.JobNo} - {self.date_of_line_history}"
+
+# ==================== Cylinder ==========================
+
+
+# ============================================================
+# CYLINDER MODULE  (Gravure Cylinder Order Sheet)
+# ============================================================
+
+CYLINDER_PATTERN_TYPE = (
+    ('half_tone', 'Half Tone'),
+    ('solid', 'Solid'),
+)
+
+CYLINDER_MAKING_METHOD = (
+    ('new', 'New'),
+    ('repeat', 'Repeat'),
+    ('correcting', 'Correcting'),
+)
+
+CYLINDER_BRIEF = (
+    ('hollow', 'Hollow'),
+    ('new', 'New'),
+    ('prepared', 'Prepared'),
+)
+
+CYLINDER_MARK_LINE = (
+    ('standard', 'Standard'),
+    ('special', 'Special'),
+)
+
+CYLINDER_PRINT_METHOD = (
+    ('reverse', 'Reverse'),
+    ('surface', 'Surface'),
+)
+
+
+class Cylinder(models.Model):
+    # ---------- Auto ----------
+    user = models.ForeignKey(User, on_delete=models.SET_NULL,
+                             default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+    cylinder_code = models.CharField(max_length=255, default="", unique=True,
+                                     blank=True, null=True,
+                                     verbose_name="Cylinder Code")
+
+    # ---------- Top section ----------
+    epson_job = models.ForeignKey(EpsonJob, on_delete=models.SET_NULL,
+                                  default=None, blank=True, null=True,
+                                  related_name='cylinders',
+                                  verbose_name="Epson No")
+    design_product = models.CharField(max_length=255, default="",
+                                      blank=True, null=True,
+                                      verbose_name="Design / Product")
+    cylinder_no = models.CharField(max_length=255, default="",
+                                   blank=True, null=True,
+                                   verbose_name="Cylinder No")
+    customer_name = models.CharField(max_length=255, default="",
+                                     blank=True, null=True,
+                                     verbose_name="Customer Name")
+
+    pattern_type = models.CharField(max_length=50, choices=CYLINDER_PATTERN_TYPE,
+                                    default="", blank=True, null=True,
+                                    verbose_name="Pattern Type")
+    making_method = models.CharField(max_length=50, choices=CYLINDER_MAKING_METHOD,
+                                     default="", blank=True, null=True,
+                                     verbose_name="Making Method")
+    cylinder_brief = models.CharField(max_length=50, choices=CYLINDER_BRIEF,
+                                      default="", blank=True, null=True,
+                                      verbose_name="Cylinder Brief")
+    customers_pip_inf = models.CharField(max_length=255, default="",
+                                         blank=True, null=True,
+                                         verbose_name="Customers Pipe Inf")
+
+    # ---------- Layout ----------
+    slitting_line_color = models.CharField(max_length=255, default="",
+                                           blank=True, null=True,
+                                           verbose_name="Slitting Line 2mm Color")
+
+    pattern_width_1 = models.DecimalField(max_digits=10, decimal_places=2,
+                                          default=0, blank=True, null=True)
+    pattern_width_2 = models.DecimalField(max_digits=10, decimal_places=2,
+                                          default=0, blank=True, null=True)
+    pattern_width_add = models.DecimalField(max_digits=10, decimal_places=2,
+                                            default=0, blank=True, null=True)
+    pattern_width_total = models.DecimalField(max_digits=12, decimal_places=2,
+                                              default=0, blank=True, null=True,
+                                              verbose_name="Pattern Width Total (mm)")
+
+    media_width = models.DecimalField(max_digits=10, decimal_places=2,
+                                      default=0, blank=True, null=True,
+                                      verbose_name="Media Width (mm)")
+    engraving_width = models.DecimalField(max_digits=10, decimal_places=2,
+                                          default=0, blank=True, null=True,
+                                          verbose_name="Engraving Width (mm)")
+
+    cir_1 = models.DecimalField(max_digits=10, decimal_places=2,
+                                default=0, blank=True, null=True)
+    cir_2 = models.DecimalField(max_digits=10, decimal_places=2,
+                                default=0, blank=True, null=True)
+    cir_total = models.DecimalField(max_digits=12, decimal_places=2,
+                                    default=0, blank=True, null=True,
+                                    verbose_name="Circumference Total (mm)")
+
+    mark_line = models.CharField(max_length=50, choices=CYLINDER_MARK_LINE,
+                                 default="", blank=True, null=True,
+                                 verbose_name="Mark Line")
+
+    # ---------- Print / size / qty ----------
+    print_media = models.CharField(max_length=255, default="",
+                                   blank=True, null=True,
+                                   verbose_name="Print Media")
+    cylinder_size_length = models.CharField(max_length=255, default="",
+                                            blank=True, null=True,
+                                            verbose_name="Cylinder Length")
+    cylinder_size_cir = models.CharField(max_length=255, default="",
+                                         blank=True, null=True,
+                                         verbose_name="Cylinder Cir")
+    quantity_color = models.CharField(max_length=50, default="",
+                                      blank=True, null=True,
+                                      verbose_name="Quantity Colors")
+    quantity_pieces = models.CharField(max_length=50, default="",
+                                       blank=True, null=True,
+                                       verbose_name="Quantity Pieces")
+    method_of_print = models.CharField(max_length=50,
+                                       choices=CYLINDER_PRINT_METHOD,
+                                       default="", blank=True, null=True,
+                                       verbose_name="Method of Print")
+
+    common_no = models.CharField(max_length=255, default="",
+                                 blank=True, null=True,
+                                 verbose_name="Common No")
+    seamless = models.BooleanField(default=False, verbose_name="Seamless")
+    increase_by_diameter = models.CharField(max_length=50, default="",
+                                            blank=True, null=True,
+                                            verbose_name="Increase by Diameter")
+
+    # ---------- Casing cap ----------
+    outer_diameter = models.CharField(max_length=255, default="",
+                                      blank=True, null=True,
+                                      verbose_name="Outer Diameter")
+    inner_diameter = models.CharField(max_length=255, default="",
+                                      blank=True, null=True,
+                                      verbose_name="Inner Diameter")
+    taper = models.CharField(max_length=255, default="", blank=True, null=True)
+    flange = models.CharField(max_length=255, default="", blank=True, null=True)
+    key_way = models.CharField(max_length=255, default="", blank=True, null=True,
+                               verbose_name="Key Way")
+    key_way_x = models.CharField(max_length=255, default="", blank=True, null=True,
+                                 verbose_name="Key Way X")
+
+    # ---------- Outer bleeding ----------
+    outer_bleeding_l = models.CharField(max_length=255, default="",
+                                        blank=True, null=True,
+                                        verbose_name="Outer Bleeding L")
+    outer_bleeding_r = models.CharField(max_length=255, default="",
+                                        blank=True, null=True,
+                                        verbose_name="Outer Bleeding R")
+
+    # ---------- Eye mark ----------
+    eye_mark_color = models.CharField(max_length=255, default="",
+                                      blank=True, null=True,
+                                      verbose_name="Eye Mark Color")
+    eye_mark_size = models.CharField(max_length=255, default="",
+                                     blank=True, null=True,
+                                     verbose_name="Eye Mark Size")
+    eye_mark_size_x = models.CharField(max_length=255, default="",
+                                       blank=True, null=True,
+                                       verbose_name="Eye Mark Size X")
+
+    # ---------- Special requirement ----------
+    special_requirement = models.TextField(default="", max_length=5000,
+                                           blank=True, null=True,
+                                           verbose_name="Special Requirement")
+
+    # ---------- Sign date ----------
+    sign_year = models.CharField(max_length=10, default="",
+                                 blank=True, null=True)
+    sign_month = models.CharField(max_length=10, default="",
+                                  blank=True, null=True)
+    sign_day = models.CharField(max_length=10, default="",
+                                blank=True, null=True)
+
+    # ---------- 10-column grid (color / quantity / common) ----------
+    grid_data = models.JSONField(default=dict, blank=True, null=True,
+                                 verbose_name="Print Grid Data")
+
+    date = models.DateField(auto_now_add=False, default=timezone.now,
+                            blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '36 Cylinders'
+        ordering = ('-date', '-id')
+
+    def __str__(self):
+        return self.cylinder_code or f"Cyl-{self.id}"
+
+    def save(self, *args, **kwargs):
+        if not self.cylinder_code:
+            self.cylinder_code = modal_code_gen("CYL", Cylinder)
+
+        if self.epson_job and self.epson_job.customer:
+            if not self.customer_name:
+                self.customer_name = self.epson_job.customer.Account_Name
+
+        super(Cylinder, self).save(*args, **kwargs)
+
+    # ---------- Admin helpers ----------
+    def print_pdf(self):
+        if self.id:
+            return mark_safe(
+                f'<div class="btn-div">'
+                f'<a class="address_label_a" target="_blank" '
+                f'href="/api/cylinder_print/{self.id}/">Print PDF</a>'
+                f'</div>'
+            )
+        return mark_safe('------')
+
+    def voucher_code(self):
+        return mark_safe(
+            f"<div><a href='/app/cylinder/{self.id}/change/'>{self.cylinder_code}</a></div>"
+        )
+
+    def grid_color_cells(self):
+        """Returns list of 10 values for the 'color' row."""
+        if not self.grid_data:
+            return [''] * 10
+        vals = self.grid_data.get('color', [])
+        return (vals + [''] * 10)[:10]
+
+    def grid_quantity_cells(self):
+        if not self.grid_data:
+            return [''] * 10
+        vals = self.grid_data.get('quantity', [])
+        return (vals + [''] * 10)[:10]
+
+    def grid_common_cells(self):
+        if not self.grid_data:
+            return [''] * 10
+        vals = self.grid_data.get('common', [])
+        return (vals + [''] * 10)[:10]
+        
+
+
+
+
+# ============================================================
+# PURCHASE REQUEST MODULE
+# ============================================================
+
+PURCHASE_REQUEST_TYPE = (
+    ('Inventory Based', 'Inventory Based'),
+    ('Manufacturing',     'Manufacturing Based'),
+)
+
+PURCHASE_TRANS_TYPE = (
+    ('General',   'General'),
+    ('Urgent',    'Urgent'),
+    ('Emergency', 'Emergency'),
+    ('Routine',   'Routine'),
+)
+
+PURCHASE_OPEN_TYPE = (
+    ('Open Market', 'Open Market'),
+    ('Contracted',  'Contracted'),
+    ('Direct',      'Direct'),
+    ('Tender',      'Tender'),
+)
+
+PURCHASE_REQUEST_STATUS = (
+    ('Pending',   'Pending'),
+    ('Approved',  'Approved'),
+    ('Rejected',  'Rejected'),
+    ('Completed', 'Completed'),
+)
+
+
+class PurchaseRequest(models.Model):
+    # ---------- Auto ----------
+    user    = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    request_id = models.CharField(max_length=255, default="", unique=True,
+                                  blank=True, null=True,
+                                  verbose_name="Request #")
+
+    # ---------- Header fields ----------
+    department = models.ForeignKey(Department, on_delete=models.SET_NULL,
+                                   default=None, blank=True, null=True)
+
+    requested_supplier = models.ForeignKey(
+        OpenAccount, on_delete=models.SET_NULL,
+        default=None, blank=True, null=True,
+        related_name='purchase_requests',
+        verbose_name="Requested Supplier"
+    )
+
+    reference          = models.CharField(max_length=255, default="",
+                                          blank=True, null=True)
+    basis_of_purchase  = models.CharField(max_length=500, default="",
+                                          blank=True, null=True)
+    remarks            = models.TextField(max_length=5000, default="",
+                                          blank=True, null=True)
+
+    req_type = models.CharField(max_length=50, choices=PURCHASE_REQUEST_TYPE,
+                                default='Inventory Based',
+                                blank=True, null=True,     
+                                verbose_name="Type")
+    trans_type = models.CharField(max_length=50, choices=PURCHASE_TRANS_TYPE,
+                                  default='General',
+                                  blank=True, null=True,    
+                                  verbose_name="Trans. Type")
+    purchase_type = models.CharField(max_length=50, choices=PURCHASE_OPEN_TYPE,
+                                     default='Open Market',
+                                     blank=True, null=True, 
+                                     verbose_name="Purchase Type")
+
+    date = models.DateField(auto_now_add=False, default=timezone.now)
+
+    mir  = models.CharField(max_length=255, default="", blank=True, null=True,
+                            verbose_name="MIR #")
+
+
+    status = models.CharField(max_length=50, choices=PURCHASE_REQUEST_STATUS,
+                              default='Pending',
+                              blank=True, null=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '37 Purchase Requests'
+        ordering = ('-date', '-id')
+
+    def __str__(self):
+        return self.request_id or f"PR-{self.id}"
+
+    def save(self, *args, **kwargs):
+        if not self.request_id:
+            base_code = modal_code_gen("PR", PurchaseRequest)
+            new_code = base_code
+            counter = 1
+            
+            # Check karein ke generated code DB me pehle se to nahi hai
+            while PurchaseRequest.objects.filter(request_id=new_code).exists():
+                new_code = f"{base_code}-{counter}"
+                counter += 1
+                
+            self.request_id = new_code
+            
+        super(PurchaseRequest, self).save(*args, **kwargs)
+
+    # ---------- Admin helpers ----------
+    def print_pdf(self):
+        if self.id:
+            return mark_safe(
+                f'<div class="btn-div">'
+                f'<a class="address_label_a" target="_blank" '
+                f'href="/api/purchase_request_print/{self.id}/">Print PDF</a>'
+                f'</div>'
+            )
+        return mark_safe('------')
+
+    def voucher_code(self):
+        return mark_safe(
+            f"<div><a href='/app/purchaserequest/{self.id}/change/'>{self.request_id}</a></div>"
+        )
+
+    def Total_Items(self):
+        return self.items.count() if hasattr(self, 'items') else 0
+
+    def Total_Qty(self):
+        agg = PurchaseRequestItem.objects.filter(request=self).aggregate(
+            total=Sum('qty')
+        )
+        return agg['total'] or 0
+
+    def BALANCE(self):
+        get_item = PurchaseRequestItem.objects.filter(request=self)
+    
+        total_bal = 0
+        for i in get_item:
+            total_bal += round(i.balance_qty()['qty1'], 3)
+
+        return mark_safe(f"<div class='remain_qty'>Remain Qty : {total_bal}</div>")
+
+    @property
+    def balance_qty_total(self):
+        total = Decimal('0.000')
+
+        for item in self.items.all():
+            balance = item.balance_qty()
+            total += balance['qty1'] + balance['qty2']
+
+        return total
+
+    @property
+    def used_qty_total(self):
+        total = Decimal('0.000')
+
+        for item in self.items.all():
+            po_qty = PurchaseOrderItem.objects.filter(
+                order__purchase_request=self,
+                product=item.product
+            ).aggregate(
+                total=Coalesce(Sum('qty'), Value(0))
+            )['total']
+
+            total += po_qty or Decimal('0.000')
+
+        return total
+
+    
+
+
+class PurchaseRequestItem(models.Model):
+    user    = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    request = models.ForeignKey(PurchaseRequest, on_delete=models.CASCADE,
+                                related_name='items')
+
+    product      = models.ForeignKey(ProductMaster, on_delete=models.CASCADE)
+    product_code = models.CharField(max_length=255, default="",
+                                    blank=True, null=True)
+
+    qty  = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    uom = models.ForeignKey(Units, on_delete=models.SET_NULL,
+                             default=None, blank=True, null=True,
+                             related_name='PR_UOM_1')
+
+
+    qty2 = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    uom2 = models.ForeignKey(Units, on_delete=models.SET_NULL,
+                             default=None, blank=True, null=True,
+                             related_name='PR_UOM_2')
+
+    product_description = models.CharField(max_length=500, default="",
+                                           blank=True, null=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '38 Purchase Request Items'
+        ordering = ('id',)
+
+
+    def balance_qty(self):
+        get_pr_po_all_sum_qty =  PurchaseOrderItem.objects.filter(order__purchase_request=self.request , product=self.product).aggregate(
+            total_qty1=Coalesce(Sum("qty"), Value(0)),
+            total_qty2=Coalesce(Sum("qty2"), Value(0)),
+        )
+    
+        bal_qty1 = self.qty - get_pr_po_all_sum_qty['total_qty1'] 
+        bal_qty2 = self.qty2 - get_pr_po_all_sum_qty['total_qty2'] 
+
+        return {'qty1':bal_qty1 , 'qty2':bal_qty2}
+
+
+    
+
+
+    def __str__(self):
+        return f"{self.request.request_id} - {self.product.item_name}"        
+
+
+
+
+
+# ============================================================
+# PURCHASE ORDER MODULE
+# ============================================================
+
+PURCHASE_ORDER_TYPE = (
+    ('Inventory Based', 'Inventory Based'),
+    ('Manufacturing Based',     'Manufacturing Based'),
+)
+
+PURCHASE_ORDER_STATUS = (
+    ('Draft',     'Draft'),
+    ('Approved',  'Approved'),
+    ('Closed',    'Closed'),
+    ('Cancelled', 'Cancelled'),
+)
+
+class PurchaseOrder(models.Model):
+    # ---------- Auto ----------
+    user    = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    po_no = models.CharField(max_length=255, default="", unique=True,
+                             blank=True, null=True,
+                             verbose_name="Purchase Order #")
+
+    status = models.CharField(max_length=50, choices=PURCHASE_ORDER_STATUS,
+                              default='Approved',
+                              blank=True, null=True)
+
+    # ---------- Header fields ----------
+    party_account = models.ForeignKey(
+        OpenAccount, on_delete=models.SET_NULL,
+        default=None, blank=True, null=True,
+        related_name='purchase_orders',
+        verbose_name="Party Account"
+    )
+    party_ref = models.CharField(max_length=255, default="",
+                                 blank=True, null=True,
+                                 verbose_name="Party Ref")
+
+    date = models.DateField(auto_now_add=False, default=timezone.now,
+                            blank=True, null=True)
+
+    comments = models.TextField(max_length=5000, default="",
+                                blank=True, null=True)
+
+    purchase_request = models.ForeignKey(
+        PurchaseRequest, on_delete=models.SET_NULL,
+        default=None, blank=True, null=True,
+        related_name='purchase_orders',
+        verbose_name="Purchase Request"
+    )
+
+    order_type = models.CharField(max_length=50, choices=PURCHASE_ORDER_TYPE,
+                                  default='Inventory Based',
+                                  blank=True, null=True,
+                                  verbose_name="Type")
+
+    address = models.CharField(max_length=500,blank=True,null=True,verbose_name="Address",help_text="Delivery / receiving address for this challan")
+
+    close_date = models.DateField(auto_now_add=False, blank=True, null=True,
+                                  verbose_name="Close Date")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '39 Purchase Orders'
+
+
+    def __str__(self):
+        return self.po_no or f"PO-{self.id}"
+
+    def save(self, *args, **kwargs):
+        if not self.po_no:
+            self.po_no = modal_code_gen("PO", PurchaseOrder)
+        super(PurchaseOrder, self).save(*args, **kwargs)
+
+    # ---------- Admin helpers ----------
+    def print_pdf(self):
+        if self.id:
+            return mark_safe(
+                f'<div class="btn-div">'
+                f'<a class="address_label_a" target="_blank" '
+                f'href="/api/purchase_order_print/{self.id}/">Print PDF</a>'
+                f'</div>'
+            )
+        return mark_safe('------')
+
+    def voucher_code(self):
+        return mark_safe(
+            f"<div><a href='/app/purchaseorder/{self.id}/change/'>{self.po_no}</a></div>"
+        )
+
+    def Total_Items(self):
+        return self.items.count() if hasattr(self, 'items') else 0
+
+    def Total_Qty(self):
+        return self.items.aggregate(
+            total=Coalesce(Sum('qty'), Value(0))
+        )['total'] or 0
+
+    def Total_Gross(self):
+        return sum((it.gross_amount or 0) for it in self.items.all())
+
+    def Total_Discount(self):
+        return sum((it.discount_amount or 0) for it in self.items.all())
+
+    def Total_Tax(self):
+        return sum((it.sales_tax_amount or 0) for it in self.items.all())
+
+    def Total_Net(self):
+        return sum((it.net_amount or 0) for it in self.items.all())
+
+    def is_challan_closed(self):
+        """
+        Returns True if the total qty in external challans 
+        is >= 95% of the total purchase order qty.
+        """
+        # Sum of all PO item quantities
+        po_total_qty = self.items.aggregate(total=Sum('qty'))['total'] or 0
+        
+        if po_total_qty <= 0:
+            return False
+
+        # Sum of all challan item quantities linked to this PO
+        challan_total_qty = ExternalChallanItem.objects.filter(
+            purchase_order=self
+        ).aggregate(total=Sum('qty'))['total'] or 0
+
+        # 95% threshold
+        threshold = po_total_qty * Decimal('0.95')
+        
+        return challan_total_qty >= threshold
+
+    def challan_status(self):
+        """For admin display"""
+        if self.is_challan_closed():
+            return "Closed"
+        
+        po_total_qty = self.items.aggregate(total=Sum('qty'))['total'] or 0
+        challan_total_qty = ExternalChallanItem.objects.filter(
+            purchase_order=self
+        ).aggregate(total=Sum('qty'))['total'] or 0
+
+        if challan_total_qty > 0:
+            return "Partial"
+        return "Open"
+
+
+class PurchaseOrderItem(models.Model):
+    user    = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE,
+                              related_name='items')
+
+    request_no  = models.CharField(max_length=255, default="",
+                                   blank=True, null=True,
+                                   verbose_name="Req. No")
+
+    product      = models.ForeignKey(ProductMaster, on_delete=models.CASCADE)
+    product_code = models.CharField(max_length=255, default="",
+                                    blank=True, null=True)
+    product_name = models.CharField(max_length=255, default="",
+                                    blank=True, null=True)
+
+    product_description = models.CharField(max_length=500, default="",
+                                           blank=True, null=True)
+
+    qty  = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    uom = models.ForeignKey(Units, on_delete=models.SET_NULL,
+                             default=None, blank=True, null=True,
+                             related_name='PO_UOM_1')
+
+    qty2 = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    uom2 = models.ForeignKey(Units, on_delete=models.SET_NULL,
+                             default=None, blank=True, null=True,
+                             related_name='PO_UOM_2')
+
+    rate = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+
+    # ---------- Financials ----------
+    gross_amount          = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    discount_percentage   = models.DecimalField(max_digits=5, decimal_places=2, default=0.00,
+                                                verbose_name="Discount %")
+    discount_amount       = models.DecimalField(max_digits=18, decimal_places=2, default=0.00,
+                                                verbose_name="Discount Amount")
+    sales_tax_percentage  = models.DecimalField(max_digits=5, decimal_places=2, default=18.00,
+                                                verbose_name="Sales Tax %")
+    sales_tax_amount      = models.DecimalField(max_digits=18, decimal_places=2, default=0.00,
+                                                verbose_name="Sales Tax Amount")
+    net_amount            = models.DecimalField(max_digits=18, decimal_places=2, default=0.00,
+                                                verbose_name="Net Amount")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '40 Purchase Order Items'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f"{self.order.po_no} - {self.product.item_name if self.product else ''}"
+
+    def save(self, *args, **kwargs):
+        # Auto-calc line items
+        self.gross_amount = float(self.qty or 0) * float(self.rate or 0)
+        self.discount_amount = self.gross_amount * (float(self.discount_percentage or 0) / 100)
+        taxable = self.gross_amount - self.discount_amount
+        self.sales_tax_amount = taxable * (float(self.sales_tax_percentage or 0) / 100)
+        self.net_amount = taxable + self.sales_tax_amount
+
+        super(PurchaseOrderItem, self).save(*args, **kwargs)
+
+
+
+
+# ============================================================
+# EXTERNAL CHALLAN MODULE
+# ============================================================
+
+CHALLAN_TYPE_1 = (
+    ('Inventory Based', 'Inventory Based'),
+    ('Manufacturing Based', 'Manufacturing Based'),
+)
+
+CHALLAN_TYPE_2 = (
+    ('Local', 'Local'),
+    ('Import', 'Import'),
+)
+
+class ExternalChallan(models.Model):
+    # ---------- Auto ----------
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True, verbose_name="Branch")
+
+    
+    
+    challan_id = models.CharField(max_length=255, default="", unique=True, blank=True, null=True, verbose_name="Challan #")
+    date = models.DateField(auto_now_add=False, default=timezone.now, blank=True, null=True)
+
+
+    # ---------- Header fields ----------
+    party_account = models.ForeignKey(
+        OpenAccount, on_delete=models.SET_NULL,
+        default=None, blank=True, null=True,
+        related_name='external_challans',
+        verbose_name="Party Account"
+    )
+
+
+
+    reference = models.CharField(max_length=255, default="", blank=True, null=True)
+    comments = models.TextField(max_length=5000, default="", blank=True, null=True)
+    
+    type1 = models.CharField(max_length=50, choices=CHALLAN_TYPE_1, default='Inventory Based', blank=True, null=True, verbose_name="Type (Inventory/Store)")
+    type2 = models.CharField(max_length=50, choices=CHALLAN_TYPE_2, default='Local', blank=True, null=True, verbose_name="Type (Local/Import)")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '41 External Challans'
+    
+
+    def __str__(self):
+        return self.challan_id or f"CH-{self.id}"
+
+    def save(self, *args, **kwargs):
+        if not self.challan_id:
+            self.challan_id = modal_code_gen("CH", ExternalChallan)
+        super(ExternalChallan, self).save(*args, **kwargs)
+
+    def print_pdf(self):
+        if self.id:
+            return mark_safe(
+                f'<div class="btn-div">'
+                f'<a class="address_label_a" target="_blank" '
+                f'href="/api/external_challan_print/{self.id}/">Print PDF</a>'
+                f'</div>'
+            )
+        return mark_safe('------')
+
+    def voucher_code(self):
+        return mark_safe(
+            f"<div><a href='/app/externalchallan/{self.id}/change/'>{self.challan_id}</a></div>"
+        )
+
+
+class ExternalChallanItem(models.Model):
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT, default=None, blank=True, null=True, verbose_name="Branch")
+    
+    challan = models.ForeignKey(ExternalChallan, on_delete=models.CASCADE, related_name='items')
+    store = models.ForeignKey(CompanyUnits, on_delete=models.SET_NULL, default=None, blank=True, null=True, verbose_name="Store")
+    
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.SET_NULL, default=None, blank=True, null=True, verbose_name="Order #")
+    gatepass_no = models.CharField(max_length=255, default="", blank=True, null=True, verbose_name="Gatepass #")
+
+    product = models.ForeignKey(ProductMaster, on_delete=models.CASCADE)
+    product_code = models.CharField(max_length=255, default="", blank=True, null=True)
+    product_name = models.CharField(max_length=255, default="", blank=True, null=True)
+    product_description = models.CharField(max_length=500, default="", blank=True, null=True)
+
+    qty = models.DecimalField(max_digits=18, decimal_places=3, default=0.00, verbose_name="Quantity")
+    uom = models.ForeignKey(Units, on_delete=models.SET_NULL, default=None, blank=True, null=True, related_name='Challan_UOM_1')
+    
+    qty2 = models.DecimalField(max_digits=18, decimal_places=3, default=0.00, verbose_name="Quantity-2")
+    uom2 = models.ForeignKey(Units, on_delete=models.SET_NULL, default=None, blank=True, null=True, related_name='Challan_UOM_2')
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '42 External Challan Items'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f"{self.challan.challan_id} - {self.product.item_name if self.product else ''}"
+
+        
+
+
+# ============================================================
+# SALE ORDER MODULE
+# ============================================================
+
+SALE_ORDER_TYPE = (
+    ('Inventory Based', 'Inventory Based'),
+    ('Manufacturing Based',     'Manufacturing Based'),
+)
+
+SALE_ORDER_STATUS = (
+    ('Draft',     'Draft'),
+    ('Approved',  'Approved'),
+    ('Closed',    'Closed'),
+    ('Cancelled', 'Cancelled'),
+)
+
+
+class SaleOrder(models.Model):
+    # ---------- Auto ----------
+    user    = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    so_no = models.CharField(max_length=255, default="", unique=True,
+                             blank=True, null=True,
+                             verbose_name="Sale Order #")
+
+    status = models.CharField(max_length=50, choices=SALE_ORDER_STATUS,
+                              default='Approved',
+                              blank=True, null=True)
+
+    # ---------- Header fields ----------
+    customer = models.ForeignKey(
+        OpenAccount, on_delete=models.SET_NULL,
+        default=None, blank=True, null=True,
+        related_name='sale_orders',
+        verbose_name="Customer"
+    )
+    customer_ref = models.CharField(max_length=255, default="",
+                                    blank=True, null=True,
+                                    verbose_name="Customer Ref")
+
+    date = models.DateField(auto_now_add=False, default=timezone.now,
+                            blank=True, null=True)
+
+    delivery_date = models.DateField(auto_now_add=False, blank=True, null=True,
+                                     verbose_name="Expected Delivery Date")
+
+    comments = models.TextField(max_length=5000, default="",
+                                blank=True, null=True)
+
+    order_type = models.CharField(max_length=50, choices=SALE_ORDER_TYPE,
+                                  default='Inventory Based',
+                                  blank=True, null=True,
+                                  verbose_name="Type")
+
+    close_date = models.DateField(auto_now_add=False, blank=True, null=True,
+                                  verbose_name="Close Date")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '43 Sale Orders'
+        ordering = ('-date', '-id')
+
+    def __str__(self):
+        return self.so_no or f"SO-{self.id}"
+
+    def save(self, *args, **kwargs):
+        if not self.so_no:
+            base_code = modal_code_gen("SO", SaleOrder)
+            new_code = base_code
+            counter = 1
+            while SaleOrder.objects.filter(so_no=new_code).exists():
+                new_code = f"{base_code}-{counter}"
+                counter += 1
+            self.so_no = new_code
+        super(SaleOrder, self).save(*args, **kwargs)
+
+    # ---------- Admin helpers ----------
+    def print_pdf(self):
+        if self.id:
+            return mark_safe(
+                f'<div class="btn-div">'
+                f'<a class="address_label_a" target="_blank" '
+                f'href="/api/sale_order_print/{self.id}/">Print PDF</a>'
+                f'</div>'
+            )
+        return mark_safe('------')
+
+    def voucher_code(self):
+        return mark_safe(
+            f"<div><a href='/app/saleorder/{self.id}/change/'>{self.so_no}</a></div>"
+        )
+
+    def Total_Items(self):
+        return self.items.count() if hasattr(self, 'items') else 0
+
+    def Total_Gross(self):
+        return sum((it.gross_amount or 0) for it in self.items.all())
+
+    def Total_Discount(self):
+        return sum((it.discount_amount or 0) for it in self.items.all())
+
+    def Total_Tax(self):
+        return sum((it.sales_tax_amount or 0) for it in self.items.all())
+
+    def Total_Net(self):
+        return sum((it.net_amount or 0) for it in self.items.all())
+
+
+class SaleOrderItem(models.Model):
+    user    = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    order = models.ForeignKey(SaleOrder, on_delete=models.CASCADE,
+                              related_name='items')
+
+    product      = models.ForeignKey(ProductMaster, on_delete=models.CASCADE)
+    product_code = models.CharField(max_length=255, default="",
+                                    blank=True, null=True)
+    product_name = models.CharField(max_length=255, default="",
+                                    blank=True, null=True)
+
+    product_description = models.CharField(max_length=500, default="",
+                                           blank=True, null=True)
+
+    qty  = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    uom = models.ForeignKey(Units, on_delete=models.SET_NULL,
+                             default=None, blank=True, null=True,
+                             related_name='SO_UOM_1')
+
+    qty2 = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    uom2 = models.ForeignKey(Units, on_delete=models.SET_NULL,
+                             default=None, blank=True, null=True,
+                             related_name='SO_UOM_2')
+
+    rate = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+
+    # ---------- Financials ----------
+    gross_amount          = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    discount_percentage   = models.DecimalField(max_digits=5, decimal_places=2, default=0.00,
+                                                verbose_name="Discount %")
+    discount_amount       = models.DecimalField(max_digits=18, decimal_places=2, default=0.00,
+                                                verbose_name="Discount Amount")
+    sales_tax_percentage  = models.DecimalField(max_digits=5, decimal_places=2, default=18.00,
+                                                verbose_name="Sales Tax %")
+    sales_tax_amount      = models.DecimalField(max_digits=18, decimal_places=2, default=0.00,
+                                                verbose_name="Sales Tax Amount")
+    net_amount            = models.DecimalField(max_digits=18, decimal_places=2, default=0.00,
+                                                verbose_name="Net Amount")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '44 Sale Order Items'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f"{self.order.so_no} - {self.product.item_name if self.product else ''}"
+
+    def save(self, *args, **kwargs):
+        # Auto-calc line items (same logic as PurchaseOrderItem)
+        self.gross_amount = float(self.qty or 0) * float(self.rate or 0)
+        self.discount_amount = self.gross_amount * (float(self.discount_percentage or 0) / 100)
+        taxable = self.gross_amount - self.discount_amount
+        self.sales_tax_amount = taxable * (float(self.sales_tax_percentage or 0) / 100)
+        self.net_amount = taxable + self.sales_tax_amount
+
+        super(SaleOrderItem, self).save(*args, **kwargs)
+
+
+
+
+# ============================================================
+# SALE CHALLAN MODULE (against Sale Order)
+# ============================================================
+
+SALE_CHALLAN_TYPE_1 = (
+    ('Inventory Based', 'Inventory Based'),
+    ('Manufacturing Based', 'Manufacturing Based'),
+)
+
+SALE_CHALLAN_TYPE_2 = (
+    ('Local', 'Local'),
+    ('Export', 'Export'),
+)
+
+
+class SaleChallan(models.Model):
+    # ---------- Auto ----------
+    user    = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    challan_id = models.CharField(max_length=255, default="", unique=True,
+                                  blank=True, null=True,
+                                  verbose_name="Challan #")
+    date = models.DateField(auto_now_add=False, default=timezone.now,
+                            blank=True, null=True)
+
+    # ---------- Header ----------
+    customer = models.ForeignKey(
+        OpenAccount, on_delete=models.SET_NULL,
+        default=None, blank=True, null=True,
+        related_name='sale_challans',
+        verbose_name="Customer"
+    )
+
+    sale_order = models.ForeignKey(
+        SaleOrder, on_delete=models.SET_NULL,
+        default=None, blank=True, null=True,
+        related_name='sale_challans',
+        verbose_name="Sale Order"
+    )
+
+    store = models.ForeignKey(CompanyUnits, on_delete=models.SET_NULL,
+                              default=None, blank=True, null=True,
+                              verbose_name="Dispatch Store")
+
+    reference = models.CharField(max_length=255, default="",
+                                 blank=True, null=True)
+    comments  = models.TextField(max_length=5000, default="",
+                                 blank=True, null=True)
+
+    type1 = models.CharField(max_length=50, choices=SALE_CHALLAN_TYPE_1,
+                             default='Inventory Based',
+                             blank=True, null=True,
+                             verbose_name="Type (Inventory/Store)")
+    type2 = models.CharField(max_length=50, choices=SALE_CHALLAN_TYPE_2,
+                             default='Local',
+                             blank=True, null=True,
+                             verbose_name="Type (Local/Export)")
+
+    # ---------- Amount totals (calculated in save_items) ----------
+    gross_total    = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    discount_total = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    tax_total      = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    net_total      = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '45 Sale Challans'
+        ordering = ('-date', '-id')
+
+    def __str__(self):
+        return self.challan_id or f"SC-{self.id}"
+
+    def save(self, *args, **kwargs):
+        if not self.challan_id:
+            base_code = modal_code_gen("SC", SaleChallan)
+            new_code = base_code
+            counter = 1
+            while SaleChallan.objects.filter(challan_id=new_code).exists():
+                new_code = f"{base_code}-{counter}"
+                counter += 1
+            self.challan_id = new_code
+        super(SaleChallan, self).save(*args, **kwargs)
+
+    def recalc_totals(self):
+        """Recompute gross/discount/tax/net totals from items."""
+        from decimal import Decimal
+        items = self.items.all()
+        self.gross_total    = sum((i.gross_amount for i in items), Decimal('0'))
+        self.discount_total = sum((i.discount_amount for i in items), Decimal('0'))
+        self.tax_total      = sum((i.sales_tax_amount for i in items), Decimal('0'))
+        self.net_total      = sum((i.net_amount for i in items), Decimal('0'))
+        SaleChallan.objects.filter(pk=self.pk).update(
+            gross_total=self.gross_total,
+            discount_total=self.discount_total,
+            tax_total=self.tax_total,
+            net_total=self.net_total,
+        )
+
+    # ---------- Admin helpers ----------
+    def print_pdf(self):
+        if self.id:
+            return mark_safe(
+                f'<div class="btn-div">'
+                f'<a class="address_label_a" target="_blank" '
+                f'href="/api/sale_challan_print/{self.id}/">Print PDF</a>'
+                f'</div>'
+            )
+        return mark_safe('------')
+
+    def voucher_code(self):
+        return mark_safe(
+            f"<div><a href='/app/salechallan/{self.id}/change/'>{self.challan_id}</a></div>"
+        )
+
+
+class SaleChallanItem(models.Model):
+    user    = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                default=None, blank=True, null=True)
+    branche = models.ForeignKey(Branche, on_delete=models.SET_DEFAULT,
+                                default=None, blank=True, null=True,
+                                verbose_name="Branch")
+
+    challan = models.ForeignKey(SaleChallan, on_delete=models.CASCADE,
+                                related_name='items')
+
+    sale_order_item = models.ForeignKey(
+        SaleOrderItem, on_delete=models.SET_NULL,
+        default=None, blank=True, null=True,
+        related_name='challan_items',
+        verbose_name="SO Item"
+    )
+
+    product      = models.ForeignKey(ProductMaster, on_delete=models.CASCADE)
+    product_code = models.CharField(max_length=255, default="",
+                                    blank=True, null=True)
+    product_name = models.CharField(max_length=255, default="",
+                                    blank=True, null=True)
+    product_description = models.CharField(max_length=500, default="",
+                                           blank=True, null=True)
+
+    qty  = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    uom  = models.ForeignKey(Units, on_delete=models.SET_NULL,
+                              default=None, blank=True, null=True,
+                              related_name='SC_UOM_1')
+
+    qty2 = models.DecimalField(max_digits=18, decimal_places=3, default=0.00)
+    uom2 = models.ForeignKey(Units, on_delete=models.SET_NULL,
+                              default=None, blank=True, null=True,
+                              related_name='SC_UOM_2')
+
+    rate = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+
+    # ---------- Financials ----------
+    gross_amount         = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    discount_percentage  = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)
+    discount_amount      = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    sales_tax_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)
+    sales_tax_amount     = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+    net_amount           = models.DecimalField(max_digits=18, decimal_places=2, default=0.00)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = '46 Sale Challan Items'
+        ordering = ('id',)
+
+    def __str__(self):
+        return f"{self.challan.challan_id} - {self.product.item_name if self.product else ''}"
+
+    # ---------- Calculations ----------
+    def save(self, *args, **kwargs):
+        self.gross_amount = float(self.qty or 0) * float(self.rate or 0)
+        self.discount_amount = self.gross_amount * (float(self.discount_percentage or 0) / 100)
+        taxable = self.gross_amount - self.discount_amount
+        self.sales_tax_amount = taxable * (float(self.sales_tax_percentage or 0) / 100)
+        self.net_amount = taxable + self.sales_tax_amount
+
+        super(SaleChallanItem, self).save(*args, **kwargs)
+
+        # 🔻 Stock update — SALE OUT entry
+        self.sync_stockladger_entry()
+
+        # 🔻 Update parent totals
+        try:
+            self.challan.recalc_totals()
+        except Exception:
+            pass
+
+    def sync_stockladger_entry(self):
+        """Sale Challan item → stock OUT from dispatch store."""
+        challan_item_ct = ContentType.objects.get_for_model(SaleChallanItem)
+        StockLadger.objects.update_or_create(
+            voucher_type=challan_item_ct,
+            voucher_id=self.id,
+            defaults={
+                'user': self.user,
+                'branche': self.branche,
+                'Store': self.challan.store,
+                'department': None,
+                'item': self.product,
+                'voucher_type': challan_item_ct,
+                'voucher_id': self.id,
+                'description': f"Sale Challan {self.challan.challan_id}",
+                'Stock_In': 0,
+                'Stock_Out': self.qty,
+                'date': self.challan.date,
+            }
+        )
+
+
+# ==================== Ahmed Code end ====================
+
+
+
+
+
+
+
+
+YES_OR_NO = (
+    ('YES' , "YES"),
+    ('NO' , 'NO')
+)
+
+
+PURCHASE_INVOICE_TPYE = (
+    ('PURCHASE' , "PURCHASE"),
+    ('PURCHASE RETURN' , 'PURCHASE RETURN'),
+)
+
+INVOICE_TAX_TYPE = (
+    ('Item Wise Tax' , "Item Wise Tax"),
+    ('Party Wise Tax' , 'Party Wise Tax'),
+    ('Manually Enter Tax' , 'Manually Enter Tax'),
+    
+)
+
+
 class PurchaseInvoice(models.Model):
     user = models.ForeignKey(User , on_delete=models.SET_NULL , default=None , blank=True , null=True)
     branche = models.ForeignKey(Branche , on_delete=models.SET_DEFAULT , default=None , blank=True , null=True , verbose_name="Branch")
@@ -3177,7 +4640,13 @@ class PurchaseInvoice(models.Model):
     Credit_days = models.PositiveIntegerField(default=0)
     Terms = models.PositiveIntegerField(default=0)
     Invoice_Type =  models.CharField(max_length=255 , choices=PURCHASE_INVOICE_TPYE)
-    
+
+    is_stock = models.CharField(choices=YES_OR_NO , max_length=255 , default="Yes")
+
+    # ahmed code start
+    external_challan = models.ForeignKey(ExternalChallan, on_delete=models.SET_NULL, default=None, blank=True, null=True, related_name='purchase_invoices', verbose_name="Purchase Receiving")
+    # ahmed code end
+
     Gross_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Discount_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     Sale_Tax_Amount_Total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
@@ -3228,11 +4697,14 @@ class PurchaseInvoice(models.Model):
         
     
     def INVOICE_TYPE(self):
+        stock_badge = ''
+        if self.is_stock == "No":
+            stock_badge = ' <small style="color:#c0392b;">(No Stock)</small>'
+        
         if self.Invoice_Type == 'PURCHASE':
-            return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_down">Purchase <i style="margin-left:4px;" class="fa fa-arrow-down" aria-hidden="true"></i> </div>')
+            return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_down">Purchase <i style="margin-left:4px;" class="fa fa-arrow-down" aria-hidden="true"></i>{stock_badge}</div>')
         else:
-            return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_up"> Purchase Return <i style="margin-left:4px;" class="fa fa-arrow-up" aria-hidden="true"></i></div>') 
-    
+            return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_up"> Purchase Return <i style="margin-left:4px;" class="fa fa-arrow-up" aria-hidden="true"></i>{stock_badge}</div>')    
 
     def INVOICE_Status(self):
         return mark_safe(f'<div style="padding: 7px;" class="Product_stock_andicate _product_stock_down">Unpaid <i style="margin-left:4px;" class="fa fa-arrow-down" aria-hidden="true"></i> </div>')
@@ -3607,7 +5079,8 @@ class PurchaseInvoiceItem(models.Model):
         
     def save(self, *args, **kwargs):
         super(PurchaseInvoiceItem, self).save(*args, **kwargs)
-        self.sync_stockladger_entry()
+        if self.inovice and self.inovice.is_stock == "Yes":
+            self.sync_stockladger_entry()
 
 
        
@@ -3671,6 +5144,8 @@ class SaleInvoice(models.Model):
     Credit_days = models.PositiveIntegerField(default=0)
     Terms = models.PositiveIntegerField(default=0)
     Invoice_Type =  models.CharField(max_length=255 , choices=SALE_INVOICE_TPYE)
+    is_stock = models.CharField(choices=YES_OR_NO, max_length=255, default="Yes")
+    sale_challan = models.ForeignKey(SaleChallan,on_delete=models.SET_NULL,default=None, blank=True, null=True,related_name='sale_invoices',verbose_name="Sale Challan")
 
     DELIVERY_RIDER = models.ForeignKey(CourierServiceProvider , on_delete=models.SET_NULL , default=None , blank=True , null=True , verbose_name='Select Courier For Delivery')
     Api_Sp_Type = models.CharField(choices=API_SHIPMENT_TYPE,  max_length=50 , default='COD' , blank=True , null=True)
@@ -5740,6 +7215,8 @@ class SaleInvoiceItem(models.Model):
     Net_total = models.DecimalField(max_digits=18, decimal_places=2 , default=0.00)
     date = models.DateTimeField(auto_now_add=True)
 
+    sale_challan_item = models.ForeignKey('SaleChallanItem',on_delete=models.SET_NULL,null=True, blank=True,related_name='invoice_items',)
+
 
     def __str__(self):
         if self.Product:
@@ -5830,7 +7307,9 @@ class SaleInvoiceItem(models.Model):
 
     def save(self, *args, **kwargs):
         super(SaleInvoiceItem, self).save(*args, **kwargs)
-        self.sync_stockladger_entry()
+        # Only sync stock if parent invoice has is_stock = Yes
+        if self.inovice and self.inovice.is_stock == "Yes":
+            self.sync_stockladger_entry()
 
 
        
@@ -7368,3 +8847,10 @@ class DepartmentStockLadger(models.Model):
 
     def __str__(self):
         return f"{self.item.item_name}: Stock In {self.Stock_In}, Stock Out {self.Stock_Out}"
+
+
+
+
+
+
+

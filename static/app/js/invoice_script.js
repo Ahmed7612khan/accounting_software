@@ -1,6 +1,3 @@
-
-
-
   
 
 $(`#product_name_id_1`).select2();

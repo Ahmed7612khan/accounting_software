@@ -202,4 +202,47 @@ urlpatterns = [
 
     # path('invoice_ledger_view_js/' , views.invoice_ledger_view , name="invoice_ledger_view"),
 
+
+
+    # ============= Ahemed code start ==========================
+    path('epson_job_print/<int:job_id>/', views.epson_job_print_html, name='epson_job_print_html'),
+    path('cylinder_print/<int:cyl_id>/', views.cylinder_print_html, name='cylinder_print_html'),
+    path('purchase_request_print/<int:pr_id>/', views.purchase_request_print_html, name='purchase_request_print_html'),
+    path('purchase_order_print/<int:po_id>/', views.purchase_order_print_html, name='purchase_order_print_html'),
+    path('pr_items_json/<int:pr_id>/', views.pr_items_json, name='pr_items_json'),
+    path('get_po_items/<int:po_id>/', views.get_po_items_json, name='get_po_items_json'),
+    path('external_challan_print/<int:ch_id>/', views.external_challan_print_html, name='external_challan_print_html'),
+    path('add_quick_layer/', views.add_quick_layer_json, name='add_quick_layer_json'),
+    path('get_external_challan_items/<int:ch_id>/',views.get_external_challan_items_json,name='get_external_challan_items_json'),
+    path('get_po_items/<int:po_id>/',views.get_po_items_json,name='get_po_items_json'),
+    path('pr_items/<int:pr_id>/',views.pr_items_json,name='pr_items_json'),
+    path('epson_customer_search/', views.epson_customer_search, name='epson_customer_search'),
+    path('po_vendor_search/', views.po_vendor_search, name='po_vendor_search'),
+    path('pr_supplier_search/', views.pr_supplier_search, name='pr_supplier_search'),
+    path('po_purchase_request_search/', views.po_purchase_request_search, name='po_purchase_request_search'),
+    path('pr_product_search/', views.pr_product_search, name='pr_product_search'),
+    path('po_product_search/', views.po_product_search, name='po_product_search'),
+    path('sale_order_print/<int:pk>/', views.sale_order_print, name='sale_order_print'),
+    path('sale_challan_print/<int:pk>/', views.sale_challan_print, name='sale_challan_print'),
+    path('get_sale_challan_items/<int:ch_id>/', views.get_sale_challan_items_json, name='get_sale_challan_items_json'),
+    path('po_Customer_search/', views.po_Customer_search, name='po_customer_search'),
+    path('so_search/', views.so_search, name='so_search'),
+    path('so_items_json/<int:so_id>/', views.so_items_json, name='so_items_json'),
+    path('print-invoice/<int:pk>/<str:inv_type>/pdf/', views.print_invoice_pdf, name="print_invoice_pdf"),
+    path('get_sale_order_items/<int:so_id>/', views.get_sale_order_items_json, name='get_sale_order_items_json'),
+    path("store_wise_products/", views.store_wise_products_search, name="store_wise_products"),
+
+
+
+
+
+
+    path('reports/purchase-request/', views.purchase_request_report, name='purchase_request_report'),
+    path('reports/purchase-order/',   views.purchase_order_report,   name='purchase_order_report'),
+    path('reports/purchase-challan/', views.purchase_challan_report, name='purchase_challan_report'),
+    path('reports/sale-order/',       views.sale_order_report,       name='sale_order_report'),
+    path('reports/sale-challan/',     views.sale_challan_report,     name='sale_challan_report'),
+    # ============= Ahemed code start ==========================
+
+
 ]

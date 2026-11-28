@@ -1,0 +1,82 @@
+{% load i18n admin_urls %}
+<div class="js-inline-admin-formset inline-group" id="{{ inline_admin_formset.formset.prefix }}-group"
+     data-inline-type="tabular"
+     data-inline-formset="{{ inline_admin_formset.inline_formset_data }}">
+  <div class="tabular inline-related {% if forloop.last %}last-related{% endif %}">
+    {{ inline_admin_formset.formset.management_form }}
+    <fieldset class="module {{ inline_admin_formset.classes }}">
+      <h2>{{ inline_admin_formset.opts.verbose_name_plural|capfirst }}</h2>
+      {{ inline_admin_formset.formset.non_form_errors }}
+
+      <table id="epson_history_table">
+        <thead>
+          <tr>
+            <th style="width:45%;">Working Descriptions</th>
+            <th style="width:25%;">Attachment</th>
+            <th style="width:20%;">Date</th>
+            <th style="width:10%;">Delete</th>
+          </tr>
+        </thead>
+        <tbody id="epson_history_tbody">
+          {% for inline_admin_form in inline_admin_formset %}
+            <tr class="form-row dynamic-epson-history {% if inline_admin_form.original or inline_admin_form.form.non_field_errors %}has_original{% endif %}">
+              <td class="field-working_descriptions">
+                {{ inline_admin_form.form.working_descriptions.errors }}
+                {{ inline_admin_form.form.working_descriptions }}
+              </td>
+              <td class="field-attachment">
+                {{ inline_admin_form.form.attachment.errors }}
+                {{ inline_admin_form.form.attachment }}
+                {% if inline_admin_form.original.attachment %}
+                  <br><a href="{{ inline_admin_form.original.attachment.url }}" target="_blank">View</a>
+                {% endif %}
+              </td>
+              <td class="field-date_of_line_history">
+                {{ inline_admin_form.form.date_of_line_history.errors }}
+                {{ inline_admin_form.form.date_of_line_history }}
+              </td>
+              <td class="delete">
+                {% if inline_admin_form.original %}
+                  {{ inline_admin_form.form.DELETE }}
+                {% endif %}
+                {% for hidden in inline_admin_form.form.hidden_fields %}{{ hidden }}{% endfor %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="epson-inline-actions">
+        <button type="button" class="button epson-add-more"
+                onclick="epsonAddHistoryRow('{{ inline_admin_formset.formset.prefix }}')">
+          + Add More
+        </button>
+      </div>
+    </fieldset>
+  </div>
+</div>
+
+<script>
+function epsonAddHistoryRow(prefix) {
+  const totalInput = document.getElementById('id_' + prefix + '-TOTAL_FORMS');
+  const tbody = document.getElementById('epson_history_tbody');
+  const rows = tbody.querySelectorAll('tr.dynamic-epson-history');
+  const newIndex = rows.length;
+  const tmpl = rows[rows.length - 1].cloneNode(true);
+
+  // reset index on names / ids
+  tmpl.innerHTML = tmpl.innerHTML
+    .replace(new RegExp(prefix + '-\\d+-', 'g'), prefix + '-' + newIndex + '-')
+    .replace(new RegExp('id_' + prefix + '-\\d+-', 'g'), 'id_' + prefix + '-' + newIndex + '-');
+
+  // clear inputs
+  tmpl.querySelectorAll('input, textarea, select').forEach(function (el) {
+    if (el.type === 'hidden' && el.name.endsWith('-id')) { el.value = ''; return; }
+    if (el.type === 'checkbox' || el.type === 'radio') { el.checked = false; return; }
+    if (el.type !== 'hidden') { el.value = ''; }
+  });
+
+  tbody.appendChild(tmpl);
+  totalInput.value = newIndex + 1;
+}
+</script>

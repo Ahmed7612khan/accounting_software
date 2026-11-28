@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+
+@page {
+    size: A4 landscape;
+    margin: 12mm 8mm 14mm 8mm;
+}
+
+body {
+    font-family: Helvetica;
+    font-size: 8pt;
+    color: #222222;
+}
+
+h1 {
+    font-size: 16pt;
+    margin: 0 0 4pt 0;
+    color: #1f4e78;
+}
+
+.meta {
+    font-size: 8pt;
+    color: #555555;
+    margin-bottom: 8pt;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+thead {
+    display: table-header-group;
+}
+
+th, td {
+    border: 0.5pt solid #999999;
+    padding: 3pt;
+    vertical-align: top;
+}
+
+th {
+    background-color: #1f4e78;
+    color: #ffffff;
+    font-weight: bold;
+    text-align: left;
+}
+
+tfoot td {
+    background-color: #d9e6f2;
+    font-weight: bold;
+}
+
+.no-data {
+    text-align: center;
+    color: #777777;
+    padding: 20pt;
+}
+
+</style>
+</head>
+<body>
+  <h1>{{ report.title }}</h1>
+  <div class="meta">{{ report.filter_summary }} &nbsp;|&nbsp; Generated: {{ generated }}</div>
+
+  {% if report.rows %}
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Document #</th>
+        <th>Account</th>
+        <th>Code</th>
+        <th>Product</th>
+        <th>UOM</th>
+        <th class="num">Qty</th>
+        <th>UOM2</th>
+        <th class="num">Qty2</th>
+        {% comment %} <th class="num">Requested</th> {% endcomment %}
+        <th class="num">Ordered</th>
+        <th class="num">Received/Disp</th>
+        <th class="num">Balance</th>
+        <th class="num">Balance Sec</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in report.rows %}
+      <tr>
+        <td>{{ r.date }}</td>
+        <td>{{ r.tx_label }}</td>
+        <td>{{ r.doc_no }}</td>
+        <td>{{ r.account }}</td>
+        <td>{{ r.product_code }}</td>
+        <td>{{ r.product_name }}</td>
+        <td>{{ r.uom }}</td>
+        <td class="num">{{ r.qty|floatformat:2 }}</td>
+        <td>{{ r.uom2 }}</td>
+        <td class="num">{{ r.qty2|floatformat:2 }}</td>
+        {% comment %} <td class="num">{% if r.requested != "" %}{{ r.requested|floatformat:2 }}{% else %}—{% endif %}</td> {% endcomment %}
+        <td class="num">{% if r.ordered != "" %}{{ r.ordered|floatformat:2 }}{% else %}—{% endif %}</td>
+        <td class="num">{% if r.received_or_dispatched != "" %}{{ r.received_or_dispatched|floatformat:2 }}{% else %}—{% endif %}</td>
+        <td class="num">{% if r.balance != "" %}{{ r.balance|floatformat:2 }}{% else %}—{% endif %}</td>
+        <td class="num">{% if r.balance2 != "" %}{{ r.balance2|floatformat:2 }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="7">TOTAL</td>
+        <td class="num">{{ report.totals.qty|floatformat:2 }}</td>
+        <td></td>
+        <td class="num">{{ report.totals.qty2|floatformat:2 }}</td>
+        <td colspan="2"></td>
+        <td class="num">{{ report.totals.balance|floatformat:2 }}</td>
+        <td class="num">{{ report.totals.balance2|floatformat:2 }}</td>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+    <div class="no-data">No records found for the selected filters.</div>
+  {% endif %}
+</body>
+</html>

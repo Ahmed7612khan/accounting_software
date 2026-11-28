@@ -1,0 +1,195 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Purchase Requisition — {{ pr.request_id }}</title>
+<style>
+  @page { size: A4; margin: 10mm 10mm 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 11px; color: #111; background: #eef1f5;
+    margin: 0; padding: 20px 0 60px;
+  }
+  .sheet {
+    width: 210mm; min-height: 297mm; background:#fff;
+    margin: 0 auto; padding: 10mm;
+    box-shadow: 0 6px 24px rgba(0,0,0,.12); border-radius: 6px;
+  }
+
+  .hdr { display:flex; align-items:flex-start; gap:12px;
+         border-bottom:2px solid {{ company_color }};
+         padding-bottom:8px; margin-bottom:12px; }
+  .hdr img { height:48px; width:auto; display:block; }
+  .hdr .info { flex:1; }
+  .hdr .info h1 { margin:0; font-size:15px; font-weight:700; color:{{ company_color }}; }
+  .hdr .info .sub { font-size:10px; color:#555; line-height:1.4; margin-top:2px; }
+  .hdr .right { text-align:right; font-size:10px; color:#333; }
+  .hdr .right .code { font-size:12px; font-weight:700; color:#c0392b; }
+
+  .title {
+    text-align:center; font-size:14px; font-weight:700;
+    margin:4px 0 10px; letter-spacing:.4px;
+  }
+
+  /* header info table */
+  table.info { width:100%; border-collapse:collapse; font-size:10.5px;
+               margin-bottom:10px; }
+  table.info td, table.info th {
+    border:1px solid #999; padding:5px 8px; vertical-align:middle; height:24px;
+  }
+  table.info th { background:#f0f0f0; font-weight:700; text-align:left;
+                  white-space:nowrap; width:14%; }
+  table.info td { width:19%; }
+
+  /* items table */
+  table.items { width:100%; border-collapse:collapse; font-size:10.5px;
+                margin-bottom:10px; }
+  table.items th, table.items td {
+    border:1px solid #999; padding:5px 6px; vertical-align:top;
+  }
+  table.items th {
+    background:#f0f0f0; font-weight:700; text-align:left;
+    font-size:10px; text-transform:uppercase;
+  }
+  table.items td.sn { text-align:center; width:28px; }
+  table.items tr:nth-child(even) td { background:#fafafa; }
+
+  .sign { display:flex; justify-content:space-between; gap:30px; margin-top:40px; }
+  .sign .box { flex:1; text-align:center; padding-top:26px;
+               border-top:1px solid #333; font-size:10px; color:#444; }
+
+  .footer { margin-top:18px; border-top:1px dashed #ccc; padding-top:8px;
+            font-size:9px; color:#888; text-align:center; }
+
+  .bar {
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:#222; color:#fff; padding:10px 14px; border-radius:40px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); display:flex; gap:8px; z-index:9999;
+  }
+  .bar button, .bar a {
+    padding:8px 16px; border-radius:30px; font-size:13px; font-weight:600;
+    border:none; cursor:pointer; text-decoration:none;
+  }
+  .btn-print { background:{{ company_color }}; color:{{ company_text_color }}; }
+  .btn-back  { background:rgba(255,255,255,.15); color:#fff; }
+
+  @media print {
+    body { background:#fff; padding:0; }
+    .sheet { width:auto; min-height:auto; margin:0; padding:0;
+             box-shadow:none; border-radius:0; }
+    .bar { display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+
+  <div class="hdr">
+    <img src="{{ company_logo }}" alt="logo">
+    <div class="info">
+      <h1>{{ company_name }}</h1>
+      <div class="sub">
+        {% if company_address %}{{ company_address }}<br>{% endif %}
+        {% if company_email %}{{ company_email }}{% endif %}
+        {% if company_phone %}{% if company_email %} · {% endif %}{{ company_phone }}{% endif %}
+      </div>
+    </div>
+    <div class="right">
+      <div class="code">Req #: {{ pr.request_id }}</div>
+      <div>Date: {{ pr.date|date:"Y-m-d" }}</div>
+    </div>
+  </div>
+
+  <div class="title">Purchase Requisition</div>
+
+  <table class="info">
+    <tr>
+      <th>Department</th><td>{{ pr.department.department_name|default:"—" }}</td>
+      <th>Type</th><td>{{ pr.req_type|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>Req. Supplier</th><td>{{ pr.requested_supplier.Account_Name|default:"—" }}</td>
+      <th>Trans. Type</th><td>{{ pr.trans_type|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>Reference</th><td>{{ pr.reference|default:"—" }}</td>
+      <th>Purchase Type</th><td>{{ pr.purchase_type|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>MIR #</th><td>{{ pr.mir|default:"—" }}</td>
+      <th>Unit</th><td>{{ pr.unit.unit_name|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>Basis of Purchase</th><td colspan="3">{{ pr.basis_of_purchase|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>Remarks</th><td colspan="3">{{ pr.remarks|default:"—"|linebreaksbr }}</td>
+    </tr>
+  </table>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th class="sn">#</th>
+        <th>Product Code</th>
+        <th>Product Name</th>
+        <th>Qty</th>
+        <th>UOM</th>
+        <th>Qty-2</th>
+        <th>UOM</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+        <tr>
+          <td class="sn">{{ forloop.counter }}</td>
+          <td>{{ it.product_code|default:it.product.Code }}</td>
+          <td>{{ it.product.item_name }}</td>
+          <td>{{ it.qty }}</td>
+          <td>{{ it.uom.unit_value|default:"" }}</td>
+          <td>{{ it.qty2 }}</td>
+          <td>{{ it.uom2.unit_value|default:"" }}</td>
+          <td>{{ it.product_description|default:"" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" style="text-align:center;color:#888;padding:18px;">
+          No items.
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="sign">
+    <div class="box">Requested By</div>
+    <div class="box">Checked By</div>
+    <div class="box">Approved By</div>
+  </div>
+
+  <div class="footer">
+    This is a computer-generated document · {{ pr.request_id }} ·
+    Printed on {% now "Y-m-d H:i" %}
+  </div>
+
+</div>
+
+<div class="bar">
+  <a href="/app/purchaserequest/{{ pr.id }}/change/" class="btn-back">← Back</a>
+  <button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button>
+</div>
+
+<script>
+  (function () {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('print') === '1') {
+      window.addEventListener('load', function () {
+        setTimeout(function () { window.print(); }, 250);
+      });
+    }
+  })();
+</script>
+</body>
+</html>

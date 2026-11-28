@@ -1,0 +1,38 @@
+{% extends "admin/reports/base_report.html" %}
+{% load humanize %}
+
+{% block table_header %}
+<th>#</th>
+<th>Challan #</th>
+<th>Date</th>
+<th>Customer</th>
+<th>Store</th>
+<th>Type 1</th>
+<th>Type 2</th>
+<th>Items</th>
+<th>Gross</th>
+<th>Discount</th>
+<th>Tax</th>
+<th>Net Amount</th>
+{% endblock %}
+
+{% block table_rows %}
+{% for o in qs %}
+<tr>
+  <td>{{ forloop.counter }}</td>
+  <td><strong>{{ o.challan_id }}</strong></td>
+  <td>{{ o.date|date:"d-M-Y" }}</td>
+  <td>{{ o.customer.Account_Name|default:"—" }}</td>
+  <td>{{ o.store.unit_name|default:"—" }}</td>
+  <td>{{ o.type1|default:"—" }}</td>
+  <td>{{ o.type2|default:"—" }}</td>
+  <td>{{ o.total_items }}</td>
+  <td>{{ o.gross_total|floatformat:2|intcomma }}</td>
+  <td>{{ o.discount_total|floatformat:2|intcomma }}</td>
+  <td>{{ o.tax_total|floatformat:2|intcomma }}</td>
+  <td><strong>{{ currency }} {{ o.net_total|floatformat:2|intcomma }}</strong></td>
+</tr>
+{% empty %}
+<tr><td colspan="12" class="empty-row">No records found.</td></tr>
+{% endfor %}
+{% endblock %}

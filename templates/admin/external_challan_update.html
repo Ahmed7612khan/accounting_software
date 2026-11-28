@@ -1,0 +1,826 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+<style>
+  #content-main .ch-wrap { padding: 10px 0 40px; }
+  .ch-card { background:#fff;border:1px solid #d7d7d7;border-radius:6px;
+             padding:16px 20px;max-width:1250px;margin:0 auto 16px;
+             font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+             font-size:12.5px;color:#111; }
+  .ch-head { display:flex;align-items:center;gap:14px;padding-bottom:10px;
+             border-bottom:1px solid #e5e5e5;margin-bottom:14px; }
+  .ch-head img { height:46px;width:auto;background:#fff;padding:3px;border-radius:6px; }
+  .ch-head h2 { margin:0;font-size:16px;font-weight:700;color:#222; }
+  .ch-head .sub { font-size:11px;color:#777;margin-top:2px; }
+  .ch-head .right { margin-left:auto;text-align:right; }
+  .ch-head .right .code { font-size:13px;font-weight:700;color:#c0392b; }
+  .ch-head .right .date { font-size:11px;color:#555;margin-top:3px; }
+
+  .ch-grid { display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 22px;margin-bottom:14px; }
+  .ch-field { display:flex;align-items:center;gap:8px; }
+  .ch-field > label { min-width:108px;font-size:12px;color:#333;font-weight:600;margin:0; }
+  .ch-field input[type=text], .ch-field input[type=date],
+  .ch-field select, .ch-field textarea {
+    flex:1;padding:5px 8px;border:1px solid #c7c7c7;border-radius:4px;
+    font-size:12.5px;box-sizing:border-box;font-family:inherit;background:#fff;color:#111; }
+  .ch-field textarea { min-height:34px;resize:vertical; }
+  .ch-field.full { grid-column:1 / -1; }
+  .ch-field.req-field > label { color:#c0392b; }
+  .ch-field.req-field > label::after { content:" *"; color:#c0392b; font-weight:700; }
+  .ch-field select.req-empty { border-color:#c0392b; box-shadow: 0 0 0 2px rgba(192,57,43,.2); }
+
+  .ch-table-title { font-size:12px;font-weight:700;margin:8px 0 6px;color:#333; }
+  .table-responsive { width: 100%; overflow-x: auto; }
+  table.ch-items { width:100%; min-width: 1250px; border-collapse:collapse;font-size:12px;table-layout:fixed; }
+  table.ch-items thead th { background:#eef2f5;border:1px solid #c7c7c7;padding:6px 6px;
+    font-weight:700;text-align:left;font-size:11.5px;white-space:nowrap; }
+  table.ch-items tbody td { border:1px solid #c7c7c7;padding:3px 4px;vertical-align:middle; }
+  table.ch-items input[type=text], table.ch-items input[type=number],
+  table.ch-items select {
+    width:100%;border:none;background:transparent;padding:3px 4px;
+    font-size:12px;box-sizing:border-box;font-family:inherit;outline:none; }
+  table.ch-items input[readonly] { background:#f9f9f9; color:#555; }
+  table.ch-items input.num-input { text-align:right; }
+  table.ch-items input.qty-invalid { background:#ffe0e0 !important; color:#a30000; }
+  table.ch-items td.sn { text-align:center;width:32px;font-weight:700; }
+  table.ch-items td.del-cell { width:34px;text-align:center; }
+  table.ch-items td.del-cell button { background:transparent;border:none;color:#c0392b;
+    cursor:pointer;font-size:14px;padding:0; }
+
+  tr.po-locked-row td { background:#f5f9ff; }
+
+  .ch-table-actions { display:flex;gap:8px;margin-top:8px;flex-wrap:wrap; }
+  .ch-table-actions button { padding:6px 14px;font-size:12px;font-weight:600;
+    border-radius:4px;border:1px solid #c7c7c7;background:#f5f5f5;cursor:pointer; }
+
+  .ch-actions { display:flex;align-items:center;gap:10px;padding:16px 0 0;
+    max-width:1250px;margin:0 auto; }
+  .ch-actions .left { margin-right:auto;display:flex;gap:10px; }
+  .ch-actions .btn { padding:9px 20px;border-radius:6px;font-size:13px;font-weight:600;
+    border:none;cursor:pointer;text-decoration:none;display:inline-block; }
+  .btn-yellow  { background:#f0a800;color:#fff; }
+  .btn-yellow:hover  { background:#d99700;color:#fff; }
+  .btn-outline { background:#fff;color:#333;border:1px solid #ccc; }
+  .btn-outline:hover { background:#f2f2f2;color:#333; }
+  .btn-print { background:#fff;color:#c0392b;border:1px solid #c0392b; }
+  .btn-print:hover { background:#c0392b;color:#fff; }
+  .btn-delete { background:#dc3545;color:#fff; }
+  .btn-delete:hover { background:#b02a37;color:#fff; }
+  .errornote { background:#ffe6e6;color:#a30000;padding:10px 14px;border-radius:6px;
+    margin:0 auto 14px;max-width:1250px;font-size:13px; }
+
+  /* ───── Manual product search (unlocked rows) ───── */
+  table.ch-items .manual-product-wrap { position: relative; }
+  table.ch-items .manual-product-input {
+    width:100%; border:1px solid #c7c7c7; border-radius:3px; padding:3px 5px;
+    font-size:12px; box-sizing:border-box; font-family:inherit; background:#fff;
+  }
+  table.ch-items .manual-product-results {
+    position: fixed;                 /* floats above table */
+    background:#fff; border:1px solid #c7c7c7; border-radius:4px;
+    margin-top:2px; max-height: 220px; overflow-y:auto; z-index: 100000;
+    display:none; box-shadow: 0 4px 12px rgba(0,0,0,.15);
+    min-width: 280px; font-size: 12px;
+  }
+  table.ch-items .manual-product-results.open { display:block; }
+  .manual-product-results .mp-item {
+    padding: 6px 9px; cursor:pointer; border-bottom:1px solid #f2f2f2;
+  }
+  .manual-product-results .mp-item:last-child { border-bottom:none; }
+  .manual-product-results .mp-item:hover,
+  .manual-product-results .mp-item.active { background:#fcf4d4; }
+  .manual-product-results .mp-empty {
+    padding: 8px 10px; font-size:11px; color:#888; text-align:center;
+  }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="/app/externalchallan/">External Challans</a>
+  &rsaquo; {{ ch.challan_id }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+<div class="ch-wrap">
+
+  {% if form.errors %}
+    <div class="errornote">
+      <b>Please correct the errors below:</b>
+      <ul>
+        {% for field, errors in form.errors.items %}
+          <li><b>{{ field }}</b>: {{ errors|join:", " }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" id="ch-form" novalidate
+        data-po-required="{% if po_required %}1{% else %}0{% endif %}"
+        data-po-enabled="{% if po_enabled %}1{% else %}0{% endif %}"
+        data-challan-id="{{ ch.id }}"
+        data-challan-po="{% if ch.items.first.purchase_order_id %}{{ ch.items.first.purchase_order_id }}{% endif %}">
+    {% csrf_token %}
+
+    <div class="ch-card">
+      <div class="ch-head">
+        <img src="{{ company_logo }}" alt="logo">
+        <div>
+          <h2>{{ company_name }}</h2>
+          <div class="sub">{{ company_address }}</div>
+        </div>
+        <div class="right">
+          <div class="code">Challan #: {{ ch.challan_id }}</div>
+          <div class="date">Date: {{ ch.date|date:"Y-m-d" }}</div>
+        </div>
+      </div>
+
+      <div class="ch-grid">
+
+        {% if po_required or po_enabled %}
+        <div class="ch-field {% if po_required %}req-field{% endif %}">
+          <label>Select PO</label>
+          <select id="master_po_selector" {% if po_required %}required{% endif %}>
+            <option value="">---------</option>
+            {% for p in all_po %}
+              <option value="{{ p.id }}">{{ p.po_no }} | {{ p.party_account.Account_Name|default:'' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+
+        <div class="ch-field">
+          <label>Party Account</label>
+          <select name="party_account" id="id_party_account">
+            <option value="">---------</option>
+            {% for v in all_vendors %}
+              <option value="{{ v.id }}" {% if ch.party_account_id == v.id %}selected{% endif %}>
+                {{ v.Account_Name }}{% if v.Code %} | {{ v.Code }}{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ch-field">
+          <label>Date</label>
+          <input type="date" name="date"
+                 value="{% if ch.date %}{{ ch.date|date:'Y-m-d' }}{% else %}{% now 'Y-m-d' %}{% endif %}">
+        </div>
+
+        <div class="ch-field">
+          <label>Type</label>
+          <select name="type1">
+            {% for v, l in type1_choices %}
+              <option value="{{ v }}" {% if ch.type1 == v %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ch-field">
+          <label>Reference</label>
+          <input type="text" name="reference" id="id_reference"
+                 value="{{ ch.reference|default:'' }}">
+        </div>
+
+        {% comment %} <div class="ch-field">
+          <label>Type (Local/Import)</label>
+          <select name="type2">
+            {% for v, l in type2_choices %}
+              <option value="{{ v }}" {% if ch.type2 == v %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </div> {% endcomment %}
+
+        <div class="ch-field full">
+          <label>Comments</label>
+          <textarea name="comments" id="id_comments">{{ ch.comments|default:'' }}</textarea>
+        </div>
+      </div>
+
+      <div class="ch-table-title">Challan Items</div>
+
+      <div class="table-responsive">
+      <table class="ch-items" id="ch-items-table">
+        <colgroup>
+          <col style="width:30px;">
+          <col style="width:12%;">
+          <col style="width:12%;">
+          <col style="width:15%;">
+          <col style="width:14%;">
+          <col style="width:7%;">
+          <col style="width:7%;">
+          <col style="width:7%;">
+          <col style="width:7%;">
+          <col style="width:34px;">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Store</th>
+            <th>Gatepass #</th>
+            <th>Product Name</th>
+            <th>Product Description</th>
+            <th>Quantity</th>
+            <th>UOM</th>
+            <th>Quantity-2</th>
+            <th>UOM</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="ch-items-body"></tbody>
+      </table>
+      </div>
+
+      <div class="ch-table-actions" id="ch-table-actions">
+        {% if not po_required %}
+          <button type="button" onclick="chAddRow()">New Row</button>
+          <button type="button" onclick="chDeleteLastRow()">Delete Row</button>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ch-actions">
+      <div class="left">
+        <a href="{{ cancel_url }}" class="btn btn-outline">✕ Cancel</a>
+        <a href="{{ print_url }}" target="_blank" class="btn btn-print">🖨 Print PDF</a>
+        {% if can_delete %}
+          <a href="{{ delete_url }}" class="btn btn-delete" onclick="return confirm('Delete this Challan permanently?');">Delete</a>
+        {% endif %}
+      </div>
+      <button type="submit" name="_save" class="btn btn-yellow">Save</button>
+      <button type="submit" name="_addanother" class="btn btn-yellow">Save and add another</button>
+      <button type="submit" name="_continue" class="btn btn-yellow">Save and continue editing</button>
+      <button type="submit" name="_save_print" class="btn btn-yellow">Save and print</button>
+    </div>
+
+  </form>
+</div>
+</div>
+
+<script id="ch-existing-items" type="application/json">
+[
+  {% for it in items %}
+    {
+      "po_id":        {% if it.purchase_order_id %}{{ it.purchase_order_id }}{% else %}null{% endif %},
+      "store_id":     {% if it.store_id %}{{ it.store_id }}{% else %}null{% endif %},
+      "gatepass_no":  "{{ it.gatepass_no|default:''|escapejs }}",
+      "product_id":   {% if it.product_id %}{{ it.product_id }}{% else %}null{% endif %},
+      "product_code": "{{ it.product_code|default:''|escapejs }}",
+      "product_name": "{{ it.product_name|default:it.product.item_name|default:''|escapejs }}",
+      "description":  "{{ it.product_description|default:''|escapejs }}",
+      "qty":          {{ it.qty|default:0 }},
+      "qty2":         {{ it.qty2|default:0 }},
+      "uom_id":       {% if it.uom_id %}{{ it.uom_id }}{% else %}null{% endif %},
+      "uom2_id":      {% if it.uom2_id %}{{ it.uom2_id }}{% else %}null{% endif %},
+      "max_qty":      {{ it.max_qty|default:0 }}
+    }{% if not forloop.last %},{% endif %}
+  {% endfor %}
+]
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+(function () {
+  const CH_FORM        = document.getElementById('ch-form');
+  const PO_REQUIRED    = CH_FORM.dataset.poRequired === '1';
+  const PO_ENABLED     = CH_FORM.dataset.poEnabled === '1';
+  const CHALLAN_ID     = CH_FORM.dataset.challanId || '';
+  const CHALLAN_PO     = CH_FORM.dataset.challanPo || '';
+  const MASTER_PO_SEL  = document.getElementById('master_po_selector');
+  const PARTY_SELECT   = document.getElementById('id_party_account');
+  const REF_INPUT      = document.getElementById('id_reference');
+  const COMMENTS_INPUT = document.getElementById('id_comments');
+
+  const EXISTING_ITEMS = JSON.parse(document.getElementById('ch-existing-items').textContent || '[]');
+
+  const STORE_OPTS = `<option value="">-- Select Store --</option>{% for s in all_stores %}<option value="{{ s.id }}">{{ s.unit_name|escapejs }}</option>{% endfor %}`;
+  const UOM_OPTS   = `<option value="">--</option>{% for u in all_units %}<option value="{{ u.id }}">{{ u.unit_value|escapejs }}</option>{% endfor %}`;
+
+  /* Product index for UOM sync (from backend context) */
+  const PRODUCTS = [
+    {% for p in all_products %}
+      {
+        "id": {{ p.id }},
+        "code": "{{ p.Code|default:''|escapejs }}",
+        "name": "{{ p.item_name|default:''|escapejs }}",
+        "pri_uom_id": {% if p.pri_uom_id %}{{ p.pri_uom_id }}{% else %}null{% endif %},
+        "pri_uom_label": "{{ p.pri_uom.unit_value|default:''|escapejs }}",
+        "sec_uom_id": {% if p.sec_uom_id %}{{ p.sec_uom_id }}{% else %}null{% endif %},
+        "sec_uom_label": "{{ p.sec_uom.unit_value|default:''|escapejs }}"
+      }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+  const PRODUCT_INDEX = {};
+  PRODUCTS.forEach(p => { PRODUCT_INDEX[p.id] = p; });
+
+  // Reposition any open product-search dropdowns on scroll/resize
+  function repositionOnScroll() {
+    document.querySelectorAll('.manual-product-results.open').forEach(function (box) {
+      const idxMatch = (box.id || '').match(/_(\d+)$/);
+      if (!idxMatch) return;
+      const idx = idxMatch[1];
+      const input = document.getElementById('item_product_search_' + idx);
+      if (!input) return;
+      const rect = input.getBoundingClientRect();
+      box.style.left  = rect.left + 'px';
+      box.style.top   = (rect.bottom + 4) + 'px';
+      box.style.width = Math.max(rect.width, 280) + 'px';
+    });
+  }
+
+  function syncUomForRow(idx, productId) {
+    const p = PRODUCT_INDEX[productId];
+    const uom1Vis = document.getElementById('item_uom_vis_' + idx);
+    const uom2Vis = document.getElementById('item_uom2_vis_' + idx);
+    const uom1Hidden = document.querySelector(`input[name="item_uom_${idx}"]`);
+    const uom2Hidden = document.querySelector(`input[name="item_uom2_${idx}"]`);
+
+    if (!p) {
+      if (uom1Vis) uom1Vis.innerHTML = '<option value="">--</option>';
+      if (uom2Vis) uom2Vis.innerHTML = '<option value="">--</option>';
+      if (uom1Hidden) uom1Hidden.value = '';
+      if (uom2Hidden) uom2Hidden.value = '';
+      return;
+    }
+    if (uom1Vis) uom1Vis.innerHTML = p.pri_uom_id ? `<option value="${p.pri_uom_id}" selected>${p.pri_uom_label}</option>` : '<option value="">--</option>';
+    if (uom2Vis) uom2Vis.innerHTML = p.sec_uom_id ? `<option value="${p.sec_uom_id}" selected>${p.sec_uom_label}</option>` : '<option value="">--</option>';
+    if (uom1Hidden) uom1Hidden.value = p.pri_uom_id || '';
+    if (uom2Hidden) uom2Hidden.value = p.sec_uom_id || '';
+
+    const codeEl = document.getElementById('item_code_' + idx);
+    if (codeEl) codeEl.value = p.code || '';
+    const nameEl = document.getElementById('item_name_' + idx);
+    if (nameEl) nameEl.value = p.name || '';
+  }
+
+  let _appliedPO = CHALLAN_PO || '';
+
+  function rowHtml(idx, data) {
+    data = data || {};
+    const hasPoId = data.po_id !== null && data.po_id !== undefined && data.po_id !== '' && data.po_id !== 0;
+    const locked  = PO_REQUIRED && hasPoId;  
+
+    const ro = locked ? 'readonly' : '';
+    const qtyMaxAttr = (locked && data.max_qty != null)
+        ? `max="${data.max_qty}" data-max="${data.max_qty}"`
+        : '';
+    const qtyMinAttr = locked ? `min="0.001"` : '';
+    const qtyOnInput = locked ? `oninput="chOnQtyInput(${idx})"` : '';
+
+    const qtyHint = (locked && data.max_qty != null)
+        ? `<div style="font-size:10px;color:#777;margin-top:2px;text-align:right;">max ${data.max_qty}</div>`
+        : '';
+
+    const delBtn = locked
+      ? `<td class="del-cell"></td>`
+      : `<td class="del-cell"><button type="button" onclick="this.closest('tr').remove(); chRenumber();">✕</button></td>`;
+
+    // Store — always editable
+    const storeCell = `<select name="item_store_${idx}" id="item_store_${idx}" onchange="chOnStoreChange(${idx})">${STORE_OPTS}</select>`;
+
+    // Product cell:
+    //   locked → disabled <select> (unchanged from PO)
+    //   unlocked → searchable input + hidden (store-gated)
+    const productCell = locked
+      ? `<select id="item_product_${idx}" disabled>
+           <option value="${data.product_id || ''}" selected>
+             ${(data.product_name || '') + (data.product_code ? ' | ' + data.product_code : '')}
+           </option>
+         </select>
+         <input type="hidden" name="item_product_${idx}" value="${data.product_id || ''}">
+         <input type="hidden" name="item_code_${idx}" id="item_code_${idx}" value="${data.product_code || ''}">
+         <input type="hidden" name="item_name_${idx}" id="item_name_${idx}" value="${data.product_name || ''}">`
+      : `<div class="manual-product-wrap">
+           <input type="text" class="manual-product-input"
+                  id="item_product_search_${idx}"
+                  value="${data.product_name ? (data.product_name + (data.product_code ? ' | ' + data.product_code : '')) : ''}"
+                  placeholder="Type to search product..." autocomplete="off">
+           <input type="hidden" name="item_product_${idx}" id="item_product_${idx}" value="${data.product_id || ''}">
+           <input type="hidden" name="item_code_${idx}" id="item_code_${idx}" value="${data.product_code || ''}">
+           <input type="hidden" name="item_name_${idx}" id="item_name_${idx}" value="${data.product_name || ''}">
+           <div class="manual-product-results" id="item_product_results_${idx}"></div>
+         </div>`;
+
+    const uomCell = `<select id="item_uom_vis_${idx}" disabled>${UOM_OPTS}</select>
+                     <input type="hidden" name="item_uom_${idx}" id="item_uom_${idx}" value="${data.uom_id || ''}">`;
+
+    const uom2Cell = `<select id="item_uom2_vis_${idx}" disabled>${UOM_OPTS}</select>
+                      <input type="hidden" name="item_uom2_${idx}" id="item_uom2_${idx}" value="${data.uom2_id || ''}">`;
+
+    return `
+      <tr class="ch-item-row ${locked ? 'po-locked-row' : ''}" data-idx="${idx}">
+        <td class="sn">${idx + 1}</td>
+        <td>${storeCell}</td>
+        <td>
+          <input type="hidden" name="item_po_${idx}" id="item_po_${idx}" value="${hasPoId ? data.po_id : ''}">
+          <input type="text" name="item_gatepass_${idx}" id="item_gatepass_${idx}"
+                 value="${data.gatepass_no || ''}">
+        </td>
+        <td>${productCell}</td>
+        <td><input type="text" name="item_desc_${idx}" id="item_desc_${idx}"
+                   value="${data.description || ''}" ${ro}></td>
+        <td>
+          <input type="number" step="0.001"
+                 name="item_qty_${idx}" id="item_qty_${idx}"
+                 value="${data.qty ?? 0}"
+                 ${qtyMaxAttr} ${qtyMinAttr}
+                 ${qtyOnInput}
+                 class="num-input">
+          ${qtyHint}
+        </td>
+        <td>${uomCell}</td>
+        <td><input type="number" step="0.001" name="item_qty2_${idx}" id="item_qty2_${idx}"
+                   value="${data.qty2 ?? 0}" ${ro} class="num-input"></td>
+        <td>${uom2Cell}</td>
+        ${delBtn}
+      </tr>`;
+  }
+
+  window.chAddRow = function (data) {
+    const isBootstrap = !!data;
+    if (PO_REQUIRED && !isBootstrap) return;
+
+    const body = document.getElementById('ch-items-body');
+    const idx  = body.querySelectorAll('tr').length;
+    body.insertAdjacentHTML('beforeend', rowHtml(idx, data));
+
+    // Treat po_id as "present" only if it's a real truthy value
+    const hasPoId = isBootstrap
+      && data.po_id !== null
+      && data.po_id !== undefined
+      && data.po_id !== ''
+      && data.po_id !== 0
+      && data.po_id !== '0';
+
+    const locked = PO_REQUIRED && hasPoId;
+
+    if (data) {
+      // Restore store (bootstrap for existing items only)
+      if (data.store_id) {
+        const s = document.getElementById('item_store_' + idx);
+        if (s) s.value = String(data.store_id);
+      }
+
+      if (data.product_id) syncUomForRow(idx, data.product_id);
+
+      if (hasPoId) {
+        const po = document.getElementById('item_po_' + idx);
+        if (po) po.value = String(data.po_id);
+      }
+    }
+
+    if (!locked) {
+      attachManualProductSearch(idx);
+    }
+  };
+
+  window.chDeleteLastRow = function () {
+    if (PO_REQUIRED) return;
+    const body = document.getElementById('ch-items-body');
+    const rows = body.querySelectorAll('tr');
+    if (rows.length) rows[rows.length - 1].remove();
+    chRenumber();
+  };
+
+  window.chRenumber = function () {
+    const body = document.getElementById('ch-items-body');
+    body.querySelectorAll('tr').forEach((tr, i) => {
+      const sn = tr.querySelector('td.sn');
+      if (sn) sn.textContent = i + 1;
+    });
+  };
+
+  window.chOnStoreChange = function (idx) {
+    // Store changed on a row → clear product + UOM in that row
+    const input  = document.getElementById('item_product_search_' + idx);
+    const hidden = document.getElementById('item_product_' + idx);
+    if (hidden) hidden.value = '';
+    if (input) input.value = '';
+    syncUomForRow(idx, '');
+  };
+
+  window.chOnQtyInput = function (idx) {
+    const qtyInput = document.getElementById('item_qty_' + idx);
+    if (!qtyInput) return;
+    let qty = parseFloat(qtyInput.value);
+    if (isNaN(qty) || qty < 0) qty = 0;
+    const max = parseFloat(qtyInput.dataset.max);
+    if (!isNaN(max) && qty > max) {
+      qtyInput.classList.add('qty-invalid');
+      qtyInput.value = max;
+    } else {
+      qtyInput.classList.remove('qty-invalid');
+    }
+  };
+
+  // ────────────────────────────────────────────────────────────
+  // Manual product search (store-gated, typing-triggered)
+  // ────────────────────────────────────────────────────────────
+  function attachManualProductSearch(idx) {
+    const input    = document.getElementById('item_product_search_' + idx);
+    const hidden   = document.getElementById('item_product_' + idx);
+    const box      = document.getElementById('item_product_results_' + idx);
+    const storeSel = document.getElementById('item_store_' + idx);
+    if (!input || !hidden || !box || !storeSel) return;
+
+    let timer = null, active = -1, lastReqId = 0;
+
+    function close() { box.classList.remove('open'); box.innerHTML = ''; active = -1; }
+
+    function positionBox() {
+      const rect = input.getBoundingClientRect();
+      box.style.left  = rect.left + 'px';
+      box.style.top   = (rect.bottom + 4) + 'px';
+      box.style.width = Math.max(rect.width, 280) + 'px';
+    }
+    function repositionOnScroll() {
+        if (box.classList.contains('open')) {
+            positionBox();
+        }
+    }    
+
+    function showMsg(html, cls) {
+      positionBox();
+      box.innerHTML = `<div class="mp-empty ${cls || ''}">${html}</div>`;
+      box.classList.add('open');
+    }
+
+    function render(items) {
+      active = -1;
+      positionBox();
+      if (!items || !items.length) {
+        box.innerHTML = `<div class="mp-empty">No product found in this store</div>`;
+        box.classList.add('open');
+        return;
+      }
+      box.innerHTML = items.map((it, i) =>
+        `<div class="mp-item" data-id="${it.id}" data-text="${String(it.text).replace(/"/g,'&quot;')}" data-index="${i}">${it.text}</div>`
+      ).join('');
+      box.classList.add('open');
+    }
+
+    function selectItem(it) {
+      hidden.value = it.id;
+      input.value  = it.text;
+      close();
+      syncUomForRow(idx, it.id);
+    }
+
+    function doFetch(q) {
+      const storeId = (storeSel.value || '').trim();
+      if (!storeId) {
+        showMsg('<b>Select the store first</b><br><small>Products are listed per store.</small>', 'text-warning');
+        return;
+      }
+      if (!q) return;
+
+      const reqId = ++lastReqId;
+      showMsg('Searching...');
+
+      fetch(
+        `/api/store_wise_products/?store_id=${encodeURIComponent(storeId)}&q=${encodeURIComponent(q)}`,
+        { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }
+      )
+        .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+        .then(data => {
+          if (reqId !== lastReqId) return;
+          if (data.error === 'store_required') {
+            showMsg('<b>Select the store first</b><br><small>Products are listed per store.</small>', 'text-warning');
+            return;
+          }
+          if (data.error) {
+            showMsg(`Search error: ${data.error}`, 'text-danger');
+            return;
+          }
+          render(data.results || []);
+        })
+        .catch(err => {
+          if (reqId !== lastReqId) return;
+          showMsg(`Search error (${err.message}).`, 'text-danger');
+        });
+    }
+
+    input.addEventListener('focus', function () {
+      if (!storeSel.value) {
+        showMsg('<b>Select the store first</b><br><small>Products are listed per store.</small>', 'text-warning');
+      } else {
+        close();
+      }
+    });
+
+    input.addEventListener('input', function () {
+      if (hidden.value) hidden.value = '';
+      clearTimeout(timer);
+      const q = this.value.trim();
+      if (!storeSel.value) {
+        showMsg('<b>Select the store first</b><br><small>Products are listed per store.</small>', 'text-warning');
+        return;
+      }
+      if (q.length < 1) { close(); return; }
+      timer = setTimeout(() => doFetch(q), 250);
+    });
+
+    box.addEventListener('mousedown', function (e) {
+      const row = e.target.closest('.mp-item');
+      if (!row) return;
+      e.preventDefault();
+      selectItem({ id: row.dataset.id, text: row.dataset.text });
+    });
+
+    input.addEventListener('keydown', function (e) {
+      const items = box.querySelectorAll('.mp-item');
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % items.length; }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + items.length) % items.length; }
+      else if (e.key === 'Enter') {
+        if (active >= 0 && items[active]) {
+          e.preventDefault();
+          selectItem({ id: items[active].dataset.id, text: items[active].dataset.text });
+        }
+        return;
+      }
+      else if (e.key === 'Escape') { close(); return; }
+      else return;
+      items.forEach((el, i) => el.classList.toggle('active', i === active));
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!input.contains(e.target) && !box.contains(e.target)) close();
+    });
+    window.addEventListener('scroll', repositionOnScroll, true);
+    window.addEventListener('resize', repositionOnScroll);
+  }
+
+  function loadPOIntoGrid(po_id) {
+    if (!po_id) return Promise.resolve(false);
+
+    const url = `/api/get_po_items/${po_id}/` + (CHALLAN_ID ? `?exclude_challan=${CHALLAN_ID}` : '');
+
+    return fetch(url)
+      .then(r => r.json())
+      .then(resp => {
+        if (!resp.ok) {
+          Swal.fire({
+            icon: 'error', title: 'Cannot load PO items',
+            text: resp.msg || 'Failed', confirmButtonColor: '#f0a800',
+          });
+          return false;
+        }
+
+        const hdr = resp.header || {};
+        if (hdr.party_account_id && PARTY_SELECT) {
+          for (const opt of PARTY_SELECT.options) {
+            if (opt.value === String(hdr.party_account_id)) {
+              PARTY_SELECT.value = opt.value;
+              break;
+            }
+          }
+        }
+        if (REF_INPUT && hdr.reference)     REF_INPUT.value = hdr.reference;
+        if (COMMENTS_INPUT && hdr.comments) COMMENTS_INPUT.value = hdr.comments;
+
+        document.getElementById('ch-items-body').innerHTML = '';
+        resp.items.forEach(it => {
+          it._from_po = true;
+          delete it.store_id;
+          chAddRow(it);
+        });
+        chRenumber();
+        return true;
+      })
+      .catch(e => {
+        Swal.fire({
+          icon: 'error', title: 'Error',
+          text: 'Error loading PO items: ' + e, confirmButtonColor: '#f0a800',
+        });
+        return false;
+      });
+  }
+
+  if (MASTER_PO_SEL && (PO_REQUIRED || PO_ENABLED)) {
+    MASTER_PO_SEL.addEventListener('change', function () {
+      const prevValue = _appliedPO;
+      const po_id = this.value;
+      this.classList.remove('req-empty');
+      if (!po_id) { _appliedPO = ''; return; }
+
+      if (PO_REQUIRED) {
+        MASTER_PO_SEL.disabled = true;
+        loadPOIntoGrid(po_id).then(ok => {
+          MASTER_PO_SEL.disabled = false;
+          if (ok) { _appliedPO = po_id; MASTER_PO_SEL.value = po_id; }
+          else    { MASTER_PO_SEL.value = prevValue || ''; }
+        });
+      } else {
+        Swal.fire({
+          title: 'Load items from this Purchase Order?',
+          text: 'The current grid will be replaced.',
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'Yes, load',
+          confirmButtonColor: '#f0a800',
+        }).then(res => {
+          if (!res.isConfirmed) { MASTER_PO_SEL.value = prevValue || ''; return; }
+          MASTER_PO_SEL.disabled = true;
+          loadPOIntoGrid(po_id).then(ok => {
+            MASTER_PO_SEL.disabled = false;
+            if (ok) { _appliedPO = po_id; MASTER_PO_SEL.value = po_id; }
+            else    { MASTER_PO_SEL.value = prevValue || ''; }
+          });
+        });
+      }
+    });
+  }
+
+  CH_FORM.addEventListener('submit', function (e) {
+    if (!PO_REQUIRED) return;
+
+    const po_id = MASTER_PO_SEL ? (MASTER_PO_SEL.value || '').trim() : '';
+    if (!po_id) {
+      e.preventDefault();
+      Swal.fire({
+        icon: 'warning', title: 'Purchase Order Required',
+        text: 'Please select a Purchase Order before saving this Challan.',
+        confirmButtonColor: '#f0a800',
+      }).then(() => {
+        if (MASTER_PO_SEL) {
+          MASTER_PO_SEL.classList.add('req-empty');
+          MASTER_PO_SEL.focus();
+          MASTER_PO_SEL.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+      return;
+    }
+
+    const rows = document.querySelectorAll('.ch-item-row');
+    if (rows.length === 0) {
+      e.preventDefault();
+      Swal.fire({ icon: 'warning', title: 'No Items', text: 'Please load items from a Purchase Order.', confirmButtonColor: '#f0a800' });
+      return;
+    }
+
+    const badRows = [];
+    rows.forEach((tr, i) => {
+      const qtyInput = tr.querySelector('[id^="item_qty_"]:not([id$="_2"])');
+      if (!qtyInput) return;
+      const qty = parseFloat(qtyInput.value) || 0;
+      const max = parseFloat(qtyInput.dataset.max);
+      if (qty <= 0) badRows.push(`Row ${i+1}: Qty must be > 0`);
+      else if (!isNaN(max) && qty > max + 1e-9) badRows.push(`Row ${i+1}: Qty (${qty}) exceeds remaining (${max})`);
+    });
+
+    if (badRows.length) {
+      e.preventDefault();
+      Swal.fire({
+        icon: 'warning', title: 'Quantity Validation Failed',
+        html: '<div style="text-align:left;">' + badRows.join('<br>') + '</div>',
+        confirmButtonColor: '#f0a800',
+      });
+    }
+  });
+
+  // ────────────────────────────────────────────────────────────
+  // Bootstrap — hydrate existing items + pre-select PO
+  // ────────────────────────────────────────────────────────────
+  (function bootstrap() {
+    if (EXISTING_ITEMS.length > 0) {
+      EXISTING_ITEMS.forEach(it => chAddRow(it));
+      chRenumber();
+    } else if (!PO_REQUIRED) {
+      chAddRow();
+    }
+
+    if (MASTER_PO_SEL) {
+      let preselectedPO = CHALLAN_PO;
+
+      if (!preselectedPO) {
+        const poIds = new Set();
+        EXISTING_ITEMS.forEach(it => { if (it.po_id) poIds.add(String(it.po_id)); });
+        if (poIds.size >= 1) preselectedPO = [...poIds][0];
+      }
+
+      if (preselectedPO) {
+        const opt = MASTER_PO_SEL.querySelector(`option[value="${preselectedPO}"]`);
+        if (opt) {
+          MASTER_PO_SEL.value = preselectedPO;
+          _appliedPO = preselectedPO;
+        } else {
+          MASTER_PO_SEL.value = '';
+          _appliedPO = '';
+        }
+      } else {
+        MASTER_PO_SEL.value = '';
+        _appliedPO = '';
+      }
+    }
+  })();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 18mm 14mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; color: #222; }
+  .header { display: flex; justify-content: space-between; border-bottom: 3px solid {{ company.Color|default:'#f0a800' }}; padding-bottom: 8px; margin-bottom: 12px; }
+  .header h1 { margin: 0; font-size: 20px; color: {{ company.Color|default:'#f0a800' }}; }
+  .header .meta { text-align: right; font-size: 10px; line-height: 1.5; }
+  .title { text-align: center; font-size: 16px; font-weight: bold; letter-spacing: 2px; margin: 8px 0 14px; text-transform: uppercase; background: #f5f5f5; padding: 6px; }
+  .info-grid { display: flex; gap: 10px; margin-bottom: 12px; }
+  .info-box { flex: 1; border: 1px solid #ccc; padding: 8px; border-radius: 4px; }
+  .info-box h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; color: #555; border-bottom: 1px dashed #ccc; padding-bottom: 3px; }
+  .info-box p { margin: 2px 0; }
+  table.items { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10px; }
+  table.items th { background: {{ company.Color|default:'#f0a800' }}; color: {{ company.Text_Color|default:'#fff' }}; padding: 6px 4px; text-align: left; }
+  table.items td { border: 1px solid #ccc; padding: 5px 4px; }
+  table.items tr:nth-child(even) td { background: #fafafa; }
+  .right { text-align: right; }
+  .center { text-align: center; }
+  .totals { margin-top: 10px; margin-left: auto; width: 45%; }
+  .totals td { padding: 5px 8px; border: 1px solid #ccc; }
+  .totals tr.grand td { background: {{ company.Color|default:'#f0a800' }}; color: #fff; font-weight: bold; font-size: 12px; }
+  .footer { margin-top: 30px; display: flex; justify-content: space-between; font-size: 10px; }
+  .sign-line { border-top: 1px solid #333; width: 180px; margin-top: 25px; padding-top: 4px; text-align: center; }
+  .notes { margin-top: 14px; border-top: 1px dashed #999; padding-top: 8px; font-size: 10px; color: #555; }
+</style>
+</head>
+<body>
+
+  <!-- Company Header -->
+  <table style="width:100%; border-bottom:3px solid {{ company.Color|default:'#f0a800' }};">
+    <tr>
+      <td style="width:60%; vertical-align:top;">
+        <h1 style="margin:0; font-size:20px; color:{{ company.Color|default:'#f0a800' }};">{{ company.Company_Name }}</h1>
+        <div>{{ company.address }}</div>
+        <div>{{ company.contact_phone }} | {{ company.email }}</div>
+      </td>
+      <td style="width:40%; text-align:right; vertical-align:top; font-size:10px;">
+        <div><b>Sale Order</b></div>
+        <div>{{ so.so_no }}</div>
+        <div>Date: {{ so.date|date:"d-M-Y" }}</div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="title">Sales Order</div>
+
+  <!-- Customer + Meta -->
+  <table style="width:100%; margin:12px 0;">
+    <tr>
+      <td style="width:50%; border:1px solid #ccc; padding:8px; vertical-align:top;">
+        <h4 style="margin:0 0 6px; border-bottom:1px dashed #ccc;">Customer</h4>
+        <p style="margin:2px 0;"><b>{{ so.customer.Account_Name|default:'—' }}</b></p>
+        <p style="margin:2px 0;">{{ so.customer.Address|default:'' }}</p>
+        <p style="margin:2px 0;">{{ so.customer.Phone|default:'' }}</p>
+        <p style="margin:2px 0;">{{ so.customer.Email|default:'' }}</p>
+      </td>
+      <td style="width:50%; border:1px solid #ccc; padding:8px; vertical-align:top;">
+        <h4 style="margin:0 0 6px; border-bottom:1px dashed #ccc;">Order Info</h4>
+        <p style="margin:2px 0;"><b>Order #:</b> {{ so.so_no }}</p>
+        <p style="margin:2px 0;"><b>Customer Ref:</b> {{ so.customer_ref|default:'N/A' }}</p>
+        <p style="margin:2px 0;"><b>Type:</b> {{ so.order_type }}</p>
+        <p style="margin:2px 0;"><b>Status:</b> {{ so.status }}</p>
+      </td>
+    </tr>
+  </table>
+
+  <!-- Items -->
+  <table class="items">
+    <thead>
+      <tr>
+        <th style="width:30px;">#</th>
+        <th>Product</th>
+        <th style="width:80px;">Description</th>
+        <th style="width:50px;">Qty</th>
+        <th style="width:40px;">UOM</th>
+        <th style="width:65px;">Rate</th>
+        <th style="width:75px;">Gross</th>
+        <th style="width:45px;">Disc %</th>
+        <th style="width:70px;">Disc Amt</th>
+        <th style="width:45px;">Tax %</th>
+        <th style="width:70px;">Tax Amt</th>
+        <th style="width:80px;">Net Amt</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+      <tr>
+        <td class="center">{{ forloop.counter }}</td>
+        <td>{{ it.product.item_name }}<br><small>{{ it.product_code }}</small></td>
+        <td>{{ it.product_description|default:'' }}</td>
+        <td class="right">{{ it.qty }}</td>
+        <td>{{ it.uom.unit_value|default:'' }}</td>
+        <td class="right">{{ it.rate|floatformat:2 }}</td>
+        <td class="right">{{ it.gross_amount|floatformat:2 }}</td>
+        <td class="right">{{ it.discount_percentage|floatformat:2 }}</td>
+        <td class="right">{{ it.discount_amount|floatformat:2 }}</td>
+        <td class="right">{{ it.sales_tax_percentage|floatformat:2 }}</td>
+        <td class="right">{{ it.sales_tax_amount|floatformat:2 }}</td>
+        <td class="right">{{ it.net_amount|floatformat:2 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="12" class="center">No items</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <!-- Totals -->
+  <table class="totals">
+    <tr><td>Gross Total</td><td class="right">{{ totals.gross|floatformat:2 }}</td></tr>
+    <tr><td>Discount</td><td class="right">{{ totals.discount|floatformat:2 }}</td></tr>
+    <tr><td>Sales Tax</td><td class="right">{{ totals.tax|floatformat:2 }}</td></tr>
+    <tr class="grand"><td>Grand Total</td><td class="right">{{ totals.net|floatformat:2 }}</td></tr>
+  </table>
+
+  <!-- Comments -->
+  {% if so.comments %}
+  <div class="notes"><b>Comments:</b> {{ so.comments }}</div>
+  {% endif %}
+
+  <!-- Signature -->
+  <table style="width:100%; margin-top:30px;">
+    <tr>
+      <td style="width:33%; text-align:center; padding-top:35px; border-top:1px solid #333;">Customer Signature</td>
+      <td style="width:33%; text-align:center; padding-top:35px; border-top:1px solid #333;">Prepared By</td>
+      <td style="width:33%; text-align:center; padding-top:35px; border-top:1px solid #333;">Authorized Signature</td>
+    </tr>
+  </table>
+
+</body>
+</html>

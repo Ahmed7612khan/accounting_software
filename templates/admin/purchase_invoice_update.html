@@ -1,261 +1,238 @@
-{% extends "admin/base_site.html" %} {% load static %} {% block content_title %}
-<h1>Add Purchase Invoice</h1>
-{% endblock %} {% block extrastyle %} {{ block.super }}
-<link rel="stylesheet" type="text/css" href="{% static " admin/css/forms.css" %}">
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block content_title %}
+<h1>{% if get_invoice.is_stock == "No" %}Normal Purchase Invoice (No Stock){% else %}Edit Purchase Invoice{% endif %}</h1>
+{% endblock %}
 
-<link rel="shortcut icon" href="{% static '/shop/img/fav_icon.jpeg'%}" />
-
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-<link rel="stylesheet" href="{% static 'app/css/invoice.css' %}" />
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/forms.css' %}">
+<link rel="shortcut icon" href="{% static '/shop/img/fav_icon.jpeg' %}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="{% static 'app/css/invoice.css' %}">
 
 <style>
-  .status_select>select {
-    background: none;
-    border-bottom: none;
-    color: #df5050;
-    height: 28px;
-    padding: 0px;
-    border: none;
-  }
+  .status_select > select { background: none; border-bottom: none; color: #df5050; height: 28px; padding: 0; border: none; }
+
+  .normal-invoice-theme .invoice_container { border: 2px dashed var(--web_color_var); border-radius: 8px; padding: 6px; background: #fffaf3; }
+  .normal-invoice-theme .inovice_header { background: var(--web_color_var) !important; color: #fff !important; border-radius: 6px; padding: 8px !important; }
+  .normal-invoice-theme .details { background: #fff6e6 !important; border-left: 4px solid var(--web_color_var); }
+  .normal-invoice-theme .Order_list_main_table thead tr th { background: var(--web_color_var) !important; color: #fff !important; }
+  .normal-invoice-theme .add_container { display: none !important; }
+
+  .no-stock-banner { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; border-radius: 6px; padding: 10px 14px; margin: 10px 0; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .no-stock-banner i { font-size: 20px; color: var(--web_color_var) }
+
+  .erc-locked-row .product_select,
+  .erc-locked-row .store_select,
+  .erc-locked-row input[readonly] { background: #f4f4f4 !important; cursor: not-allowed; }
 </style>
+{% endblock %}
 
-{% endblock %} {% block result_list %}
-<!-- Our content goes here... -->
-{% endblock %} {% block content %}
+{% block result_list %}{% endblock %}
 
-<div class="container">
-  <form action="/api/purchaseinvoice_update/{{object_id}}/?invoice_type={{get_invoice.Voucher_Number}}" method="post" enctype="multipart/form-data">
+{% block content %}
+
+<div class="container {% if get_invoice.is_stock == 'No' %}normal-invoice-theme{% endif %}">
+
+  <form action="/api/purchaseinvoice_update/{{ object_id }}/?invoice_type={{ get_invoice.Voucher_Number }}"
+        method="post" enctype="multipart/form-data" id="main_form">
     {% csrf_token %}
+
+    <input type="hidden" name="is_stock" value="{{ get_invoice.is_stock }}">
+
     <div class="row">
       <div class="col-md-12">
         <div class="invoice_container">
-          {% comment %} {% if messages %} {% for msg in messages %}
-          <div class="msg_container">
-            <div class="msg-alert-{{msg.tags}}">
-              <p>{{msg}}</p>
-            </div>
-          </div>
-          {% endfor %} {% endif %} {% endcomment %}
+
           <div class="inovice_header">
             <div class="main_maximo_logo">
-              <div class="logo">
-                <img src="/media/{{logo}}" alt="company logo" />
-           
-              </div>
+              <div class="logo"><img src="/media/{{ logo }}" alt="company logo"></div>
               <div class="com_name_and_adr">
-                <div class="com_name">
-                  {{com_name}}
-                </div>
-                <div class="com_addr">
-                  {{com_address}}
-                </div>
+                <div class="com_name">{{ com_name }}</div>
+                <div class="com_addr">{{ com_address }}</div>
               </div>
             </div>
-
             <div class="right_side_invoice_id">
               <div class="invoice_id">
                 <p>
                   {% if get_invoice.Invoice_Type == 'PURCHASE' %}
-                  <span class="invoice_type_title">Purchase Invoice</span>
+                    <span class="invoice_type_title">
+                      {% if get_invoice.is_stock == "No" %}Normal Purchase Invoice{% else %}Purchase Invoice{% endif %}
+                    </span>
                   {% elif get_invoice.Invoice_Type == 'PURCHASE RETURN' %}
-                  <span class="invoice_type_title">Purchase Return Invoice</span>
+                    <span class="invoice_type_title">
+                      {% if get_invoice.is_stock == "No" %}Normal Purchase Return{% else %}Purchase Return Invoice{% endif %}
+                    </span>
                   {% endif %}
-                  No.# <span id="invoice_number_blank_box_id">{{invoice_number}}</span>
+                  No.# <span id="invoice_number_blank_box_id">{{ invoice_number }}</span>
                 </p>
               </div>
               <div class="invoice_date">
-                <p>
-                  Date:
-                  <span id="invoice_date_blank_box_id">{{get_invoice.invoice_date}}</span>
-                </p>
+                <p>Date: <span id="invoice_date_blank_box_id">{{ get_invoice.invoice_date }}</span></p>
               </div>
             </div>
           </div>
-          <div class="invoice_resller_and_company_detail">
+
+          {% if get_invoice.is_stock == "No" %}
+            <div class="no-stock-banner">
+              <i class="fa fa-info-circle"></i>
+              <span>Normal Purchase Invoicing — <b>No Inventory Effect</b>. Items pulled from Challan.</span>
+            </div>
+          {% endif %}
+
+          <div class="invoice_resller_and_company_detail">    
             <div class="left_side_reseller_detail">
               <div class="details">
 
-                
-
+                {% if get_invoice.is_stock == 'No' and receiving_required %}
+                    <div class="reseller_name" id="external_challan_wrap" style="display:block;">
+                    <label>Purchase Receiving (External Challan):</label>
+                      <select name="external_challan_id" id="external_challan_select">
+                        <option value="" disabled>---------</option>
+                        {% for ec in all_external_challans %}
+                          <option value="{{ ec.id }}"
+                                  {% if get_invoice.external_challan and get_invoice.external_challan.id == ec.id %}selected{% endif %}>
+                            {{ ec.challan_id }} | {{ ec.party_account.Account_Name }}
+                          </option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    {% elif get_invoice.is_stock != 'No' %}
+                    <div class="reseller_name" id="external_challan_wrap" style="display:none;">
+                      <select name="external_challan_id" id="external_challan_select">
+                        <option value="" disabled>---------</option>
+                        {% for ec in all_external_challans %}
+                          <option value="{{ ec.id }}"
+                                  {% if get_invoice.external_challan and get_invoice.external_challan.id == ec.id %}selected{% endif %}>
+                            {{ ec.challan_id }} | {{ ec.party_account.Account_Name }}
+                          </option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                {% endif %}                    
                 <div class="invoice_number_input">
-                  <label for="">Purchase A/C:</label>
-                  <input type="hidden" name="invoice_number" readonly value="{{invoice_number}}" required
-                    id="invoice_number_id" placeholder="Enter Invoice Number" />
+                  <label>Purchase A/C:</label>
+                  <input type="hidden" name="invoice_number" readonly value="{{ invoice_number }}" required id="invoice_number_id">
                   <select name="purchase_ac_id" id="purchase_select" required>
                     <option value="" selected disabled>---------</option>
                     {% for i in all_purchase_Ac %}
-                    <option {% if i.id == get_invoice.Purchase_Ac.id %} selected {% endif %} value="{{i.id}}"> 
-                      {{i.Account_Name}} | {{i.Code}}
-                    </option>
+                      <option value="{{ i.id }}" {% if i.id == get_invoice.Purchase_Ac.id %}selected{% endif %}>
+                        {{ i.Account_Name }} | {{ i.Code }}
+                      </option>
                     {% endfor %}
                   </select>
                 </div>
 
                 <div class="reseller_name">
-                  <label for="">Vendor:</label>
+                  <label>Vendor:</label>
                   <select name="vendor_id" id="party_select" required>
                     <option value="" selected disabled>---------</option>
                     {% for i in all_vendors %}
-                    <option {% if get_invoice.Party.id == i.id %}
-                      selected
-                    {% endif %} value="{{i.id}}" data-taxperc="{{i.Tax_Percentage}}" data-creditdata="{{i.Credit_Limit}}" data-trem="{{i.Payment_Term_days}}" data-advtaxh="{{i.Tax_236H}}" data-advtaxhper="{{i.Tax_236H_Percentage}}" data-advtaxg="{{i.Tax_236G}}" data-advtaxgper="{{i.Tax_236G_Percentage}}">
-                      {{i.Account_Name}}
-                    </option>
+                      <option value="{{ i.id }}"
+                              {% if get_invoice.Party.id == i.id %}selected{% endif %}
+                              data-taxperc="{{ i.Tax_Percentage }}"
+                              data-advtaxh="{{ i.Tax_236H }}"
+                              data-advtaxhper="{{ i.Tax_236H_Percentage }}"
+                              data-advtaxg="{{ i.Tax_236G }}"
+                              data-advtaxgper="{{ i.Tax_236G_Percentage }}">
+                        {{ i.Account_Name }}
+                      </option>
                     {% endfor %}
                   </select>
-
-                  <input type="hidden" id="party_tax" value="{{get_invoice.Party.Tax_Percentage}}">
-
+                  <input type="hidden" id="party_tax" value="{{ get_invoice.Party.Tax_Percentage }}">
                 </div>
 
-
-                <!-- <div class="invoice_number_input">
-                  <label for="">Invoice Type:</label>
-                  <select name="invoice_type" id="invoice_type_select_id" required>
-                    <option value="Purchase Invoice" selected>
-                      Purchase Invoice
-                    </option>
-                    <option value="Purchase Return Invoice">
-                      Purchase Return Invoice
-                    </option>
-                  </select>
-                </div> -->
-
-                <!-- <div class="Attachment">
-                    <label for="">Attachment</label>
-                    <input
-                      type="file"
-                      name="Attachment"
-                      id="attachment"
-                      
-                    />
-                  </div> -->
-
                 <div class="account_number_input">
-                  <label for="">Due Date:</label>
-                  
-                  <input type="date" name="due_date" value="{{get_invoice.invoice_due_date|date:'Y-m-d'}}" id="due_date_id" />
+                  <label>Due Date:</label>
+                  <input type="date" name="due_date" value="{{ get_invoice.invoice_due_date|date:'Y-m-d' }}" id="due_date_id">
                 </div>
 
                 <div class="invoice_date_input">
-                  <label for="">Invoice Date:</label>
-                
-
-                  <input type="date" name="invoice_date" value="{{get_invoice.invoice_date|date:'Y-m-d'}}" required id="invoice_date_id" />
+                  <label>Invoice Date:</label>
+                  <input type="date" name="invoice_date" value="{{ get_invoice.invoice_date|date:'Y-m-d' }}" required id="invoice_date_id">
                 </div>
               </div>
             </div>
 
             <div class="left_side_reseller_detail">
               <div class="details">
-
                 <div class="invoice_number_input">
-                  <label for="">Tax A/C:</label>
-   
+                  <label>Tax A/C:</label>
                   <select name="tax_ac_id" id="tax_select" required>
-           
                     {% for i in all_tax_Ac %}
-                    <option value="{{i.id}}" {% if get_invoice.Purchase_Tax_Ac.id == i.id %} selected {% endif %}> 
-                      {{i.Account_Name}} | {{i.Code}}
-                    </option>
+                      <option value="{{ i.id }}" {% if get_invoice.Purchase_Tax_Ac.id == i.id %}selected{% endif %}>
+                        {{ i.Account_Name }} | {{ i.Code }}
+                      </option>
                     {% endfor %}
                   </select>
                 </div>
 
                 <div class="sale_tax_type">
-                  <label for="">Sale Tax Type</label>
+                  <label>Sale Tax Type</label>
                   <select class="common_select_change" name="sale_tax_type" id="sale_tax_type" required>
-                   
-                    <option {% if get_invoice.Sale_Tax_type == "Item Wise Tax" %}selected{% endif %}  value="Item Wise Tax">Item Wise Tax</option>
+                    <option {% if get_invoice.Sale_Tax_type == "Item Wise Tax" %}selected{% endif %} value="Item Wise Tax">Item Wise Tax</option>
                     <option {% if get_invoice.Sale_Tax_type == "Party Wise Tax" %}selected{% endif %} value="Party Wise Tax">Party Wise Tax</option>
-                    <option  {% if get_invoice.Sale_Tax_type == "Manually Enter Tax" %}selected{% endif %} value="Manually Enter Tax">Manually Enter Tax</option>
-                 
+                    <option {% if get_invoice.Sale_Tax_type == "Manually Enter Tax" %}selected{% endif %} value="Manually Enter Tax">Manually Enter Tax</option>
                   </select>
                 </div>
 
-                
-
-
                 <div class="invoice_number_input">
-                  <label for="">Further Tax A/C:</label>
+                  <label>Further Tax A/C:</label>
                   <select name="further_tax_ac_id" id="further_tax_select" required>
-                 
                     {% for i in all_further_Tax_Ac %}
-                    <option value="{{i.id}}" {% if get_invoice.Purchase_further_Tax_Ac.id == i.id %} selected {% endif %}> 
-                      {{i.Account_Name}} | {{i.Code}}
-                    </option>
+                      <option value="{{ i.id }}" {% if get_invoice.Purchase_further_Tax_Ac.id == i.id %}selected{% endif %}>
+                        {{ i.Account_Name }} | {{ i.Code }}
+                      </option>
                     {% endfor %}
                   </select>
                 </div>
-
-
 
                 <div class="invoice_number_input">
-                  <label for="">236 Tax A/C:</label>
-   
+                  <label>236 Tax A/C:</label>
                   <select name="advance_tax_ac_id" id="236_tax_select" required>
-           
                     {% for i in all_236_Tax_Ac %}
-                    <option value="{{i.id}}" {% if forloop.counter == 1  %} selected {% endif %}> 
-                      {{i.Account_Name}} | {{i.Code}}
-                    </option>
+                      <option value="{{ i.id }}" {% if forloop.counter == 1 %}selected{% endif %}>
+                        {{ i.Account_Name }} | {{ i.Code }}
+                      </option>
                     {% endfor %}
                   </select>
-
-                  <input type="hidden" name="advance_tax_ac_percentage"  id="236_tax_per_inp" value="{{get_invoice.Advance_Tax_236_percentage}}" />
+                  <input type="hidden" name="advance_tax_ac_percentage" id="236_tax_per_inp" value="{{ get_invoice.Advance_Tax_236_percentage }}">
                 </div>
-
-          
-              
               </div>
             </div>
 
             <div class="left_side_reseller_detail">
-              <div class="details" style="display: flex;">
+              <div class="details" style="display:flex;">
                 <div class="reseller_name">
-                  <label for="">GST:</label>
+                  <label>GST:</label>
                   <select class="common_select_change" name="gst" id="gst" required>
-                    <option  {% if get_invoice.GST == "Yes" %}selected{% endif %} value="Yes" >
-                      Yes
-                    </option>
-                    <option   {% if get_invoice.GST == "No" %}selected{% endif %} value="No">
-                      No
-                    </option>
+                    <option value="Yes" {% if get_invoice.GST == "Yes" %}selected{% endif %}>Yes</option>
+                    <option value="No" {% if get_invoice.GST == "No" %}selected{% endif %}>No</option>
                   </select>
                 </div>
-
                 <div class="Comments">
-                  <label for="">Comments</label>
-                  <input type="text" name="Comments" value="{{get_invoice.Comments}}" />
+                  <label>Comments</label>
+                  <input type="text" name="Comments" value="{{ get_invoice.Comments }}">
                 </div>
-
-                
-
                 <div class="Terms">
-                  <label for="">Terms</label>
-                  <input type="number" id="party_payment_trem" name="Terms" value="{{get_invoice.Terms}}"/>
+                  <label>Terms</label>
+                  <input type="number" id="party_payment_trem" name="Terms" value="{{ get_invoice.Terms }}">
                 </div>
-
-
-                
                 <div class="sale_tax_type">
-                  <label for="">Credit Days</label>
-                  <input type="number" id="party_credits_day" name="credit_days" value="{{get_invoice.Credit_days}}">
+                  <label>Credit Days</label>
+                  <input type="number" id="party_credits_day" name="credit_days" value="{{ get_invoice.Credit_days }}">
                 </div>
-
               </div>
             </div>
-
           </div>
 
-   
           <div class="order_list">
             <div class="order_item_row_container">
               <div class="order_summery_title">
                 <h4>
-                  <span class="invoice_type_title">{{get_invoice.Invoice_Type}} Invoice</span> Items
-                  List <span id="invoice_err_msg"></span>
+                  <span class="invoice_type_title">{{ get_invoice.Invoice_Type }}</span> Items List
+                  <span id="invoice_err_msg"></span>
                 </h4>
               </div>
               <div class="order_tabel_row">
@@ -280,290 +257,214 @@
                       <th>Further Tax Amt (+)</th>
                       <th>Net Total</th>
                       <th>Expiry Date</th>
-                      
                     </tr>
                   </thead>
                   <tbody id="apend_container">
-                    {% for i in get_invoice.purchaseinvoiceitem_set.all  %}
-                    <tr class="order_tr_row invoice-row" id="order_row_{{forloop.counter}}" data-formindex="{{forloop.counter}}">
+                    {% for i in get_invoice.purchaseinvoiceitem_set.all %}
+                    <tr class="order_tr_row invoice-row {% if get_invoice.is_stock == 'No' %}erc-locked-row{% endif %}"
+                        id="order_row_{{ forloop.counter }}" data-formindex="{{ forloop.counter }}">
                       <td>
                         <div class="del_order_item_row">
-                          <input class="delete_checked" name="del_row_id" data-delid="{{i.id}}" onclick="deletecheck(this)" value="None" type="checkbox" id="del_check_box_{{forloop.counter}}">
+                          {% if get_invoice.is_stock == "No" %}
+                            <i class="fa fa-lock" style="color:#999;"></i>
+                          {% else %}
+                            <input class="delete_checked" name="del_row_id" data-delid="{{ i.id }}"
+                                   onclick="deletecheck(this)" value="None" type="checkbox"
+                                   id="del_check_box_{{ forloop.counter }}">
+                          {% endif %}
                         </div>
                       </td>
 
                       <td>
                         <div class="items">
-
-                          <select class="unit_select store_select" style="height: 36px" name="store_name" data-rowid="{{forloop.counter}}" id="items_store_id_{{forloop.counter}}" required>
-                        
-                            {% for s in all_stores %}
-                            <option {% if i.Store.id == s.id %}selected{% endif %} value="{{s.id}}">{{s.unit_name}}</option>
-                            {% endfor %}
-                          </select>
-
-                        </div>
-                      </td>
-
-                      <td>
-                        <div class="color_td">
-                          
-                          <select style="height: 36px"
-                                  class="product_td_inp product_code_select_change product_select"
-                                  data-rowid="{{forloop.counter}}"
-                                  name="product"
-                                  id="product_name_id_{{forloop.counter}}"
-                                  data-selected="{{i.Product.id}}"
-                                  required>
-
-                              <option value="{{i.Product.id}}" selected>
-                                  {{i.Product.item_name}} | {{i.Product.Code}}
-                              </option>
-
-                          </select>
-
-                          <input type="hidden" name="productitem_id" value="{{i.id}}">
-
-                          <input type="hidden" id="sale_tax_per_val_id_{{forloop.counter}}" value="{{i.Sale_Tax_Percentage}}">
-
-                        </div>
-                      </td>
-
-
-                      <td>
-                        <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="{{i.Quantity_Primary|floatformat:-3}}" min="0" name="qty_pri" id="qty_pri_id_{{forloop.counter}}"  pattern="^\d*(\.\d{0,3})?$" data-rowid="{{forloop.counter}}"  step="any">
-                        </div>
-                      </td>
-
-                      <td>
-                        <div class="color_td">
-                          <input type="text" data-rowid="{{forloop.counter}}" value="{{i.UOM_Primary.unit_value}}" readonly style="height: 36px" class="uom_pri_td_inp" name="uom_pri" id="uom_pri_id_{{forloop.counter}}"/>
-
-                        </div>
-                      </td>
-
-                      <td>
-                        <div class="qty_td">
-                          <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_{{forloop.counter}}"
-                            value="{{i.Quantity_Sec|floatformat:-3}}"  pattern="^\d*(\.\d{0,3})?$"  data-rowid="{{forloop.counter}}"  step="any"/>
-                        </div>
-                      </td>
-
-                      <td>
-                        <div class="color_td">
-
-                          <input type="text" data-rowid="{{forloop.counter}}" {% if i.UOM_Sec %}
-                          value="{{i.UOM_Sec.unit_value}}"
+                          {% if get_invoice.is_stock == "No" %}
+                            <select class="unit_select store_select" name="_store_name_dummy" disabled style="height:36px">
+                              {% for s in all_stores %}
+                                <option value="{{ s.id }}" {% if i.Store.id == s.id %}selected{% endif %}>{{ s.unit_name }}</option>
+                              {% endfor %}
+                            </select>
+                            <input type="hidden" name="store_name" value="{{ i.Store.id }}">
                           {% else %}
-                           value="--------"
-                          {% endif %}  style="height: 36px" class="uom_sec_td_inp" name="uom_sec" id="uom_sec_id_{{forloop.counter}}" readonly/>
-
-                          
-
+                            <select class="unit_select store_select" style="height:36px" name="store_name"
+                                    data-rowid="{{ forloop.counter }}" id="items_store_id_{{ forloop.counter }}" required>
+                              {% for s in all_stores %}
+                                <option {% if i.Store.id == s.id %}selected{% endif %} value="{{ s.id }}">{{ s.unit_name }}</option>
+                              {% endfor %}
+                            </select>
+                          {% endif %}
                         </div>
                       </td>
 
                       <td>
-                        <div class="dis_td">
-                          <input type="text" onblur="numberblur(this)" oninput="formatNumberInput(this)" class="rate_td_inp common_inp_change" name="rate"
-                            id="rate_id_{{forloop.counter}}"  data-rowid="{{forloop.counter}}" min="0" value="{{i.Rate}}" required />
+                        <div class="color_td">
+                          {% if get_invoice.is_stock == "No" %}
+                            <select class="product_td_inp product_select" name="_product_dummy" disabled style="height:36px">
+                              <option selected>{{ i.Product.item_name }} | {{ i.Product.Code }}</option>
+                            </select>
+                            <input type="hidden" name="product" value="{{ i.Product.id }}">
+                          {% else %}
+                            <select style="height:36px" class="product_td_inp product_code_select_change product_select"
+                                    data-rowid="{{ forloop.counter }}" name="product"
+                                    id="product_name_id_{{ forloop.counter }}"
+                                    data-selected="{{ i.Product.id }}" required>
+                              <option value="{{ i.Product.id }}" selected>{{ i.Product.item_name }} | {{ i.Product.Code }}</option>
+                            </select>
+                          {% endif %}
+                          <input type="hidden" name="productitem_id" value="{{ i.id }}">
+                          <input type="hidden" id="sale_tax_per_val_id_{{ forloop.counter }}" value="{{ i.Sale_Tax_Percentage }}">
                         </div>
                       </td>
 
-                      <td>
-                        <div class="item_total_td">
-                          <input type="text" readonly required class="item_total_td_inp"
-                            name="gross_amount"  data-rowid="{{forloop.counter}}" id="gross_amount_id_{{forloop.counter}}" value="{{i.Total_Gross_Amount}}" />
-                        </div>
-                      </td>
-                      <td>
-                        <div class="item_total_td">
-                          <input type="number" class="item_total_td_inp discount_percentage_change common_inp_change"
-                            name="discount_percentage"  data-rowid="{{forloop.counter}}" id="discount_percentage_id_{{forloop.counter}}"  min="0" value="{{i.Discount_Percentage|floatformat:-2}}" placeholder="0%" pattern="^\d*(\.\d{0,2})?$" step="any" />
-                        </div>
-                      </td>
-                      <td>
-                        <div class="item_total_td">
-                          <input type="number" data-rowid="{{forloop.counter}}"  class="item_total_td_inp disc_amount_change common_inp_change"
-                            name="disc_amount" id="disc_amount_id_{{forloop.counter}}" value="{{i.Total_Discount_Amount|floatformat:-2}}" min="0" step="any" pattern="^\d*(\.\d{0,2})?$"/>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="item_total_td">
-                          <input type="text" data-rowid="{{forloop.counter}}" class="item_total_td_inp"
-                            name="excl_sale_tax" id="excl_sale_tax_id_{{forloop.counter}}"  min="0" value="{{i.Total_Val_Excl_Sale_Tax}}" required readonly/>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="item_total_td">
-                          <input type="number" data-rowid="{{forloop.counter}}" class="item_total_td_inp sale_tax_per_change common_inp_change"
-                            name="sale_tax_per" id="sale_tax_per_id_{{forloop.counter}}" placeholder="0%" pattern="^\d*(\.\d{0,2})?$"  min="0" value="{{i.Sale_Tax_Percentage|floatformat:-2}}" step="any"/>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="item_total_td">
-                          <input type="text" min="0"  data-rowid="{{forloop.counter}}" class="item_total_td_inp sale_tax_amount_change"
-                            name="sale_tax_amount" id="sale_tax_amo_id_{{forloop.counter}}" value="{{i.Total_Sale_tax_Amount}}" readonly />
-                        </div>
-                      </td>
+                      <td><div class="size_td">
+                        <input type="number" step="0.001" class="qty_pri_change common_inp_change"
+                               value="{{ i.Quantity_Primary|floatformat:-3 }}" min="0"
+                               name="qty_pri" id="qty_pri_id_{{ forloop.counter }}"
+                               {% if get_invoice.is_stock == 'No' %}readonly{% endif %}
+                               data-rowid="{{ forloop.counter }}">
+                      </div></td>
 
-                       <td>
-                        <div class="item_total_td">
-                          <input type="number" data-rowid="{{forloop.counter}}" class="item_total_td_inp further_tax_per_change common_inp_change"
-                            name="further_tax_per" id="further_tax_per_id_{{forloop.counter}}" placeholder="0%" pattern="^\d*(\.\d{0,2})?$"  min="0" value="{{i.further_Tax_Percentage|floatformat:-2}}" step="any"/>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="item_total_td">
-                          <input type="text" min="0"  data-rowid="{{forloop.counter}}" class="item_total_td_inp further_tax_amount_change"
-                            name="further_tax_amount" id="further_tax_amount_id_{{forloop.counter}}" value="{{i.Total_further_tax_Amount}}" readonly />
-                        </div>
-                      </td>
+                      <td><div class="color_td">
+                        <input type="text" value="{{ i.UOM_Primary.unit_value }}" readonly style="height:36px"
+                               class="uom_pri_td_inp" name="uom_pri" id="uom_pri_id_{{ forloop.counter }}">
+                      </div></td>
 
-                      <td>
-                        <div class="item_total_td">
-                          <input type="text" readonly  data-rowid="{{forloop.counter}}" class="item_total_td_inp"
-                            name="net_total" id="net_total_id_{{forloop.counter}}" value="{{i.Total_Net_total}}" min="0" required />
-                        </div>
-                      </td>
+                      <td><div class="qty_td">
+                        <input type="number" step="0.001" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_{{ forloop.counter }}"
+                               value="{{ i.Quantity_Sec|floatformat:-3 }}"
+                               {% if get_invoice.is_stock == 'No' %}readonly{% endif %}
+                               data-rowid="{{ forloop.counter }}">
+                      </div></td>
 
-                       <td>
-                        <div class="item_expiry_td">
-                          <input type="date" data-rowid="{{forloop.counter}}" class="item_expiry_td_inp"
-                            name="item_expiry" id="net_expiry_id_{{forloop.counter}}"  value="{{i.Expiry_date|date:'Y-m-d'}}" />
-                        </div>
-                      </td>
+                      <td><div class="color_td">
+                        <input type="text" value="{% if i.UOM_Sec %}{{ i.UOM_Sec.unit_value }}{% else %}--------{% endif %}"
+                               style="height:36px" class="uom_sec_td_inp" name="uom_sec"
+                               id="uom_sec_id_{{ forloop.counter }}" readonly>
+                      </div></td>
 
-                      
+                      <td><div class="dis_td">
+                        {% if get_invoice.is_stock == "No" %}
+                          <input type="text" class="rate_td_inp" name="rate"
+                                 id="rate_id_{{ forloop.counter }}" data-rowid="{{ forloop.counter }}"
+                                 value="{{ i.Rate }}" readonly>
+                        {% else %}
+                          <input type="text" onblur="numberblur(this)" oninput="formatNumberInput(this)"
+                                 class="rate_td_inp common_inp_change" name="rate"
+                                 id="rate_id_{{ forloop.counter }}" data-rowid="{{ forloop.counter }}"
+                                 min="0" value="{{ i.Rate }}" required>
+                        {% endif %}
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="text" readonly required class="item_total_td_inp" name="gross_amount"
+                               data-rowid="{{ forloop.counter }}" id="gross_amount_id_{{ forloop.counter }}" value="{{ i.Total_Gross_Amount }}">
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="number" step="0.01" class="item_total_td_inp discount_percentage_change common_inp_change"
+                               name="discount_percentage" data-rowid="{{ forloop.counter }}"
+                               id="discount_percentage_id_{{ forloop.counter }}" min="0"
+                               value="{{ i.Discount_Percentage|floatformat:-2 }}">
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="number" step="0.01" data-rowid="{{ forloop.counter }}" class="item_total_td_inp disc_amount_change common_inp_change"
+                               name="disc_amount" id="disc_amount_id_{{ forloop.counter }}"
+                               value="{{ i.Total_Discount_Amount|floatformat:-2 }}" min="0">
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="text" data-rowid="{{ forloop.counter }}" class="item_total_td_inp"
+                               name="excl_sale_tax" id="excl_sale_tax_id_{{ forloop.counter }}"
+                               min="0" value="{{ i.Total_Val_Excl_Sale_Tax }}" required readonly>
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="number" step="0.01" data-rowid="{{ forloop.counter }}" class="item_total_td_inp sale_tax_per_change common_inp_change"
+                               name="sale_tax_per" id="sale_tax_per_id_{{ forloop.counter }}"
+                               min="0" value="{{ i.Sale_Tax_Percentage|floatformat:-2 }}">
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="text" min="0" data-rowid="{{ forloop.counter }}" class="item_total_td_inp sale_tax_amount_change"
+                               name="sale_tax_amount" id="sale_tax_amo_id_{{ forloop.counter }}"
+                               value="{{ i.Total_Sale_tax_Amount }}" readonly>
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="number" step="0.01" data-rowid="{{ forloop.counter }}" class="item_total_td_inp further_tax_per_change common_inp_change"
+                               name="further_tax_per" id="further_tax_per_id_{{ forloop.counter }}"
+                               min="0" value="{{ i.further_Tax_Percentage|floatformat:-2 }}">
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="text" min="0" data-rowid="{{ forloop.counter }}" class="item_total_td_inp further_tax_amount_change"
+                               name="further_tax_amount" id="further_tax_amount_id_{{ forloop.counter }}"
+                               value="{{ i.Total_further_tax_Amount }}" readonly>
+                      </div></td>
+
+                      <td><div class="item_total_td">
+                        <input type="text" readonly data-rowid="{{ forloop.counter }}" class="item_total_td_inp"
+                               name="net_total" id="net_total_id_{{ forloop.counter }}" value="{{ i.Total_Net_total }}" required>
+                      </div></td>
+
+                      <td><div class="item_expiry_td">
+                        <input type="date" data-rowid="{{ forloop.counter }}" class="item_expiry_td_inp"
+                               name="item_expiry" id="net_expiry_id_{{ forloop.counter }}"
+                               value="{{ i.Expiry_date|date:'Y-m-d' }}">
+                      </div></td>
                     </tr>
                     {% endfor %}
                   </tbody>
                 </table>
-
-                <!-- <button id="add_more_btn"  >Add More</button> -->
               </div>
             </div>
-            <div class="add_container" style="margin: 17px 0px 0px 0px">
-              <a id="Row_add_func" onclick="add_more()">Add More <i class="fa fa-plus" aria-hidden="true"></i></a>
-            </div>
 
-            <div class="seprator_line">
-              <div class="line"></div>
+            {% if get_invoice.is_stock != "No" %}
+            <div class="add_container" style="margin:17px 0 0 0;">
+              <a id="Row_add_func" onclick="add_more()">Add More <i class="fa fa-plus"></i></a>
             </div>
+            {% endif %}
 
-        
+            <div class="seprator_line"><div class="line"></div></div>
           </div>
+
           <div class="invoice_footer">
             <div class="total_container">
               <div class="total_tabel">
                 <div>
                   <table id="overall_total_table" width="100%">
-                    <tr>
-                      <td>
-                        <div class="td_name_box">Gross Total</div>
-                      </td>
-                      <td>
-                        <div class="td_total_amount_box total_inp_box">
-                          <input type="text" id="gross_amount_total" value="{{get_invoice.Total_Get.invoice_Gross_total}}" readonly />
-
-                        </div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <div class="td_name_box">Discount Total (-)</div>
-                      </td>
-                      <td>
-                        <div class="td_total_amount_box total_inp_box">
-                          <input type="text" id="disc_amount_total" value="{{get_invoice.Total_Get.invoice_Discount_Amount_Total}}" readonly />
-
-                        </div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <div class="td_name_box">Sale Tax Total (+)</div>
-                      </td>
-                      <td>
-                        <div class="td_total_amount_box total_inp_box">
-                          <input type="text" id="sale_tax_amount_total" value="{{get_invoice.Total_Get.invoice_Sale_Tax_Amount_Total}}" readonly />
-
-                        </div>
-                      </td>
-                    </tr>
-
-                    <tr>
-                      <td>
-                        <div class="td_name_box">Further Tax Total (+)</div>
-                      </td>
-                      <td>
-                        <div class="td_total_amount_box total_inp_box">
-                          <input type="text" id="further_tax_amount_total" value="{{get_invoice.Total_Get.invoice_further_Tax_Amount_Total}}" readonly />
-
-                        </div>
-                      </td>
-                    </tr>
-
-
-                    <tr id="sub_total_row" {% if get_invoice.Party.Tax_236H == True or get_invoice.Party.Tax_236G == True %} style="display: table-row;" {% else %} style="display: none;" {% endif %}>
-                      <td>
-                        <div class="td_name_box">Sub Total </div>
-                      </td>
-                      <td>
-                        <div class="td_total_amount_box total_inp_box">
-                          <input type="text" id="sub_amount_total" value="{{get_invoice.Total_Get.invoice_sub_total}}" readonly />
-
-                        </div>
-                      </td>
-                    </tr>
-
-
-                    <tr id="adv_tax_row" {% if get_invoice.Party.Tax_236H == True or get_invoice.Party.Tax_236G == True %} style="display: table-row;" {% else %} style="display: none;" {% endif %}>
-                      <td>
-                        <div class="td_name_box">Advance Tax <span id="adv_tax_span">{{get_invoice.Advance_Tax_236_percentage}}%</span> <span id="adv_tax_type">
-                          {% if get_invoice.Party.Tax_236H == True %}
-                            (236H)
-                          {% elif get_invoice.Party.Tax_236G == True %}
-                            (236G)
-
-                    
-                          {% endif %} 
-                        </span> (+)</div>
-                      </td>
-                      <td>
-                        <div class="td_total_amount_box total_inp_box">
-                          <input type="text" id="advance_tax_amount_total" value="{{get_invoice.Total_Get.sum_with_236_tax_amount_num}}" readonly />
-
-                        </div>
-                      </td>
-                    </tr>
-
-
+                    <tr><td><div class="td_name_box">Gross Total</div></td>
+                        <td><div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="gross_amount_total" value="{{ get_invoice.Total_Get.invoice_Gross_total }}" readonly></div></td></tr>
+                    <tr><td><div class="td_name_box">Discount Total (-)</div></td>
+                        <td><div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="disc_amount_total" value="{{ get_invoice.Total_Get.invoice_Discount_Amount_Total }}" readonly></div></td></tr>
+                    <tr><td><div class="td_name_box">Sale Tax Total (+)</div></td>
+                        <td><div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="sale_tax_amount_total" value="{{ get_invoice.Total_Get.invoice_Sale_Tax_Amount_Total }}" readonly></div></td></tr>
+                    <tr><td><div class="td_name_box">Further Tax Total (+)</div></td>
+                        <td><div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="further_tax_amount_total" value="{{ get_invoice.Total_Get.invoice_further_Tax_Amount_Total }}" readonly></div></td></tr>
+                    <tr id="sub_total_row" {% if get_invoice.Party.Tax_236H == True or get_invoice.Party.Tax_236G == True %}style="display:table-row;"{% else %}style="display:none;"{% endif %}>
+                        <td><div class="td_name_box">Sub Total</div></td>
+                        <td><div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="sub_amount_total" value="{{ get_invoice.Total_Get.invoice_sub_total }}" readonly></div></td></tr>
+                    <tr id="adv_tax_row" {% if get_invoice.Party.Tax_236H == True or get_invoice.Party.Tax_236G == True %}style="display:table-row;"{% else %}style="display:none;"{% endif %}>
+                        <td><div class="td_name_box">Advance Tax <span id="adv_tax_span">{{ get_invoice.Advance_Tax_236_percentage }}%</span>
+                          <span id="adv_tax_type">{% if get_invoice.Party.Tax_236H == True %}(236H){% elif get_invoice.Party.Tax_236G == True %}(236G){% endif %}</span> (+)</div></td>
+                        <td><div class="td_total_amount_box total_inp_box">
+                          <input type="text" id="advance_tax_amount_total" value="{{ get_invoice.Total_Get.sum_with_236_tax_amount_num }}" readonly></div></td></tr>
                   </table>
                 </div>
-
-                <div>
-                </div>
-
-
 
                 <div class="grand_total_footer">
                   <div class="grand_total_div purchase_grand_total_div">
                     <div class="grand_total">
                       <div class="PKR_with_num">
                         <div class="PKR_text purchase_PKR_text">
-                          Net Total : <span class="grand_total_number" id="overall_net_total">{{get_invoice.Total_Get.invoice_Net_Total}}</span>
+                          Net Total : <span class="grand_total_number" id="overall_net_total">{{ get_invoice.Total_Get.invoice_Net_Total }}</span>
                         </div>
-<!-- 
-                        <input type="hidden" name="net_total" id="net_total_inp" value="0" /> -->
                       </div>
-                      <!-- <div class="status_select">
-                        <select name="Invoice_Status" id="status_id">
-                          <option value="Invoice Paid">Paid</option>
-                          <option value="Invoice UnPaid">Unpaid</option>
-                        </select>
-                      </div> -->
                     </div>
                   </div>
                 </div>
@@ -576,357 +477,438 @@
 
     <div class="attachment_row">
       <div class="attachment_div">
-        <label for="attachment_id"><i class="fa fa-upload" aria-hidden="true"></i></label>
-        <input type="file" name="attachment" id="attachment_id" accept="image/*" />
+        <label for="attachment_id"><i class="fa fa-upload"></i></label>
+        <input type="file" name="attachment" id="attachment_id" accept="image/*">
       </div>
-      
-      <div class="attachment_preview" style="{% if get_invoice.Attachment  %} display:block {% endif %}" id="attachment_preview_id">
-        <img id="attachment_preview_img" src="/media/{{get_invoice.Attachment}}" alt="attachment" />
+      <div class="attachment_preview" style="{% if get_invoice.Attachment %}display:block{% endif %}" id="attachment_preview_id">
+        <img id="attachment_preview_img" src="/media/{{ get_invoice.Attachment }}" alt="attachment">
       </div>
     </div>
 
-   
-
     <div class="from_active_row">
-          <div class="submit_btn_group">
-              <div class="invoice_reset_and_cancel_btn">
-                  <div class="invoice_cancel_btn" onclick="goBack()">
-                      <a href="javascript:" class="invoice_cencel"><i class="fa fa-times" aria-hidden="true"></i> Cancel</a>
-                  </div>
-              </div>
-
-              <div class="custom_form_submit_btn">
-              
-   
-                  <input type="submit" value="Save" class="default" name="_save">
-                  <input type="submit" value="Save and add another" name="_addanother">
-                  <input type="submit" value="Save and continue editing" name="_continue">
-                  <input type="submit" value="Save and print" name="_save_print">
-
-        
-              </div>
-              <!-- <div class="invoice_save_btn">
-                  <button type="submit" class="invoice_save_button"><i class="fa fa-save"></i> Save</button>
-              </div> -->
+      <div class="submit_btn_group">
+        <div class="invoice_reset_and_cancel_btn">
+          <div class="invoice_cancel_btn" onclick="goBack()">
+            <a href="javascript:" class="invoice_cencel"><i class="fa fa-times"></i> Cancel</a>
           </div>
-      </div> 
-
+        </div>
+        <div class="custom_form_submit_btn">
+          <input type="submit" value="Save" class="default" name="_save">
+          <input type="submit" value="Save and add another" name="_addanother">
+          <input type="submit" value="Save and continue editing" name="_continue">
+          <input type="submit" value="Save and print" name="_save_print">
+        </div>
+      </div>
+    </div>
   </form>
 </div>
 
-<script src='{% static "app/js/invoice_script.js" %}'></script>
+<script src="{% static 'app/js/invoice_script.js' %}"></script>
 
-
-
+{# ============================================================ #}
+{# SHARED HELPERS (same as add page) #}
+{# ============================================================ #}
 <script>
-
-
-
-function add_more() {
-
-
-var nodes = document.querySelectorAll('#apend_container > .order_tr_row');
-var first = nodes[0];
-var last = nodes[nodes.length - 1];
-
-if (last !== undefined) {
-  var length = parseInt(last.dataset.formindex)
-
-
-}
-else {
-  var length = 0
-
-}
-// console.log(find);
-// let myLen = 1;
-let add_more_table = `
-      <tr class="order_tr_row" id="order_row_${length + 1}" data-formindex="${length + 1}">
-                   <td>
-                    <div class="del_order_item_row" onclick="deleteForm('${length + 1}')">
-                      <div class="order_row_remove" data-delrow="#order_row">
-                        <i class="fa fa-trash" aria-hidden="true"></i>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div class="items">
-
-                      <select class="unit_select store_select" style="height: 36px" name="store_name" data-rowid="${length + 1}" id="items_store_id_${length + 1}" required>
-                        <option value="" selected disabled>
-                          ---------
-                        </option>
-                        {% for i in all_stores %}
-                        <option value="{{i.id}}">{{i.unit_name}}</option>
-                        {% endfor %}
-                      </select>
-
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="color_td">
-                      <select style="height: 36px" class="product_td_inp product_code_select_change product_select" data-rowid="${length + 1}" name="product" id="product_name_id_${length + 1}" data-selected="">
-                        <option value="" selected disabled>
-                          ---------
-                        </option>
-                       
-                      </select>
-
-                      <input type="hidden" id="sale_tax_per_val_id_${length + 1}" value="0">
-
-                    </div>
-                  </td>
-
-
-                 
-
-                   <td>
-                        <div class="size_td">
-                          <input type="number" class="qty_pri_change common_inp_change" value="0" min="0" name="qty_pri" id="qty_pri_id_${length + 1}"  pattern="^\\d*(\\.\\d{0,3})?$" data-rowid="${length + 1}"  step="any">
-                        </div>
-                      </td>
-
-                  <td>
-                    <div class="color_td">
-                      <input type="text" data-rowid="1" value="--------" readonly style="height: 36px" class="uom_pri_td_inp" name="uom_pri" id="uom_pri_id_${length + 1}"/>
-
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="qty_td">
-                      <input type="number" class="qty_sec_td_inp" name="qty_sec" id="qty_sec_id_${length + 1}"
-                        value="0" pattern="^\\d*(\\.\\d{0,3})?$"   data-rowid="${length + 1}"  step="any"/>
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="color_td">
-
-                      <input type="text" data-rowid="${length + 1}" value="--------"  style="height: 36px" class="uom_sec_td_inp" name="uom_sec" id="uom_sec_id_${length + 1}" readonly/>
-
-                      
-
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="dis_td">
-                      <input type="text"  onblur="numberblur(this)"  oninput="formatNumberInput(this)" class="rate_td_inp common_inp_change" name="rate"
-                        id="rate_id_${length + 1}"  data-rowid="${length + 1}" min="0" value="0" required />
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="item_total_td">
-                      <input type="text" readonly required class="item_total_td_inp"
-                        name="gross_amount"  data-rowid="${length + 1}" id="gross_amount_id_${length + 1}" value="0" />
-                    </div>
-                  </td>
-                  <td>
-                    <div class="item_total_td">
-                      <input type="number" class="item_total_td_inp discount_percentage_change common_inp_change"
-                        name="discount_percentage"  data-rowid="${length + 1}" id="discount_percentage_id_${length + 1}"  min="0" value="0" pattern="^\\d*(\\.\\d{0,2})?$"  placeholder="0%" step="any"/>
-                    </div>
-                  </td>
-                  <td>
-                    <div class="item_total_td">
-                      <input type="number" data-rowid="${length + 1}"  class="item_total_td_inp disc_amount_change common_inp_change"
-                        name="disc_amount" id="disc_amount_id_${length + 1}" value="0" min="0" pattern="^\\d*(\\.\\d{0,2})?$" step="any" />
-                    </div>
-                  </td>
-                  <td>
-                    <div class="item_total_td">
-                      <input type="text" data-rowid="${length + 1}" class="item_total_td_inp"
-                        name="excl_sale_tax" id="excl_sale_tax_id_${length + 1}"  min="0" value="0" required readonly/>
-                    </div>
-                  </td>
-                  <td>
-                    <div class="item_total_td">
-                      <input type="number" data-rowid="${length + 1}" class="item_total_td_inp sale_tax_per_change common_inp_change"
-                        name="sale_tax_per" id="sale_tax_per_id_${length + 1}" placeholder="0%" pattern="^\\d*(\\.\\d{0,2})?$"   min="0" value="0" step="any"/>
-                    </div>
-                  </td>
-                  <td>
-                    <div class="item_total_td">
-                      <input type="text" min="0"  data-rowid="${length + 1}" class="item_total_td_inp sale_tax_amount_change"
-                        name="sale_tax_amount" id="sale_tax_amo_id_${length + 1}" value="0" readonly />
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="item_total_td">
-                      <input type="number" data-rowid="${length + 1}" class="item_total_td_inp further_tax_per_change common_inp_change"
-                        name="further_tax_per" id="further_tax_per_id_${length + 1}" placeholder="0%" pattern="^\\d*(\\.\\d{0,2})?$"   min="0" value="0" step="any"/>
-                    </div>
-                  </td>
-                  
-                  <td>
-                    <div class="item_total_td">
-                      <input type="text" min="0"  data-rowid="${length + 1}" class="item_total_td_inp further_tax_amount_change"
-                        name="further_tax_amount" id="further_tax_amount_id_${length + 1}" value="0" readonly />
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="item_total_td">
-                      <input type="text" readonly  data-rowid="${length + 1}" class="item_total_td_inp"
-                        name="net_total" id="net_total_id_${length + 1}" value="0" min="0" required />
-                    </div>
-                  </td>
-
-                  <td>
-                    <div class="item_expiry_td">
-                      <input type="date" data-rowid="${length + 1}" class="item_expiry_td_inp"
-                        name="item_expiry" id="net_expiry_id_${length + 1}"  />
-                    </div>
-                  </td>
-
-                 
-                </tr>
-  `
-
-$('#apend_container').append(add_more_table)
-
-
-$(`#product_name_id_${length + 1}`).select2();
-
-
-}
-
-
-
-</script>
-
-
-
-<script>
-
-
-
-
-function initializeProductSelect(productSelect, storeId) {
-
-    // Agar already Select2 initialized hai
-    if (productSelect.hasClass('select2-hidden-accessible')) {
-        productSelect.select2('destroy');
+window.__PI_HELPERS = (function () {
+    function fmt(n) { n = Number(n) || 0; return n.toFixed(2); }
+    function num(v, fb) {
+        if (v === null || v === undefined || v === '') return fb || 0;
+        const n = parseFloat(String(v).replace(/,/g, ''));
+        return isNaN(n) ? (fb || 0) : n;
     }
 
-    productSelect.select2({
-        width: '100%',
-        placeholder: 'Search Product by Name or Code',
-        allowClear: true,
-        minimumInputLength: 1,
+    function recalcRow(row, source) {
+        const $row = $(row);
+        const qty   = num($row.find('input[name="qty_pri"]').val());
+        const rate  = num($row.find('input[name="rate"]').val());
+        const stPer = num($row.find('input[name="sale_tax_per"]').val());
+        const ftPer = num($row.find('input[name="further_tax_per"]').val());
 
-        ajax: {
-            url: '/api/ajax/get-store-products/',
+        const gross = qty * rate;
+        let discPer = num($row.find('input[name="discount_percentage"]').val());
+        let discAmt = num($row.find('input[name="disc_amount"]').val());
+
+        if (source === 'perc') {
+            discAmt = gross > 0 ? (gross * discPer) / 100 : 0;
+            $row.find('input[name="disc_amount"]').val(discAmt.toFixed(2));
+        } else if (source === 'amt') {
+            discPer = gross > 0 ? (discAmt / gross) * 100 : 0;
+            $row.find('input[name="discount_percentage"]').val(discPer.toFixed(2));
+        } else {
+            if (discAmt > 0 && gross > 0) {
+                discPer = (discAmt / gross) * 100;
+                $row.find('input[name="discount_percentage"]').val(discPer.toFixed(2));
+            } else if (discPer > 0 && gross > 0) {
+                discAmt = (gross * discPer) / 100;
+                $row.find('input[name="disc_amount"]').val(discAmt.toFixed(2));
+            } else { discPer = 0; discAmt = 0; }
+        }
+
+        const excl  = gross - discAmt;
+        const stAmt = excl * stPer / 100;
+        const ftAmt = excl * ftPer / 100;
+        const net   = excl + stAmt + ftAmt;
+
+        $row.find('input[name="gross_amount"]').val(fmt(gross));
+        $row.find('input[name="excl_sale_tax"]').val(fmt(excl));
+        $row.find('input[name="sale_tax_amount"]').val(fmt(stAmt));
+        $row.find('input[name="further_tax_amount"]').val(fmt(ftAmt));
+        $row.find('input[name="net_total"]').val(fmt(net));
+    }
+
+    function recalcTotals() {
+        let g=0, d=0, t=0, f=0, n=0;
+        $('#apend_container .order_tr_row').each(function () {
+            const $r = $(this);
+            g += num($r.find('input[name="gross_amount"]').val());
+            d += num($r.find('input[name="disc_amount"]').val());
+            t += num($r.find('input[name="sale_tax_amount"]').val());
+            f += num($r.find('input[name="further_tax_amount"]').val());
+            n += num($r.find('input[name="net_total"]').val());
+        });
+        $('#gross_amount_total').val(fmt(g));
+        $('#disc_amount_total').val(fmt(d));
+        $('#sale_tax_amount_total').val(fmt(t));
+        $('#further_tax_amount_total').val(fmt(f));
+        $('#overall_net_total').text(fmt(n));
+
+        // 236 advance tax
+        try {
+            const $opt = $('#party_select option:selected');
+            const isH = ($opt.attr('data-advtaxh') === 'True' || $opt.data('advtaxh') === true);
+            const isG = ($opt.attr('data-advtaxg') === 'True' || $opt.data('advtaxg') === true);
+            const pct = parseFloat(
+                isH ? $opt.attr('data-advtaxhper')
+                : isG ? $opt.attr('data-advtaxgper')
+                : 0
+            ) || 0;
+
+            if (isH || isG) {
+                const sub = n;
+                const adv = (sub * pct) / 100;
+                $('#sub_total_row').show();
+                $('#adv_tax_row').show();
+                $('#sub_amount_total').val(fmt(sub));
+                $('#advance_tax_amount_total').val(fmt(adv));
+                $('#adv_tax_span').text(pct + '%');
+                $('#adv_tax_type').text(isH ? '(236H)' : '(236G)');
+                $('#overall_net_total').text(fmt(sub + adv));
+                $('#236_tax_per_inp').val(pct);
+            } else {
+                $('#sub_total_row').hide();
+                $('#adv_tax_row').hide();
+                $('#adv_tax_span').text('');
+                $('#adv_tax_type').text('');
+                $('#236_tax_per_inp').val(0);
+            }
+        } catch (e) {}
+    }
+
+    return { fmt, num, recalcRow, recalcTotals };
+})();
+</script>
+
+{# ============================================================ #}
+{# NORMAL MODE (is_stock=No) — Locked recalc + tax type rule     #}
+{# ============================================================ #}
+{% if get_invoice.is_stock == "No" %}
+<script>
+(function () {
+    const H = window.__PI_HELPERS;
+
+    function esc(v) {
+        if (v === null || v === undefined) return '';
+        return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    let storeOptions = '';
+    {% for s in all_stores %}
+    storeOptions += '<option value="{{ s.id }}">{{ s.unit_name|escapejs }}</option>';
+    {% endfor %}
+
+    function buildRow(item, r) {
+        const storeId = item.store_id ? Number(item.store_id) : '';
+        const rate    = Number(item.rate) || 0;
+        const discPer = Number(item.discount_percentage) || 0;
+        const taxPer  = Number(item.sale_tax_percentage) || 0;
+        const fTaxPer = Number(item.further_tax_percentage) || 0;
+        const qty     = Number(item.qty) || 0;
+
+        const gross   = qty * rate;
+        const discAmt = gross * discPer / 100;
+        const excl    = gross - discAmt;
+        const taxAmt  = excl * taxPer / 100;
+        const fTaxAmt = excl * fTaxPer / 100;
+        const net     = excl + taxAmt + fTaxAmt;
+
+        let storeOptsHTML = storeOptions.replace(`value="${storeId}"`, `value="${storeId}" selected`);
+
+        return `
+        <tr class="order_tr_row erc-locked-row" id="order_row_${r}" data-formindex="${r}">
+            <td><div class="del_order_item_row" style="pointer-events:none;opacity:.35;"><div class="order_row_remove"><i class="fa fa-trash"></i></div></div></td>
+            <td><div class="items">
+                <select class="unit_select store_select" name="_store_name_dummy" disabled style="height:36px">${storeOptsHTML}</select>
+                <input type="hidden" name="store_name" value="${storeId}">
+            </div></td>
+            <td><div class="color_td">
+                <select class="product_td_inp product_select" name="_product_dummy" disabled style="height:36px">
+                    <option selected>${esc(item.product_name)} | ${esc(item.product_code)}</option>
+                </select>
+                <input type="hidden" name="product" value="${item.product_id}">
+                <input type="hidden" id="sale_tax_per_val_id_${r}" value="${taxPer}">
+            </div></td>
+            <td><div class="size_td"><input type="number" step="0.001" name="qty_pri" id="qty_pri_id_${r}" value="${qty}" readonly></div></td>
+            <td><div class="color_td"><input type="text" value="${esc(item.uom_label||'--------')}" readonly name="uom_pri" id="uom_pri_id_${r}" style="height:36px"></div></td>
+            <td><div class="qty_td"><input type="number" step="0.001" name="qty_sec" id="qty_sec_id_${r}" value="${item.qty2||0}" readonly></div></td>
+            <td><div class="color_td"><input type="text" value="${esc(item.uom2_label||'--------')}" readonly name="uom_sec" id="uom_sec_id_${r}" style="height:36px"></div></td>
+            <td><div class="dis_td"><input type="text" name="rate" id="rate_id_${r}" value="${rate}" readonly></div></td>
+            <td><div class="item_total_td"><input type="text" readonly name="gross_amount" id="gross_amount_id_${r}" value="${gross.toFixed(2)}"></div></td>
+            <td><div class="item_total_td"><input type="number" step="0.01" name="discount_percentage" id="discount_percentage_id_${r}" value="${discPer.toFixed(2)}"></div></td>
+            <td><div class="item_total_td"><input type="number" step="0.01" name="disc_amount" id="disc_amount_id_${r}" value="${discAmt.toFixed(2)}"></div></td>
+            <td><div class="item_total_td"><input type="text" name="excl_sale_tax" id="excl_sale_tax_id_${r}" value="${excl.toFixed(2)}" readonly></div></td>
+            <td><div class="item_total_td"><input type="number" step="0.01" name="sale_tax_per" id="sale_tax_per_id_${r}" value="${taxPer.toFixed(2)}"></div></td>
+            <td><div class="item_total_td"><input type="text" name="sale_tax_amount" id="sale_tax_amo_id_${r}" value="${taxAmt.toFixed(2)}" readonly></div></td>
+            <td><div class="item_total_td"><input type="number" step="0.01" name="further_tax_per" id="further_tax_per_id_${r}" value="${fTaxPer.toFixed(2)}"></div></td>
+            <td><div class="item_total_td"><input type="text" name="further_tax_amount" id="further_tax_amount_id_${r}" value="${fTaxAmt.toFixed(2)}" readonly></div></td>
+            <td><div class="item_total_td"><input type="text" readonly name="net_total" id="net_total_id_${r}" value="${net.toFixed(2)}"></div></td>
+            <td><div class="item_expiry_td"><input type="date" name="item_expiry" id="net_expiry_id_${r}"></div></td>
+        </tr>`;
+    }
+
+    function loadChallanItems(chId) {
+        if (!chId) return;
+        $('#apend_container').empty();
+        $('#invoice_err_msg').text('Loading…');
+        $.ajax({
+            url: `/api/get_external_challan_items/${chId}/`,
+            type: 'GET',
+            data: { party_id: $('#party_select').val() || '' },
             dataType: 'json',
-            delay: 300,
-
-            data: function (params) {
-
-                return {
-                    store_id: storeId,
-                    q: params.term || '',
-                    page: params.page || 1
-                };
-
-            },
-
-            processResults: function (data) {
-
-                return {
-                    results: data.results || [],
-                    pagination: data.pagination || {
-                        more: false
-                    }
-                };
-
-            },
-
-            cache: true
-        }
-    });
-
-}
-
-
-// =====================================
-// Store Change
-// =====================================
-
-$(document).on('change', '.store_select', function () {
-
-    var row = $(this).closest('tr');
-
-    var storeId = $(this).val();
-
-    var productSelect = row.find('.product_select');
-
-
-    // Product select reset
-    productSelect.empty();
-
-    productSelect.append(
-        new Option(
-            'Search Product by Name or Code',
-            '',
-            true,
-            true
-        )
-    );
-
-
-    if (!storeId) {
-
-        if (productSelect.hasClass('select2-hidden-accessible')) {
-            productSelect.select2('destroy');
-        }
-
-        return;
+        })
+        .done(function (res) {
+            if (!res.ok) { $('#invoice_err_msg').text(res.msg || 'Error'); return; }
+            $('#invoice_err_msg').text('');
+            if (!res.items.length) { $('#invoice_err_msg').text('Challan has no items.'); return; }
+            res.items.forEach(function (item, idx) {
+                $('#apend_container').append(buildRow(item, idx + 1));
+            });
+            H.recalcTotals();
+            applySaleTaxTypeRule();
+        })
+        .fail(function (xhr) {
+            let msg = 'Network error';
+            try { msg = xhr.responseJSON.msg || msg; } catch (e) {}
+            $('#invoice_err_msg').text(msg);
+        });
     }
 
-
-    initializeProductSelect(
-        productSelect,
-        storeId
-    );
-
-});
-
-
-// =====================================
-// Existing Invoice Rows
-// =====================================
-
-$(document).ready(function () {
-
-    $('.invoice-row').each(function () {
-
-        var row = $(this);
-
-        var storeId = row.find('.store_select').val();
-
-        var productSelect = row.find('.product_select');
-
-
-        if (storeId) {
-
-            initializeProductSelect(
-                productSelect,
-                storeId
-            );
-
+    function applySaleTaxTypeRule() {
+        const v = $('#sale_tax_type').val();
+        const $rows = $('#apend_container .erc-locked-row');
+        if (v === 'Party Wise Tax') {
+            $rows.find('input[name="sale_tax_per"]').prop('readonly', true);
+            const partyPct = parseFloat($('#party_tax').val()) || 0;
+            if (partyPct > 0) {
+                $rows.find('input[name="sale_tax_per"]').val(partyPct.toFixed(2));
+                $rows.each(function () { H.recalcRow(this); });
+                H.recalcTotals();
+            }
+        } else {
+            $rows.find('input[name="sale_tax_per"]').prop('readonly', false);
         }
+    }
 
+    $(document).ready(function () {
+        $(document).on('change', '#external_challan_select', function () {
+            if (confirm('Load items from this Challan? Current items will be replaced.')) {
+                loadChallanItems($(this).val());
+            }
+        });
+        $(document).on('change', '#sale_tax_type', applySaleTaxTypeRule);
+        $(document).on('change', '#party_select', function () {
+            const pct = parseFloat($(this).find(':selected').attr('data-taxperc')) || 0;
+            $('#party_tax').val(pct);
+            applySaleTaxTypeRule();
+            H.recalcTotals();
+        });
+
+        $(document).on('input',
+            '#apend_container .erc-locked-row input:not([name="discount_percentage"]):not([name="disc_amount"])',
+            function () { H.recalcRow($(this).closest('tr')); H.recalcTotals(); }
+        );
+        $(document).on('input',
+            '#apend_container .erc-locked-row input[name="discount_percentage"]',
+            function () { H.recalcRow($(this).closest('tr'), 'perc'); H.recalcTotals(); }
+        );
+        $(document).on('input',
+            '#apend_container .erc-locked-row input[name="disc_amount"]',
+            function () { H.recalcRow($(this).closest('tr'), 'amt'); H.recalcTotals(); }
+        );
+
+        // Initial recalc + apply rule
+        setTimeout(function () {
+            $('#apend_container .erc-locked-row').each(function () { H.recalcRow(this); });
+            H.recalcTotals();
+            applySaleTaxTypeRule();
+        }, 100);
+    });
+})();
+</script>
+{% else %}
+
+{# ============================================================ #}
+{# STOCK MODE (is_stock=Yes) — editable rows, tax from product   #}
+{# ============================================================ #}
+<script>
+(function () {
+    const H = window.__PI_HELPERS;
+
+    function initProductSelect($prodSelect, storeId) {
+        if ($prodSelect.hasClass('select2-hidden-accessible')) $prodSelect.select2('destroy');
+        $prodSelect.select2({
+            width: '100%',
+            placeholder: 'Search Product by Name or Code',
+            allowClear: true,
+            minimumInputLength: 1,
+            ajax: {
+                url: '/api/ajax/get-store-products/',
+                dataType: 'json',
+                delay: 300,
+                data: function (params) {
+                    return { store_id: storeId, q: params.term || '', page: params.page || 1 };
+                },
+                processResults: function (data) {
+                    return { results: data.results || [], pagination: data.pagination || { more: false } };
+                },
+                cache: true
+            }
+        });
+    }
+
+    function applySaleTaxTypeRule() {
+        const v = $('#sale_tax_type').val();
+        const $inps = $('#apend_container input[name="sale_tax_per"]');
+        if (v === 'Party Wise Tax') {
+            $inps.prop('readonly', true);
+            const partyPct = parseFloat($('#party_tax').val()) || 0;
+            if (partyPct > 0) {
+                $inps.val(partyPct.toFixed(2));
+                $('#apend_container .order_tr_row').each(function () { H.recalcRow(this); });
+                H.recalcTotals();
+            }
+        } else {
+            $inps.prop('readonly', false);
+        }
+    }
+
+    $(document).ready(function () {
+        // Init select2 on pre-rendered rows
+        $('.invoice-row, #apend_container .order_tr_row').each(function () {
+            const $row = $(this);
+            const storeId = $row.find('.store_select').val();
+            const $prodSelect = $row.find('.product_select');
+            if (storeId && $prodSelect.length) initProductSelect($prodSelect, storeId);
+        });
+
+        // Store change
+        $(document).on('change', '.store_select', function () {
+            const $row = $(this).closest('tr');
+            const storeId = $(this).val();
+            const $prodSelect = $row.find('.product_select');
+            $prodSelect.empty().append(new Option('Search Product by Name or Code', '', true, true));
+            $prodSelect.val(null).trigger('change');
+            if (!storeId) {
+                if ($prodSelect.hasClass('select2-hidden-accessible')) $prodSelect.select2('destroy');
+                return;
+            }
+            initProductSelect($prodSelect, storeId);
+        });
+
+        // Product change → auto-fill from product master
+        $(document).on('change', '.product_code_select_change', function () {
+            const row_id = $(this).data('rowid');
+            const prodId = $(this).val();
+            if (!prodId) return;
+
+            $('#qty_pri_id_' + row_id).val(0);
+
+            $.ajax({
+                url: '/api/get_product_detail/',
+                type: 'GET',
+                data: { prod_id: prodId },
+                dataType: 'json',
+            })
+            .done(function (res) {
+                if (res.error) return;
+                const p = res.data || {};
+                $('#uom_pri_id_' + row_id).val(p.pri_uom || '--------');
+                $('#uom_sec_id_' + row_id).val(p.sec_uom || '--------');
+                $('#rate_id_' + row_id).val((parseFloat(p.Purchase_Price) || 0).toFixed(2));
+                $('#discount_percentage_id_' + row_id).val((parseFloat(p.discount) || 0).toFixed(2));
+                const stPct = parseFloat(p.sales_tax) || 0;
+                $('#sale_tax_per_id_' + row_id).val(stPct.toFixed(2));
+                $('#further_tax_per_id_' + row_id).val('0.00');
+
+                H.recalcRow($('#order_row_' + row_id));
+                H.recalcTotals();
+                applySaleTaxTypeRule();
+            });
+        });
+
+        // Recalc on rate/qty/tax
+        $(document).on('input',
+            '#apend_container input[name="rate"], ' +
+            '#apend_container input[name="qty_pri"], ' +
+            '#apend_container input[name="sale_tax_per"], ' +
+            '#apend_container input[name="further_tax_per"]',
+            function () {
+                H.recalcRow($(this).closest('tr'));
+                H.recalcTotals();
+            }
+        );
+
+        $(document).on('input', '#apend_container input[name="discount_percentage"]',
+            function () { H.recalcRow($(this).closest('tr'), 'perc'); H.recalcTotals(); }
+        );
+        $(document).on('input', '#apend_container input[name="disc_amount"]',
+            function () { H.recalcRow($(this).closest('tr'), 'amt'); H.recalcTotals(); }
+        );
+
+        // Sale Tax Type + Party
+        $(document).on('change', '#sale_tax_type', applySaleTaxTypeRule);
+        $(document).on('change', '#party_select', function () {
+            const pct = parseFloat($(this).find(':selected').attr('data-taxperc')) || 0;
+            $('#party_tax').val(pct);
+            applySaleTaxTypeRule();
+        });
+
+
+        // Initial calc
+        setTimeout(function () {
+            $('#apend_container .order_tr_row').each(function () { H.recalcRow(this); });
+            H.recalcTotals();
+            applySaleTaxTypeRule();
+        }, 100);
     });
 
-});
-
- 
-
+    // Add_more override → reinit select2 + recalc
+    const _orig = window.add_more;
+    window.add_more = function () {
+        if (typeof _orig === 'function') _orig.apply(this, arguments);
+        setTimeout(function () {
+            const $newRow = $('#apend_container .order_tr_row').last();
+            if (!$newRow.length) return;
+            const row_id = $newRow.data('formindex');
+            const storeId = $newRow.find('.store_select').val();
+            const $prodSelect = $newRow.find('.product_select');
+            if (storeId && $prodSelect.length) initProductSelect($prodSelect, storeId);
+            H.recalcRow($newRow);
+            H.recalcTotals();
+        }, 50);
+    };
+})();
 </script>
-
+{% endif %}
 
 {% endblock %} {% block pagination %}{% endblock %}

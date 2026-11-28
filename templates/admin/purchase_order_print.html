@@ -1,0 +1,243 @@
+{% load static %}
+{% load amount_filters %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Purchase Order — {{ po.po_no }}</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm 10mm 12mm; } /* Use landscape for wide table */
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 11px; color: #111; background: #eef1f5;
+    margin: 0; padding: 20px 0 60px;
+  }
+  .sheet {
+    width: 297mm; /* A4 Landscape width */
+    min-height: 210mm; /* A4 Landscape height */
+    background:#fff;
+    margin: 0 auto; padding: 10mm;
+    box-shadow: 0 6px 24px rgba(0,0,0,.12); border-radius: 6px;
+  }
+  .head { display:flex; align-items:flex-start; gap:10px; margin-bottom:10px; }
+  .head .logo img { height:52px; width:auto; display:block; }
+  .head .center { flex:1; text-align:center; }
+  .head .center h1 { margin:0; font-size:15px; font-weight:800;
+                     letter-spacing:.3px; text-transform:uppercase; }
+  .head .center .sub { font-size:10px; color:#333; margin-top:2px; }
+  .head .right { font-size:10px; color:#333; text-align:right; }
+
+  .doc-title {
+    text-align:center; font-size:14px; font-weight:800;
+    letter-spacing:.5px; margin:6px 0 10px; text-transform:uppercase;
+  }
+  .final-approval {
+    text-align:right; font-size:11px; font-weight:700; margin-bottom:6px;
+  }
+
+  /* header meta table */
+  table.meta { width:100%; border-collapse:collapse; font-size:10.5px;
+               margin-bottom:8px; }
+  table.meta td { padding:2px 4px; vertical-align:top; }
+  table.meta td.lbl { width:15%; font-weight:700; white-space:nowrap; }
+  table.meta td.val { width:35%; }
+
+  /* items table */
+  table.items {
+    width:100%; border-collapse:collapse; font-size:10px; margin:8px 0;
+  }
+  table.items th, table.items td {
+    border:1px solid #333; padding:4px 5px; vertical-align:top;
+  }
+  table.items thead th {
+    background:#f0f0f0; font-weight:700; text-align:center;
+    font-size:9.5px; text-transform:uppercase;
+  }
+  table.items td.sn { text-align:center; width:26px; }
+  table.items td.num { text-align:right; white-space:nowrap; }
+  table.items tfoot td { font-weight:700; background:#f7f7f7; }
+
+  .net-amount {
+    display:flex; justify-content:flex-end; gap:12px;
+    font-size:11px; font-weight:700; margin:6px 0 10px;
+  }
+  .net-amount .lbl { text-align:right; }
+  .net-amount .val { min-width:140px; border-bottom:1px solid #333; text-align:right; padding:0 6px; }
+
+  .amount-words {
+    font-size:10.5px; font-weight:700; margin:6px 0 12px;
+  }
+
+  .terms-title { font-weight:700; font-size:11px; margin-bottom:4px; }
+  .terms-body { min-height:50px; font-size:10.5px; white-space:pre-wrap;
+                border-bottom:1px dashed #999; padding-bottom:8px; }
+
+  .sign-row {
+    display:flex; justify-content:space-between; gap:40px; margin-top:48px;
+  }
+  .sign-box {
+    flex:1; text-align:center; padding-top:6px;
+    font-size:10.5px; color:#333;
+  }
+  .sign-box .line { border-top:1px solid #333; margin-bottom:4px; }
+
+  /* floating bar */
+  .bar {
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:#222; color:#fff; padding:10px 14px; border-radius:40px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); display:flex; gap:8px; z-index:9999;
+  }
+  .bar button, .bar a {
+    padding:8px 16px; border-radius:30px; font-size:13px; font-weight:600;
+    border:none; cursor:pointer; text-decoration:none;
+  }
+  .btn-print { background:#c0392b; color:#fff; }
+  .btn-back  { background:rgba(255,255,255,.15); color:#fff; }
+
+  @media print {
+    body { background:#fff; padding:0; }
+    .sheet { width:auto; min-height:auto; margin:0; padding:0;
+             box-shadow:none; border-radius:0; }
+    .bar { display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+
+  <div class="head">
+    <div class="logo"><img src="{{ company_logo }}" alt="logo"></div>
+    <div class="center">
+      <h1>{{ company_name }}</h1>
+      <div class="sub">{{ company_address }}</div>
+    </div>
+    <div class="right">Page: 1 of 1</div>
+  </div>
+
+  <div class="doc-title">Purchase Order</div>
+  <div class="final-approval">Final Approval</div>
+
+  <table class="meta">
+    <tr>
+      <td class="lbl">P.O. No.:</td>
+      <td class="val"><b>{{ po.po_no }}</b></td>
+      <td class="lbl">P.O. DATE:</td>
+      <td class="val">{{ po.date|date:"d/m/Y" }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">VENDOR CODE:</td>
+      <td class="val">{{ po.party_account.Code|default:"—" }}</td>
+      <td class="lbl">PARTY REF.:</td>
+      <td class="val">{{ po.party_ref|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">VENDOR NAME:</td>
+      <td class="val">{{ po.party_account.Account_Name|default:"—" }}</td>
+      <td class="lbl">DEL. ADDRESS:</td>
+      <td class="val">{{ po.address|default:po.party_account.Address|default:"—" }}</td>
+    </tr>
+  </table>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th rowspan="2">CODE</th>
+        <th rowspan="2">PRODUCT NAME</th>
+        <th rowspan="2">QUANTITY</th>
+        <th rowspan="2">UOM</th>
+        <th rowspan="2">QUANTITY-2</th>
+        <th rowspan="2">UOM</th>
+        <th rowspan="2">RATE</th>
+        <th rowspan="2">GROSS AMOUNT</th>
+        <th colspan="2">DISCOUNT</th>
+        <th colspan="2">SALES TAX</th>
+        <th rowspan="2">NET AMOUNT</th>
+      </tr>
+      <tr>
+        <th>%</th><th>AMOUNT</th>
+        <th>%</th><th>AMOUNT</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+        <tr>
+          <td>{{ it.product_code|default:it.product.Code }}</td>
+          <td>
+            {{ it.product.item_name }}
+            {% if it.product_description %}<br><small>{{ it.product_description }}</small>{% endif %}
+          </td>
+          <td class="num">{{ it.qty|floatformat:3 }}</td>
+          <td class="num">{{ it.uom.unit_value|default:"" }}</td>
+          <td class="num">{{ it.qty2|floatformat:3 }}</td>
+          <td class="num">{{ it.uom2.unit_value|default:"" }}</td>
+          <td class="num">{{ it.rate|floatformat:2 }}</td>
+          <td class="num">{{ it.gross_amount|floatformat:2 }}</td>
+          <td class="num">{{ it.discount_percentage|floatformat:1 }}</td>
+          <td class="num">{{ it.discount_amount|floatformat:2 }}</td>
+          <td class="num">{{ it.sales_tax_percentage|floatformat:1 }}</td>
+          <td class="num">{{ it.sales_tax_amount|floatformat:2 }}</td>
+          <td class="num">{{ it.net_amount|floatformat:2 }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="13" style="text-align:center;color:#888;padding:14px;">
+          No items.
+        </td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="7" class="num">TOTAL :</td>
+        <td class="num">{{ total_gross|floatformat:2 }}</td>
+        <td></td>
+        <td class="num">{{ total_discount|floatformat:2 }}</td>
+        <td></td>
+        <td class="num">{{ total_tax|floatformat:2 }}</td>
+        <td class="num">{{ total_net|floatformat:2 }}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="net-amount">
+    <div class="lbl">NET AMOUNT:</div>
+    <div class="val">{{ total_net|floatformat:2 }}</div>
+  </div>
+
+  <div class="amount-words">
+    AMOUNT IN WORDS: <span style="text-decoration:underline;">{{ total_net|amount_in_words }} Only</span>
+  </div>
+
+  <div class="terms-title">TERMS &amp; CONDITIONS:</div>
+  <div class="terms-body">{{ po.comments|default:"" }}</div>
+
+  <div class="sign-row">
+    <div class="sign-box">
+      <div class="line"></div>
+      Prepared by
+    </div>
+    <div class="sign-box">
+      <div class="line"></div>
+      Purchase Department
+    </div>
+  </div>
+
+</div>
+
+<div class="bar">
+  <a href="/app/purchaseorder/{{ po.id }}/change/" class="btn-back">← Back</a>
+  <button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button>
+</div>
+
+<script>
+  (function () {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('print') === '1') {
+      window.addEventListener('load', function () {
+        setTimeout(function () { window.print(); }, 250);
+      });
+    }
+  })();
+</script>
+</body>
+</html>

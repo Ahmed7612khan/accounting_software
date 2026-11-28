@@ -1,0 +1,792 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block extrastyle %}
+{{ block.super }}
+{{ formset.media }}
+{{ layer_formset.media }}
+<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+<style>
+  #content-main .epson-page { padding: 10px 0 40px; }
+  .epson-card { background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);
+                padding:20px 24px;margin-bottom:20px; }
+  .epson-topbar { display:flex;align-items:flex-start;gap:16px;padding-bottom:14px;
+                  border-bottom:1px solid #eee;margin-bottom:18px; }
+  .epson-topbar .epson-logo img { height:52px;width:auto;display:block;background:#fff;
+                                  padding:3px;border-radius:6px; }
+  .epson-topbar .epson-title h2 { margin:0;font-size:20px;font-weight:700;color:#222; }
+  .epson-topbar .epson-title .sub { color:#888;font-size:12px;margin-top:2px; }
+  .epson-topbar .epson-right { margin-left:auto;text-align:right; }
+  .epson-topbar .epson-right .job-no { color:#c0392b;font-size:17px;font-weight:700; }
+  .epson-topbar .epson-right .job-date { color:#555;font-size:13px;margin-top:4px; }
+  
+  .epson-fieldset { background:#f7f7f7;border-radius:10px;padding:16px 18px;margin-bottom:16px; }
+  .epson-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:14px 18px; }
+  .epson-grid .full { grid-column:1 / -1; }
+  .epson-field label { display:block;font-size:12px;color:#666;margin-bottom:5px;font-weight:500; }
+  .epson-field input[type=text], .epson-field input[type=number],
+  .epson-field input[type=date], .epson-field input[type=file],
+  .epson-field select, .epson-field textarea {
+    width:100%;padding:8px 10px;border:1px solid #d7d7d7;border-radius:6px;
+    background:#fff;font-size:13px;box-sizing:border-box;font-family:inherit;
+  }
+  .epson-field textarea { min-height:70px;resize:vertical; }
+  
+  /* === EXACT UI FOR CLIENT COLOR PRINT === */
+  .ccp-title { font-size:13px;font-weight:700;letter-spacing:.3px;color:#333;
+               margin:4px 0 10px;text-transform:uppercase; }
+  .ccp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ccp-table th, .ccp-table td { border: 1px solid #ddd; padding: 0; height: 36px; vertical-align: middle; }
+  .ccp-table th { background-color: #fcf4d4; font-weight: 600; color: #333; padding: 8px 12px; text-align: left; }
+  .ccp-table td input[type=text], .ccp-table td select { 
+    width: 100%; height: 100%; border: none; background: transparent; 
+    padding: 8px 12px; box-sizing: border-box; font-family: inherit; font-size: 13px; outline: none;text-align: center;
+  }
+  .ccp-table td input[type=text]:focus, .ccp-table td select:focus { background-color: #f4f9ff; }
+  .ccp-table td.center { text-align: center; }
+  .ccp-table td.center select, .ccp-table td.center input { text-align: center; }
+  .center{text-align: center !important;}
+  
+  .epson-history-title { font-size:13px;font-weight:700;letter-spacing:.3px;color:#333;
+                         margin:4px 0 10px;text-transform:uppercase; }
+  #epson_history_table, #epson_layer_table { width:100%;border-collapse:collapse;font-size:13px;background:#fff;
+                         border-radius:8px;overflow:hidden; }
+  #epson_history_table thead th, #epson_layer_table thead th { background:#ececec;color:#333;text-align:left;
+    padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;
+    letter-spacing:.4px;border-right:1px solid #e0e0e0; }
+  #epson_history_table thead th:last-child, #epson_layer_table thead th:last-child { border-right:none; }
+  #epson_history_table tbody td, #epson_layer_table tbody td { padding:8px 10px;border-top:1px solid #ececec;
+    border-right:1px solid #f2f2f2;vertical-align:middle; }
+  #epson_history_table tbody td:last-child, #epson_layer_table tbody td:last-child { border-right:none; }
+  #epson_history_table input[type=text], #epson_layer_table input[type=text],
+  #epson_history_table textarea, #epson_history_table input[type=date], #epson_history_table input[type=file] {
+    width:100%;padding:6px 8px;border:1px solid #d7d7d7;border-radius:5px;
+    font-size:12px;box-sizing:border-box;font-family:inherit; }
+  #epson_history_table textarea { min-height:38px;resize:vertical; }
+  .btn-add-more { display:inline-flex;align-items:center;gap:6px;background:#e9f7ec;
+    color:#1e7e34;padding:8px 16px;border:1px solid #c6e9cf;border-radius:6px;
+    font-size:13px;font-weight:600;cursor:pointer;margin-top:12px;text-decoration:none; }
+  .btn-add-more:hover { background:#d7f0dd; }
+  #epson_history_table td.del-cell, #epson_layer_table td.del-cell { text-align:center;width:50px; }
+  .btn-del-row { background:none; border:none; color:#c0392b; cursor:pointer; font-size:16px; font-weight:bold; }
+  
+  .epson-submit-bar { display:flex;align-items:center;gap:10px;padding:16px 0 0; }
+  .epson-submit-bar .left { margin-right:auto;display:flex;gap:10px; }
+  .epson-submit-bar .btn { padding:10px 20px;border-radius:6px;font-size:13px;font-weight:600;
+    border:none;cursor:pointer;text-decoration:none;display:inline-block; }
+  .btn-yellow { background:#f0a800;color:#fff; }
+  .btn-yellow:hover { background:#d99700;color:#fff; }
+  .btn-outline { background:#fff;color:#333;border:1px solid #ccc; }
+  .btn-outline:hover { background:#f2f2f2;color:#333; }
+  .errornote { background:#ffe6e6;color:#a30000;padding:10px 14px;border-radius:6px;
+               margin-bottom:14px;font-size:13px; }
+
+
+
+
+
+
+/* === Customer searchable dropdown === */
+.customer-search-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d7d7d7;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13px;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+.customer-search-input:focus {
+  outline: none;
+  border-color: #f0a800;
+  box-shadow: 0 0 0 2px rgba(240,168,0,.15);
+}
+.customer-search-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #fff;
+  border: 1px solid #d7d7d7;
+  border-radius: 6px;
+  margin-top: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  z-index: 9999;
+  display: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
+}
+.customer-search-results.open { display: block; }
+.customer-search-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  border-bottom: 1px solid #f2f2f2;
+}
+.customer-search-item:last-child { border-bottom: none; }
+.customer-search-item:hover,
+.customer-search-item.active { background: #fcf4d4; }
+.customer-search-empty {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #888;
+  text-align: center;
+}
+.customer-search-loading {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #888;
+  text-align: center;
+}
+.customer-search-selected {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #1e7e34;
+}               
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="/app/epsonjob/">Epson Jobs</a>
+  &rsaquo; Add Epson Job
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+<div class="epson-page">
+
+ <!-- ERROR DISPLAY BLOCK -->
+  {% if form.errors or formset.errors or layer_formset.errors %}
+    <div class="errornote">
+      <b>Please correct the errors below:</b>
+      <ul>
+        {% for field, errors in form.errors.items %}
+          <li><b>Main Form - {{ field }}</b>: {{ errors|join:", " }}</li>
+        {% endfor %}
+        {% for f in formset %}
+          {% if f.errors %}
+            {% for field, errors in f.errors.items %}
+              <li><b>History Row {{ forloop.parentloop.counter }} - {{ field }}</b>: {{ errors|join:", " }}</li>
+            {% endfor %}
+          {% endif %}
+        {% endfor %}
+        {% for f in layer_formset %}
+          {% if f.errors %}
+            {% for field, errors in f.errors.items %}
+              <li><b>Layer Row {{ forloop.parentloop.counter }} - {{ field }}</b>: {{ errors|join:", " }}</li>
+            {% endfor %}
+          {% endif %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" id="epson_job_form" novalidate>
+    {% csrf_token %}
+
+    <div class="epson-card">
+
+      <div class="epson-topbar">
+        <div class="epson-logo"><img src="{{ company_logo }}" alt="logo"></div>
+        <div class="epson-title">
+          <h2>{{ company_name }}</h2>
+          <div class="sub">{{ company_address }}</div>
+        </div>
+        <div class="epson-right">
+          <div class="job-no">Epson Job No.# {{ next_job_no }}</div>
+          <div class="job-date">Date: {% now "Y-m-d" %}</div>
+        </div>
+      </div>
+
+      <!-- ======= JOB DETAILS ======= -->
+      <div class="epson-fieldset">
+        <div class="epson-grid">
+          <div class="epson-field">
+            <label for="id_job_name">Job Name</label>
+            <input type="text" name="job_name" id="id_job_name" value="{{ form.data.job_name|default:'' }}">
+          </div>
+          <div class="epson-field">
+            <label for="id_epson_no">Epson No (Manual)</label>
+            <input type="text" name="epson_no" id="id_epson_no" value="{{ form.data.epson_no|default:'' }}">
+          </div>
+
+          <div class="epson-field">
+            <label for="id_customer_search">Customer</label>
+            <div class="customer-search-wrap" style="position:relative;">
+              <input
+                type="text"
+                id="id_customer_search"
+                class="customer-search-input"
+                placeholder="Type to search customer..."
+                autocomplete="off"
+                value="{{ form.data.customer_name|default:'' }}"
+              >
+              <input type="hidden" name="customer" id="id_customer" value="{{ form.data.customer|default:'' }}">
+              <div class="customer-search-results" id="customer_search_results"></div>
+              <div class="customer-search-selected" id="customer_selected_label" style="display:none;"></div>
+            </div>
+          </div>
+
+          <div class="epson-field">
+            <label for="id_date">Date</label>
+            <input type="date" name="date" id="id_date" value="{{ form.data.date|default:'' }}">
+          </div>
+          <div class="epson-field">
+            <label for="id_status">Status</label>
+            <select name="status" id="id_status">
+              {% for val, label in form.fields.status.choices %}
+                <option value="{{ val }}" {% if form.data.status == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="epson-field">
+            <label for="id_vendor">Vendor</label>
+            <input type="text" name="vendor" id="id_vendor" value="{{ form.data.vendor|default:'' }}">
+          </div>
+          <div class="epson-field">
+            <label for="id_unit_width">Unit Width</label>
+            <input type="text" name="unit_width" id="id_unit_width" value="{{ form.data.unit_width|default:'' }}">
+          </div>
+          <div class="epson-field">
+            <label for="id_unit_height">Unit Height</label>
+            <input type="text" name="unit_height" id="id_unit_height" value="{{ form.data.unit_height|default:'' }}">
+          </div>
+          <div class="epson-field full">
+            <label for="id_Comments">Comments</label>
+            <textarea name="Comments" id="id_Comments">{{ form.data.Comments|default:'' }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======= CLIENT COLOR PRINT (SPREADSHEET UI) ======= -->
+      <div class="epson-fieldset" style="background:#fff; border:1px solid #ddd; padding:0;">
+        <div style="background:#fcf4d4; padding:8px 12px; font-weight:700; border-bottom:1px solid #ddd; font-size:13px; color:#333;">
+          CLIENT COLOR PRINT
+        </div>
+        <table class="ccp-table">
+          <tbody>
+            <tr>
+              <th style="width:15%;">Sample</th>
+              <td colspan="7">
+                <input class="center" type="text" name="sample" value="{{ form.data.sample|default:'' }}">
+              </td>
+            </tr>
+            <tr>
+              <th>CD</th>
+              <td colspan="7">
+                <select name="cd">
+                  <option value="YES" {% if form.data.cd == 'YES' %}selected{% endif %}>Yes</option>
+                  <option value="NO" {% if form.data.cd == 'NO' or not form.data.cd %}selected{% endif %}>No</option>
+                </select>
+              </td>
+            </tr>
+            <tr>
+              <th>Client Color Print</th>
+              <td colspan="7">
+                <select name="client_color_print">
+                  <option value="YES" {% if form.data.client_color_print == 'YES' %}selected{% endif %}>Yes</option>
+                  <option value="NO" {% if form.data.client_color_print == 'NO' or not form.data.client_color_print %}selected{% endif %}>No</option>
+                </select>
+              </td>
+            </tr>
+            <tr>
+              <th>Printing Material</th>
+              <td colspan="3" class="center">
+                <select name="printing_material">
+                  <option value="YES" {% if form.data.printing_material == 'YES' %}selected{% endif %}>Yes</option>
+                  <option value="NO" {% if form.data.printing_material == 'NO' or not form.data.printing_material %}selected{% endif %}>No</option>
+                </select>
+              </td>
+              <th colspan="2" class="center" style="background:#fcf4d4;">Method of Printing</th>
+              <td colspan="2" class="center">
+                <select name="method_of_printing">
+                  <option value="Reverse" {% if form.data.method_of_printing == 'Reverse' %}selected{% endif %}>Reverse</option>
+                  <option value="Surface" {% if form.data.method_of_printing == 'Surface' %}selected{% endif %}>Surface</option>
+                </select>
+              </td>
+            </tr>
+            <!-- Color Sequence Grid -->
+            <tr>
+              <th rowspan="2" style="vertical-align:middle;">Color Sequence</th>
+              <td class="center" style="background:#fcf4d4; font-weight:bold;">1</td>
+              <td class="center" style="background:#fcf4d4; font-weight:bold;">2</td>
+              <td class="center" style="background:#fcf4d4; font-weight:bold;">3</td>
+              <td class="center" style="background:#fcf4d4; font-weight:bold;">4</td>
+              <td class="center" style="background:#fcf4d4; font-weight:bold;">5</td>
+              <td class="center" style="background:#fcf4d4; font-weight:bold;">6</td>
+              <td class="center" style="background:#fcf4d4; font-weight:bold;">7</td>
+            </tr>
+            <tr>
+              <td class="center"><input type="text" name="color_seq_1" value="{{ form.data.color_seq_1|default:'' }}" style="text-align:center;"></td>
+              <td class="center"><input type="text" name="color_seq_2" value="{{ form.data.color_seq_2|default:'' }}" style="text-align:center;"></td>
+              <td class="center"><input type="text" name="color_seq_3" value="{{ form.data.color_seq_3|default:'' }}" style="text-align:center;"></td>
+              <td class="center"><input type="text" name="color_seq_4" value="{{ form.data.color_seq_4|default:'' }}" style="text-align:center;"></td>
+              <td class="center"><input type="text" name="color_seq_5" value="{{ form.data.color_seq_5|default:'' }}" style="text-align:center;"></td>
+              <td class="center"><input type="text" name="color_seq_6" value="{{ form.data.color_seq_6|default:'' }}" style="text-align:center;"></td>
+              <td class="center"><input type="text" name="color_seq_7" value="{{ form.data.color_seq_7|default:'' }}" style="text-align:center;"></td>
+            </tr>
+            <!-- Seamless & Logo -->
+            <tr>
+              <th>Seamless</th>
+              <td colspan="3" class="center">
+                <select name="seamless">
+                  <option value="YES" {% if form.data.seamless == 'YES' %}selected{% endif %}>Yes</option>
+                  <option value="NO" {% if form.data.seamless == 'NO' or not form.data.seamless %}selected{% endif %}>No</option>
+                </select>
+              </td>
+              <th colspan="2" class="center" style="background:#fcf4d4;">Logo</th>
+              <td colspan="2" class="center">
+                <select name="logo">
+                  <option value="YES" {% if form.data.logo == 'YES' %}selected{% endif %}>Yes</option>
+                  <option value="NO" {% if form.data.logo == 'NO' or not form.data.logo %}selected{% endif %}>No</option>
+                </select>
+              </td>
+            </tr>
+            <!-- Photo Cell Mark -->
+            <tr>
+              <th>Photo cell mark</th>
+              <td class="center">
+                <select name="photo_cell_mark" id="id_photo_cell_mark" onchange="togglePhotoCell()">
+                  <option value="YES" {% if form.data.photo_cell_mark == 'YES' %}selected{% endif %}>Yes</option>
+                  <option value="NO" {% if form.data.photo_cell_mark == 'NO' or not form.data.photo_cell_mark %}selected{% endif %}>No</option>
+                </select>
+              </td>
+              <th class="center" style="background:#fcf4d4;">Width</th>
+              <td><input type="text" name="photo_cell_width" id="id_photo_cell_width" value="{{ form.data.photo_cell_width|default:'' }}"></td>
+              <th class="center" style="background:#fcf4d4;">Height</th>
+              <td><input type="text" name="photo_cell_height" id="id_photo_cell_height" value="{{ form.data.photo_cell_height|default:'' }}"></td>
+              <td class="highlight center">color</td>
+              <td colspan="2" class="center">
+                <input class="input-full" type="text" name="photo_cell_color" id="id_photo_cell_color" value="{{ form.data.photo_cell_color|default:'' }}">
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ======= LAYERS INLINE ======= -->
+      <div class="epson-fieldset">
+        <div class="epson-history-title">Layers</div>
+        {{ layer_formset.management_form }}
+        <table id="epson_layer_table">
+          <thead>
+            <tr>
+              <th style="width:30%;">Layer Name</th>
+              <th style="width:40%;">Layer Text</th>
+              <th style="width:20%;">Date</th>
+              <th style="width:10%;text-align:center;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="epson_layer_tbody">
+            {% for f in layer_formset %}
+              <tr class="dynamic-layer" style="{% if f.DELETE.value %}display:none;{% endif %}">
+                {{ f.id }}
+                
+                <!-- Layer Select with + Button -->
+                <td>
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <select name="layers-{{ forloop.counter0 }}-layer" id="id_layers-{{ forloop.counter0 }}-layer" class="searchable-select" style="flex:1;">
+                      <option value="">---------</option>
+                      {% for l in all_layers %}
+                        <option value="{{ l.id }}" {% if f.instance.layer_id == l.id %}selected{% endif %}>
+                          {{ l.name }}
+                        </option>
+                      {% endfor %}
+                    </select>
+                    <button type="button" onclick="promptAddLayer(this)" style="background:#198754; color:#fff; border:none; border-radius:4px; padding:6px 10px; cursor:pointer; font-weight:bold; font-size:14px;" title="Add New Layer">+</button>
+                  </div>
+                  {{ f.layer.errors }}
+                </td>
+                
+                <td>{{ f.text }}{{ f.text.errors }}</td>
+                <td>{{ f.date }}</td>
+                <td class="del-cell">
+                  <span style="display:none;">{{ f.DELETE }}</span>
+                  <button type="button" class="btn-del-row" onclick="deleteLayerRow(this)">✕</button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <button type="button" class="btn-add-more" onclick="addLayerRow()">+ Add Layer</button>
+        
+        <!-- Hidden template for JS cloning -->
+        <div id="empty-layer-form" style="display:none;">
+          <table><tbody>
+            <tr id="empty-layer-row">
+              {{ layer_formset.empty_form.id }}
+              
+              <td>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <select name="layers-__prefix__-layer" id="id_layers-__prefix__-layer" class="searchable-select" style="flex:1;">
+                    <option value="">---------</option>
+                    {% for l in all_layers %}
+                      <option value="{{ l.id }}">{{ l.name }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="button" onclick="promptAddLayer(this)" style="background:#198754; color:#fff; border:none; border-radius:4px; padding:6px 10px; cursor:pointer; font-weight:bold; font-size:14px;" title="Add New Layer">+</button>
+                </div>
+              </td>
+              
+              <td>{{ layer_formset.empty_form.text }}</td>
+              <td>{{ layer_formset.empty_form.date }}</td>
+              <td class="del-cell">
+                <span style="display:none;">{{ layer_formset.empty_form.DELETE }}</span>
+                <button type="button" class="btn-del-row" onclick="deleteLayerRow(this)">✕</button>
+              </td>
+            </tr>
+          </tbody></table>
+        </div>
+      </div>
+
+
+      <!-- ======= HISTORY INLINE ======= -->
+      <div class="epson-fieldset">
+        <div class="epson-history-title">Working History</div>
+        {{ formset.management_form }}
+        <table id="epson_history_table">
+          <thead>
+            <tr>
+              <th style="width:25%;">Working Descriptions</th>
+              <th style="width:12%;">Attachment</th>
+              <th style="width:11%;">Approve Date</th> 
+              <th style="width:11%;">Vendor Sent</th>
+              <th style="width:11%;">Vendor Recv</th>
+              <th style="width:11%;">Customer Sent</th>
+              <th style="width:11%;">Customer Recv</th>
+              <th style="width:8%;text-align:center;">Del</th>
+            </tr>
+          </thead>
+          <tbody id="epson_history_tbody">
+            {% for f in formset %}
+              <tr class="dynamic-history" style="{% if f.DELETE.value %}display:none;{% endif %}">
+                {{ f.id }}
+                <td>{{ f.working_descriptions }}{{ f.working_descriptions.errors }}</td>
+                <td>{{ f.attachment }}{{ f.attachment.errors }}</td>
+                <td>{{ f.date_of_line_history }}</td> 
+                <td>{{ f.vendor_sent_date }}</td>
+                <td>{{ f.vendor_received_date }}</td>
+                <td>{{ f.customer_sent_date }}</td>
+                <td>{{ f.customer_received_date }}</td>
+                <td class="del-cell">
+                  <span style="display:none;">{{ f.DELETE }}</span>
+                  <button type="button" class="btn-del-row" onclick="deleteHistoryRow(this)">✕</button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <button type="button" class="btn-add-more" onclick="addHistoryRow()">+ Add History</button>
+        
+        <!-- Update Empty row as well -->
+        <div id="empty-history-form" style="display:none;">
+          <table><tbody>
+            <tr id="empty-history-row">
+              {{ formset.empty_form.id }}
+              <td>{{ formset.empty_form.working_descriptions }}</td>
+              <td>{{ formset.empty_form.attachment }}</td>
+              <td>{{ formset.empty_form.vendor_sent_date }}</td>
+              <td>{{ formset.empty_form.vendor_received_date }}</td>
+              <td>{{ formset.empty_form.customer_sent_date }}</td>
+              <td>{{ formset.empty_form.customer_received_date }}</td>
+              <td>{{ formset.empty_form.date_of_line_history }}</td> <!-- ADDED THIS -->
+              <td class="del-cell">
+                <span style="display:none;">{{ formset.empty_form.DELETE }}</span>
+                <button type="button" class="btn-del-row" onclick="deleteHistoryRow(this)">✕</button>
+              </td>
+            </tr>
+          </tbody></table>
+        </div>
+      </div>
+
+      <div class="epson-submit-bar">
+        <div class="left">
+          <a href="{{ cancel_url }}" class="btn btn-outline">✕ Cancel</a>
+        </div>
+        <button type="submit" name="_save" class="btn btn-yellow">Save</button>
+        <button type="submit" name="_addanother" class="btn btn-yellow">Save and add another</button>
+        <button type="submit" name="_continue" class="btn btn-yellow">Save and continue editing</button>
+        <button type="submit" name="_save_print" class="btn btn-yellow">Save and print</button>
+      </div>
+
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function togglePhotoCell() {
+  const mark = document.getElementById('id_photo_cell_mark').value;
+  const fields = ['id_photo_cell_width', 'id_photo_cell_height', 'id_photo_cell_color'];
+  fields.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.disabled = (mark === 'NO');
+      if (mark === 'NO') el.value = '';
+    }
+  });
+}
+
+function addLayerRow() {
+  const totalInput = document.getElementById('id_layers-TOTAL_FORMS');
+  if (!totalInput) return;
+  const idx = parseInt(totalInput.value, 10);
+  const newRow = document.getElementById('empty-layer-row').cloneNode(true);
+  newRow.removeAttribute('id');
+  newRow.classList.add('dynamic-layer');
+  newRow.querySelectorAll('input, select').forEach(el => {
+    ['name', 'id'].forEach(attr => {
+      if (el.hasAttribute(attr)) el.setAttribute(attr, el.getAttribute(attr).replace(/__prefix__/g, idx));
+    });
+    if (el.type !== 'checkbox') el.value = '';
+  });
+  document.getElementById('epson_layer_tbody').appendChild(newRow);
+  totalInput.value = idx + 1;
+}
+
+function deleteLayerRow(btn) {
+  const tr = btn.closest('tr');
+  const idInput = tr.querySelector('input[name$="-id"]');
+  if (idInput && idInput.value) {
+    const delCb = tr.querySelector('input[type=checkbox][name$="-DELETE"]');
+    if (delCb) delCb.checked = true;
+    tr.style.display = 'none';
+  } else {
+    tr.remove();
+  }
+}
+
+function addHistoryRow() {
+  const totalInput = document.getElementById('id_history-TOTAL_FORMS');
+  if (!totalInput) return;
+  const idx = parseInt(totalInput.value, 10);
+  const newRow = document.getElementById('empty-history-row').cloneNode(true);
+  newRow.removeAttribute('id');
+  newRow.classList.add('dynamic-history');
+  newRow.querySelectorAll('input, select').forEach(el => {
+    ['name', 'id'].forEach(attr => {
+      if (el.hasAttribute(attr)) el.setAttribute(attr, el.getAttribute(attr).replace(/__prefix__/g, idx));
+    });
+    if (el.type !== 'checkbox' && el.type !== 'hidden') el.value = '';
+  });
+  document.getElementById('epson_history_tbody').appendChild(newRow);
+  totalInput.value = idx + 1;
+}
+
+function deleteHistoryRow(btn) {
+  const tr = btn.closest('tr');
+  const idInput = tr.querySelector('input[name$="-id"]');
+  if (idInput && idInput.value) {
+    const delCb = tr.querySelector('input[type=checkbox][name$="-DELETE"]');
+    if (delCb) delCb.checked = true;
+    tr.style.display = 'none';
+  } else {
+    tr.remove();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', togglePhotoCell);
+
+
+window.promptAddLayer = function(btn) {
+    const name = prompt("Enter new Layer Name:");
+    if (!name || name.trim() === '') return;
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch('/api/add_quick_layer/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify({ name: name.trim() })
+    })
+    .then(r => r.json())
+    .then(resp => {
+        if (resp.ok) {
+            // Find the specific select element next to the clicked button
+            const currentSelect = btn.previousElementSibling;
+            
+            // Loop through ALL layer dropdowns on the page (including hidden template)
+            document.querySelectorAll('select[name$="-layer"]').forEach(sel => {
+                // Check if option already exists to prevent duplicates
+                let exists = false;
+                for (let i = 0; i < sel.options.length; i++) {
+                    if (sel.options[i].value == resp.id) {
+                        exists = true;
+                        break;
+                    }
+                }
+                
+                // If it doesn't exist, add it
+                if (!exists) {
+                    const newOpt = new Option(resp.name, resp.id);
+                    sel.add(newOpt);
+                }
+            });
+            
+            // Automatically select the newly created layer in the active row
+            currentSelect.value = resp.id;
+            
+        } else {
+            alert(resp.msg);
+        }
+    })
+    .catch(e => alert("Error: " + e));
+};
+
+
+
+
+
+
+
+
+/* ============================================================
+   Customer searchable dropdown (AJAX, min 1 char)
+   ============================================================ */
+(function () {
+  const input     = document.getElementById('id_customer_search');
+  const hidden    = document.getElementById('id_customer');
+  const results   = document.getElementById('customer_search_results');
+  if (!input || !hidden || !results) return;
+
+  const SEARCH_URL = '/api/epson_customer_search/';
+  let debounceTimer = null;
+  let activeIndex = -1;
+  let currentResults = [];
+
+  function closeResults() {
+    results.classList.remove('open');
+    results.innerHTML = '';
+    activeIndex = -1;
+    currentResults = [];
+  }
+
+  function renderResults(items) {
+    currentResults = items;
+    activeIndex = -1;
+
+    if (!items.length) {
+      results.innerHTML = '<div class="customer-search-empty">No customer found</div>';
+      results.classList.add('open');
+      return;
+    }
+
+    results.innerHTML = items.map((it, i) =>
+      `<div class="customer-search-item" data-id="${it.id}" data-text="${it.text.replace(/"/g,'&quot;')}" data-index="${i}">${it.text}</div>`
+    ).join('');
+    results.classList.add('open');
+  }
+
+  function selectItem(item) {
+    hidden.value = item.id;
+    input.value  = item.text;
+    closeResults();
+  }
+
+  function fetchResults(q) {
+    results.innerHTML = '<div class="customer-search-loading">Searching...</div>';
+    results.classList.add('open');
+
+    fetch(SEARCH_URL + '?q=' + encodeURIComponent(q), {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+      .then(r => r.json())
+      .then(data => {
+        // Ignore stale responses: only render if the input still matches
+        if (input.value.trim() !== q) return;
+        renderResults(data.results || []);
+      })
+      .catch(() => {
+        results.innerHTML = '<div class="customer-search-empty">Search error</div>';
+      });
+  }
+
+  input.addEventListener('input', function () {
+    const q = this.value.trim();
+
+    // Clear selection when user edits the text
+    if (hidden.value) hidden.value = '';
+
+    clearTimeout(debounceTimer);
+
+    if (q.length < 1) {
+      closeResults();
+      return;
+    }
+
+    debounceTimer = setTimeout(() => fetchResults(q), 250);
+  });
+
+  // Click on a result
+  results.addEventListener('mousedown', function (e) {
+    const row = e.target.closest('.customer-search-item');
+    if (!row) return;
+    e.preventDefault();
+    selectItem({
+      id: row.dataset.id,
+      text: row.dataset.text
+    });
+  });
+
+  // Keyboard navigation
+  input.addEventListener('keydown', function (e) {
+    const items = results.querySelectorAll('.customer-search-item');
+    if (!items.length) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      activeIndex = (activeIndex + 1) % items.length;
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeIndex = (activeIndex - 1 + items.length) % items.length;
+    } else if (e.key === 'Enter') {
+      if (activeIndex >= 0 && items[activeIndex]) {
+        e.preventDefault();
+        const row = items[activeIndex];
+        selectItem({ id: row.dataset.id, text: row.dataset.text });
+      }
+      return;
+    } else if (e.key === 'Escape') {
+      closeResults();
+      return;
+    } else {
+      return;
+    }
+
+    items.forEach((el, i) => el.classList.toggle('active', i === activeIndex));
+    if (items[activeIndex]) {
+      items[activeIndex].scrollIntoView({ block: 'nearest' });
+    }
+  });
+
+  // Close when clicking outside
+  document.addEventListener('click', function (e) {
+    if (!input.contains(e.target) && !results.contains(e.target)) {
+      closeResults();
+    }
+  });
+
+  // Prevent form submit if no customer was selected
+  const form = document.getElementById('epson_job_form');
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      if (!hidden.value) {
+        e.preventDefault();
+        input.focus();
+        input.style.borderColor = '#c0392b';
+        alert('Please select a customer from the search results.');
+      }
+    });
+  }
+})();
+
+
+</script>
+{% endblock %}

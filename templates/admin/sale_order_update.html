@@ -1,0 +1,1068 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+<style>
+  #content-main .po-wrap { padding: 10px 0 40px; }
+  .po-card { background:#fff;border:1px solid #d7d7d7;border-radius:6px;
+             padding:16px 20px;max-width:1250px;margin:0 auto 16px;
+             font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+             font-size:12.5px;color:#111; }
+  .po-head { display:flex;align-items:center;gap:14px;padding-bottom:10px;
+             border-bottom:1px solid #e5e5e5;margin-bottom:14px; }
+  .po-head img { height:46px;width:auto;background:#fff;padding:3px;border-radius:6px; }
+  .po-head h2 { margin:0;font-size:16px;font-weight:700;color:#222; }
+  .po-head .sub { font-size:11px;color:#777;margin-top:2px; }
+  .po-head .right { margin-left:auto;text-align:right; }
+  .po-head .right .code { font-size:13px;font-weight:700;color:#c0392b; }
+  .po-head .right .date { font-size:11px;color:#555;margin-top:3px; }
+  .po-grid { display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 22px;margin-bottom:14px; }
+  .po-field { display:flex;align-items:center;gap:8px; }
+  .po-field > label { min-width:108px;font-size:12px;color:#333;font-weight:600;margin:0; }
+  .po-field input[type=text], .po-field input[type=date], .po-field input[type=number],
+  .po-field select, .po-field textarea {
+    flex:1;padding:5px 8px;border:1px solid #c7c7c7;border-radius:4px;
+    font-size:12.5px;box-sizing:border-box;font-family:inherit;background:#fff;color:#111; }
+  .po-field textarea { min-height:34px;resize:vertical; }
+  .po-field input[readonly] { background:#e9f4d6; }
+  .po-field.full { grid-column:1 / -1; }
+  .po-table-title { font-size:12px;font-weight:700;margin:8px 0 6px;color:#333; }
+
+  .table-responsive { width: 100%; overflow-x: auto; overflow-y: visible; position: relative; }
+  .table-responsive.dropdown-open { overflow: visible; }
+  table.po-items { width:100%; min-width: 1200px; border-collapse:collapse;font-size:12px;table-layout:fixed; }
+  table.po-items thead th { background:#eef2f5;border:1px solid #c7c7c7;padding:6px 6px;
+    font-weight:700;text-align:left;font-size:11.5px;white-space:nowrap; }
+  table.po-items tbody td { border:1px solid #c7c7c7;padding:3px 4px;vertical-align:middle; overflow: visible;}
+  table.po-items input[type=text], table.po-items input[type=number],
+  table.po-items select {
+    width:100%;border:none;background:transparent;padding:3px 4px;
+    font-size:12px;box-sizing:border-box;font-family:inherit;outline:none; }
+  table.po-items input[readonly] { background:#f9f9f9; color:#555; }
+  table.po-items input.num-input { text-align:right; }
+  table.po-items td.sn { text-align:center;width:32px;font-weight:700; }
+  table.po-items td.del-cell { width:34px;text-align:center; }
+  table.po-items td.del-cell button { background:transparent;border:none;color:#c0392b;
+    cursor:pointer;font-size:14px;padding:0; }
+  table.po-items tfoot td { background:#f4f4f4; font-weight:700; padding:6px 4px; border:1px solid #c7c7c7; }
+
+  .po-table-actions { display:flex;gap:8px;margin-top:8px;flex-wrap:wrap; }
+  .po-table-actions button { padding:6px 14px;font-size:12px;font-weight:600;
+    border-radius:4px;border:1px solid #c7c7c7;background:#f5f5f5;cursor:pointer; }
+  .po-table-actions button.primary { background:#2b7fc4;color:#fff;border-color:#2b7fc4; }
+  .po-actions { display:flex;align-items:center;gap:10px;padding:16px 0 0;
+    max-width:1250px;margin:0 auto; }
+  .po-actions .left { margin-right:auto;display:flex;gap:10px; }
+  .po-actions .btn { padding:9px 20px;border-radius:6px;font-size:13px;font-weight:600;
+    border:none;cursor:pointer;text-decoration:none;display:inline-block; }
+  .btn-yellow  { background:#f0a800;color:#fff; }
+  .btn-yellow:hover  { background:#d99700;color:#fff; }
+  .btn-outline { background:#fff;color:#333;border:1px solid #ccc; }
+  .btn-outline:hover { background:#f2f2f2;color:#333; }
+  .btn-print { background:#fff;color:#c0392b;border:1px solid #c0392b; }
+  .btn-print:hover { background:#c0392b;color:#fff; }
+  .btn-delete { background:#dc3545;color:#fff; }
+  .btn-delete:hover { background:#b02a37;color:#fff; }
+  .errornote { background:#ffe6e6;color:#a30000;padding:10px 14px;border-radius:6px;
+    margin:0 auto 14px;max-width:1250px;font-size:13px; }
+
+.ajax-search-wrap { position: relative; flex: 1; }
+.ajax-search-input {
+  width: 100%; padding: 5px 8px; border: 1px solid #c7c7c7; border-radius: 4px;
+  font-size: 12.5px; box-sizing: border-box; font-family: inherit; background: #fff;
+}
+.ajax-search-input:focus {
+  outline: none; border-color: #f0a800;
+  box-shadow: 0 0 0 2px rgba(240,168,0,.15);
+}
+.ajax-search-results {
+  position: absolute; top: 100%; left: 0; right: 0; background: #fff;
+  border: 1px solid #c7c7c7; border-radius: 4px; margin-top: 4px;
+  max-height: 220px; overflow-y: auto; z-index: 9999; display: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
+}
+.ajax-search-results.open { display: block; }
+.ajax-search-item {
+  padding: 7px 10px; font-size: 12px; cursor: pointer;
+  border-bottom: 1px solid #f2f2f2;
+}
+.ajax-search-item:last-child { border-bottom: none; }
+.ajax-search-item:hover, .ajax-search-item.active { background: #fcf4d4; }
+.ajax-search-empty, .ajax-search-loading {
+  padding: 8px 10px; font-size: 11px; color: #888; text-align: center;
+}
+.ajax-search-wrap { position: relative; width: 100%; }
+.ajax-search-input {
+  width: 100%; padding: 4px; border: none; background: transparent; font-size: 12px;
+  box-sizing: border-box; outline: none; font-family: inherit;
+}
+.ajax-search-results {
+  position: absolute; top: 100%; left: 0; min-width: 200px; background: #fff;
+  border: 1px solid #c7c7c7; border-radius: 4px; margin-top: 4px;
+  max-height: 220px; overflow-y: auto; z-index: 9999; display: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
+}
+.ajax-search-results.open { display: block; }
+.ajax-search-item {
+  padding: 7px 10px; font-size: 12px; cursor: pointer;
+  border-bottom: 1px solid #f2f2f2; white-space: normal;
+}
+.ajax-search-item:last-child { border-bottom: none; }
+.ajax-search-item:hover, .ajax-search-item.active { background: #fcf4d4; }
+.ajax-search-empty, .ajax-search-loading {
+  padding: 8px 10px; font-size: 11px; color: #888; text-align: center;
+}
+.so-hint {
+  display: none;
+  max-width: 1250px;
+  margin: 0 auto 12px;
+  background: #eef7ff;
+  border: 1px solid #b6d4fe;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: #0b3a66;
+  line-height: 1.55;
+}
+.so-hint.show { display: block; }
+.so-hint b { color: #0b3a66; }
+.so-hint .so-title { font-weight: 700; margin-bottom: 4px; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="/app/saleorder/">Sale Orders</a>
+  &rsaquo; {{ so.so_no }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+<div class="po-wrap">
+
+  {% if form.errors or form.non_field_errors %}
+    <div class="errornote">
+      <b>Please correct the errors below:</b>
+      <ul style="margin:8px 0 0 18px;padding:0;">
+        {% for field, errors in form.errors.items %}
+          <li><b>{{ field }}</b>:
+            {% for e in errors %} {{ e }}{% if not forloop.last %}, {% endif %}{% endfor %}
+          </li>
+        {% endfor %}
+        {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" id="po-form" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="date" value="{{ so.date|date:'Y-m-d' }}">
+
+    <div class="po-card">
+
+      <div class="po-head">
+        <img src="{{ company_logo }}" alt="logo">
+        <div>
+          <h2>{{ company_name }}</h2>
+          <div class="sub">{{ company_address }}</div>
+        </div>
+        <div class="right">
+          <div class="code">Sale Order — {{ so.so_no }}</div>
+          <div class="date">Date: {{ so.date|date:"Y-m-d" }}</div>
+        </div>
+      </div>
+
+      <div class="po-grid">
+
+        <div class="po-field">
+          <label>Status</label>
+          <select name="status">
+            {% for v, l in status_choices %}
+              <option value="{{ v }}" {% if so.status == v %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="po-field">
+          <label>Party Account</label>
+          <div class="ajax-search-wrap">
+            <input type="text" id="po_party_search" class="ajax-search-input"
+                  placeholder="Type to search Customer..."
+                  autocomplete="off"
+                  value="{% if so.customer %}{{ so.customer.Account_Name }}{% if so.customer.Code %} | {{ so.customer.Code }}{% endif %}{% endif %}">
+            <input type="hidden" name="customer" id="po_party_hidden"
+                  value="{{ so.customer_id|default:'' }}">
+            <div class="ajax-search-results" id="po_party_results"></div>
+          </div>
+        </div>
+
+        <div class="po-field">
+          <label>Date</label>
+          <input type="date" name="date_visible" id="id_date_visible"
+                 value="{{ so.date|date:'Y-m-d' }}"
+                 onchange="document.querySelector('input[name=date]').value=this.value;">
+        </div>
+
+        <div class="po-field">
+          <label>Party Ref</label>
+          <input type="text" name="customer_ref" value="{{ so.customer_ref|default:'' }}">
+        </div>
+
+        <div class="po-field">
+          <label>Type</label>
+          <select name="order_type">
+            {% for v, l in order_type_choices %}
+              <option value="{{ v }}" {% if so.order_type == v %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="po-field">
+          <label>Close Date</label>
+          <input type="date" name="close_date" value="{{ so.close_date|date:'Y-m-d' }}">
+        </div>
+
+        <div class="po-field full">
+          <label>Comments</label>
+          <textarea name="comments">{{ so.comments|default:'' }}</textarea>
+        </div>
+
+      </div>
+
+      <div class="so-hint" id="so-hint"></div>
+      <div class="po-table-title">Item Detail</div>
+
+      <div class="table-responsive">
+      <table class="po-items" id="po-items-table">
+        <colgroup>
+          <col style="width:30px;">
+          <col style="width:80px;">
+          <col style="width:90px;">
+          <col style="width:180px;">
+          <col style="width:160px;">
+          <col style="width:70px;">
+          <col style="width:70px;">
+          <col style="width:70px;">
+          <col style="width:70px;">
+          <col style="width:80px;">
+          <col style="width:90px;">
+          <col style="width:60px;">
+          <col style="width:90px;">
+          <col style="width:60px;">
+          <col style="width:90px;">
+          <col style="width:100px;">
+          <col style="width:34px;">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Req. No.</th>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Qty</th>
+            <th>UOM</th>
+            <th>Qty2</th>
+            <th>UOM</th>
+            <th>Rate</th>
+            <th>Gross Amt</th>
+            <th>Disc %</th>
+            <th>Disc Amt</th>
+            <th>Tax %</th>
+            <th>Tax Amt</th>
+            <th>Net Amt</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="po-items-body">
+          {% for it in items %}
+            <tr class="po-item-row" data-idx="{{ forloop.counter0 }}">
+              <td class="sn">{{ forloop.counter }}</td>
+              <td><input type="text" name="item_reqno_{{ forloop.counter0 }}"
+                         id="item_reqno_{{ forloop.counter0 }}"
+                         value="{{ it.request_no|default:'' }}" readonly></td>
+              <td><input type="text" name="item_code_{{ forloop.counter0 }}"
+                         id="item_code_{{ forloop.counter0 }}"
+                         value="{{ it.product_code|default:'' }}" readonly></td>
+              <td>
+                <div class="ajax-search-wrap">
+                  <input type="text" id="po_prod_search_{{ forloop.counter0 }}" class="ajax-search-input"
+                        placeholder="Type to search product..." autocomplete="off"
+                        value="{% if it.product %}{{ it.product.item_name }}{% if it.product.Code %} | {{ it.product.Code }}{% endif %}{% endif %}">
+                  <input type="hidden" name="item_product_{{ forloop.counter0 }}" id="item_product_{{ forloop.counter0 }}"
+                        value="{{ it.product_id|default:'' }}" onchange="poOnProductChange({{ forloop.counter0 }})">
+                  <div class="ajax-search-results" id="po_prod_results_{{ forloop.counter0 }}"></div>
+                </div>
+                <input type="hidden" name="item_name_{{ forloop.counter0 }}" id="item_name_{{ forloop.counter0 }}"
+                      value="{{ it.product_name|default:'' }}">
+              </td>
+              <td><input type="text" name="item_desc_{{ forloop.counter0 }}"
+                         id="item_desc_{{ forloop.counter0 }}"
+                         value="{{ it.product_description|default:'' }}"></td>
+              <td><input type="number" step="0.001" min="0" name="item_qty_{{ forloop.counter0 }}"
+                         id="item_qty_{{ forloop.counter0 }}" value="{{ it.qty|default:0 }}"
+                         oninput="poCalcRow({{ forloop.counter0 }}); poHardClampQty({{ forloop.counter0 }})"
+                         onblur="poValidateQty({{ forloop.counter0 }}, true)" class="num-input"></td>
+              <td>
+                <select name="item_uom_{{ forloop.counter0 }}" id="item_uom_{{ forloop.counter0 }}">
+                  <option value="">----</option>
+                  {% for p in all_products %}
+                    {% if it.product_id == p.id and p.pri_uom_id %}
+                      <option value="{{ p.pri_uom_id }}" selected>{{ p.pri_uom_label }}</option>
+                    {% endif %}
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input type="number" step="0.001" name="item_qty2_{{ forloop.counter0 }}"
+                         id="item_qty2_{{ forloop.counter0 }}" value="{{ it.qty2|default:0 }}" class="num-input"></td>
+              <td>
+                <select name="item_uom2_{{ forloop.counter0 }}" id="item_uom2_{{ forloop.counter0 }}">
+                  <option value="">----</option>
+                  {% for p in all_products %}
+                    {% if it.product_id == p.id and p.sec_uom_id %}
+                      <option value="{{ p.sec_uom_id }}" selected>{{ p.sec_uom_label }}</option>
+                    {% endif %}
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input type="number" step="0.01" name="item_rate_{{ forloop.counter0 }}"
+                         id="item_rate_{{ forloop.counter0 }}" value="{{ it.rate|default:0 }}" oninput="poCalcRow({{ forloop.counter0 }})" class="num-input"></td>
+              <td><input type="text" name="item_gross_{{ forloop.counter0 }}"
+                         id="item_gross_{{ forloop.counter0 }}" value="{{ it.gross_amount|default:0|floatformat:2 }}" readonly class="num-input"></td>
+              <td><input type="number" step="0.01" name="item_disc_perc_{{ forloop.counter0 }}"
+                         id="item_disc_perc_{{ forloop.counter0 }}" value="{{ it.discount_percentage|default:0 }}" oninput="poCalcRow({{ forloop.counter0 }})" class="num-input"></td>
+              <td><input type="number" step="0.01" name="item_disc_amt_{{ forloop.counter0 }}"
+                id="item_disc_amt_{{ forloop.counter0 }}" value="{{ it.discount_amount|default:0|floatformat:2 }}"
+                oninput="poCalcRowFromDiscAmt({{ forloop.counter0 }})" class="num-input"></td>
+              <td><input type="number" step="0.01" name="item_tax_perc_{{ forloop.counter0 }}"
+                         id="item_tax_perc_{{ forloop.counter0 }}" value="{{ it.sales_tax_percentage|default:18 }}" oninput="poCalcRow({{ forloop.counter0 }})" class="num-input"></td>
+              <td><input type="text" name="item_tax_amt_{{ forloop.counter0 }}"
+                         id="item_tax_amt_{{ forloop.counter0 }}" value="{{ it.sales_tax_amount|default:0|floatformat:2 }}" readonly class="num-input"></td>
+              <td><input type="text" name="item_net_{{ forloop.counter0 }}"
+                         id="item_net_{{ forloop.counter0 }}" value="{{ it.net_amount|default:0|floatformat:2 }}" readonly class="num-input"></td>
+              <td class="del-cell">
+                <button type="button" onclick="this.closest('tr').remove(); poRenumber(); poCalcTotals(); poRefreshSOHint();" title="Delete">✕</button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="10" style="text-align:right;">TOTALS:</td>
+            <td style="text-align:right;" id="total_gross">{{ so.Total_Gross|floatformat:2 }}</td>
+            <td></td>
+            <td style="text-align:right;" id="total_disc">{{ so.Total_Discount|floatformat:2 }}</td>
+            <td></td>
+            <td style="text-align:right;" id="total_tax">{{ so.Total_Tax|floatformat:2 }}</td>
+            <td style="text-align:right;" id="total_net">{{ so.Total_Net|floatformat:2 }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+      </div>
+
+      <div class="po-table-actions">
+        <button type="button" onclick="poAddRow()">New Row</button>
+        <button type="button" onclick="poDeleteLastRow()">Delete Row</button>
+      </div>
+
+    </div>
+
+    <div class="po-actions">
+      <div class="left">
+        <a href="{{ cancel_url }}" class="btn btn-outline">✕ Cancel</a>
+        <a href="{{ print_url }}" target="_blank" class="btn btn-print">🖨 Print PDF</a>
+        {% if can_delete %}
+          <a href="{{ delete_url }}" class="btn btn-delete"
+             onclick="return confirm('Delete this Sale Order permanently?');">Delete</a>
+        {% endif %}
+      </div>
+      <button type="submit" name="_save" class="btn btn-yellow">Save</button>
+      <button type="submit" name="_addanother" class="btn btn-yellow">Save and add another</button>
+      <button type="submit" name="_continue" class="btn btn-yellow">Save and continue editing</button>
+      <button type="submit" name="_save_print" class="btn btn-yellow">Save and print</button>
+    </div>
+
+  </form>
+</div>
+</div>
+
+<script id="po-products-data" type="application/json">
+[
+  {% for p in all_products %}
+    {
+      "id": {{ p.id }},
+      "code": "{{ p.code|escapejs }}",
+      "name": "{{ p.name|escapejs }}",
+      "discount": {{ p.discount|default:"0" }},
+      "sales_tax": {{ p.sales_tax|default:"0" }},
+      "pri_uom_id": {{ p.pri_uom_id|default:"null" }},
+      "pri_uom_label": "{{ p.pri_uom_label|escapejs }}",
+      "sec_uom_id": {{ p.sec_uom_id|default:"null" }},
+      "sec_uom_label": "{{ p.sec_uom_label|escapejs }}"
+    }{% if not forloop.last %},{% endif %}
+  {% endfor %}
+]
+</script>
+<script>
+  window.SO_USER_BRANCH_ID = "{{ user_branch_id|default:'' }}";
+  window.SO_PRODUCT_USAGE  = {{ so_usage_json|safe|default:"{}" }};
+</script>
+<script>
+(function () {
+  const PRODUCTS = JSON.parse(document.getElementById('po-products-data').textContent || '[]');
+  const PRODUCT_INDEX = {};
+  PRODUCTS.forEach(p => { PRODUCT_INDEX[p.id] = p; });
+
+  const PRODUCT_USAGE = window.SO_PRODUCT_USAGE || {};
+  Object.keys(PRODUCT_USAGE).forEach(pid => {
+    if (PRODUCT_INDEX[pid]) Object.assign(PRODUCT_INDEX[pid], PRODUCT_USAGE[pid]);
+  });
+
+  // ============================================================
+  // SO HINT BANNER
+  // ============================================================
+  window.scShowSOHint = function (items, soLabel) {
+    const hint = document.getElementById('so-hint');
+    if (!hint) return;
+    if (!items || !items.length) { hint.classList.remove('show'); hint.innerHTML = ''; return; }
+    const lines = items.map(it => {
+      const name = it.product_name || '';
+      const rem  = parseFloat(it.qty || 0).toFixed(3);
+      const so   = parseFloat(it.so_qty || 0).toFixed(3);
+      const used = parseFloat(it.used_qty || 0).toFixed(3);
+      return `• <b>${name}</b> — SO Qty: ${so}, Already Used: ${used}, Remaining: <b>${rem}</b>`;
+    });
+    hint.innerHTML = `<div class="so-title">${soLabel} — Remaining quantities</div>` + lines.join('<br>');
+    hint.classList.add('show');
+  };
+
+  window.scShowStockHint = function (rows) {
+    const hint = document.getElementById('so-hint');
+    if (!hint) return;
+    const lines = rows.map(it => {
+      const stock = it.stock != null ? parseFloat(it.stock).toFixed(3) : '—';
+      return `• <b>${it.product_name}</b> — Available stock: <b>${stock}</b>`;
+    });
+    hint.innerHTML = `<div class="so-title">Available stock</div>` + lines.join('<br>');
+    hint.classList.add('show');
+  };
+
+  window.scHideSOHint = function () {
+    const hint = document.getElementById('so-hint');
+    if (hint) { hint.classList.remove('show'); hint.innerHTML = ''; }
+  };
+
+  window.poRefreshSOHint = function () {
+    if (poIsManufacturing()) { scHideSOHint(); return; }
+    const rows = [];
+    document.querySelectorAll('.po-item-row').forEach(tr => {
+      const p = tr.querySelector('input[id^="item_product_"]');
+      if (!p || !p.value) return;
+      const meta = PRODUCT_INDEX[p.value];
+      if (!meta) return;
+      rows.push({
+        product_name: meta.name || '',
+        so_qty:       meta.so_qty,
+        used_qty:     meta.used_qty || 0,
+        qty:          meta.remaining_qty != null ? meta.remaining_qty : meta.so_qty,
+        stock:        meta._last_stock,
+      });
+    });
+    if (!rows.length) { scHideSOHint(); return; }
+    const anySO = rows.some(r => r.so_qty !== undefined);
+    if (anySO) scShowSOHint(rows, 'Sale Order');
+    else scShowStockHint(rows);
+  };
+
+  // ============================================================
+  // 1) INIT PRODUCT SEARCH
+  // ============================================================
+  window.poInitProductSearch = function (idx, initialId = '', initialText = '') {
+    const input  = document.getElementById('po_prod_search_' + idx);
+    const hidden = document.getElementById('item_product_' + idx);
+    const box    = document.getElementById('po_prod_results_' + idx);
+    if (!input || !hidden || !box) return;
+
+    if (initialId) {
+      hidden.value = initialId;
+      input.value  = initialText;
+    }
+
+    let timer = null, active = -1;
+
+    function setTableOverflow(open) {
+      const wrap = document.querySelector('.table-responsive');
+      if (wrap) wrap.classList.toggle('dropdown-open', open);
+    }
+
+    function close() {
+      box.classList.remove('open');
+      box.innerHTML = '';
+      active = -1;
+      setTableOverflow(false);
+    }
+
+    function render(items) {
+      active = -1;
+      if (!items.length) {
+        box.innerHTML = '<div class="ajax-search-empty">No product found</div>';
+        box.classList.add('open');
+        setTableOverflow(true);
+        return;
+      }
+      box.innerHTML = items.map((it, i) =>
+        `<div class="ajax-search-item" data-id="${it.id}" data-text="${it.text.replace(/"/g,'&quot;')}" data-index="${i}">${it.text}</div>`
+      ).join('');
+      box.classList.add('open');
+      setTableOverflow(true);
+    }
+
+    function select(it) {
+      hidden.value = it.id;
+      input.value  = it.text;
+      close();
+      poOnProductChange(idx);
+    }
+
+    function fetch_(q) {
+      box.innerHTML = '<div class="ajax-search-loading">Searching...</div>';
+      box.classList.add('open');
+      setTableOverflow(true);
+      fetch('/api/po_product_search/?q=' + encodeURIComponent(q))
+        .then(r => r.json())
+        .then(data => { if (input.value.trim() === q) render(data.results || []); })
+        .catch(() => { box.innerHTML = '<div class="ajax-search-empty">Search error</div>'; });
+    }
+
+    input.addEventListener('input', function () {
+      if (hidden.value) hidden.value = '';
+      clearTimeout(timer);
+      const q = this.value.trim();
+      if (q.length < 1) return close();
+      timer = setTimeout(() => fetch_(q), 250);
+    });
+
+    box.addEventListener('mousedown', function (e) {
+      const row = e.target.closest('.ajax-search-item');
+      if (!row) return;
+      e.preventDefault();
+      select({ id: row.dataset.id, text: row.dataset.text });
+    });
+
+    input.addEventListener('keydown', function (e) {
+      const items = box.querySelectorAll('.ajax-search-item');
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % items.length; }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + items.length) % items.length; }
+      else if (e.key === 'Enter') { if (active >= 0 && items[active]) { e.preventDefault(); select({ id: items[active].dataset.id, text: items[active].dataset.text }); } return; }
+      else if (e.key === 'Escape') { return close(); }
+      else return;
+      items.forEach((el, i) => el.classList.toggle('active', i === active));
+    });
+
+    document.addEventListener('click', e => {
+      if (!input.contains(e.target) && !box.contains(e.target)) close();
+    });
+  };
+
+  // ============================================================
+  // 2) ROW HTML
+  // ============================================================
+  function rowHtml(idx, data) {
+    data = data || {};
+    return `
+      <tr class="po-item-row">
+        <td class="sn">${idx + 1}</td>
+        <td><input type="text" name="item_reqno_${idx}" id="item_reqno_${idx}" value="${data.request_no||''}" readonly></td>
+        <td><input type="text" name="item_code_${idx}" id="item_code_${idx}" value="${data.product_code||''}" readonly></td>
+        <td>
+          <div class="ajax-search-wrap">
+            <input type="text" id="po_prod_search_${idx}" class="ajax-search-input"
+                  placeholder="Type to search..." autocomplete="off"
+                  value="${data.product_name ? (data.product_name + (data.product_code ? ' | ' + data.product_code : '')) : ''}">
+            <input type="hidden" name="item_product_${idx}" id="item_product_${idx}"
+                  value="${data.product_id||''}" onchange="poOnProductChange(${idx})">
+            <div class="ajax-search-results" id="po_prod_results_${idx}"></div>
+          </div>
+          <input type="hidden" name="item_name_${idx}" id="item_name_${idx}" value="${data.product_name||''}">
+        </td>
+        <td><input type="text" name="item_desc_${idx}" id="item_desc_${idx}" value="${data.description||''}"></td>
+        <td><input type="number" step="0.001" min="0" name="item_qty_${idx}" id="item_qty_${idx}" value="${data.qty??0}"
+                    oninput="poCalcRow(${idx}); poHardClampQty(${idx})"
+                    onblur="poValidateQty(${idx}, true)" class="num-input"></td>
+        <td><select name="item_uom_${idx}" id="item_uom_${idx}"><option value="">----</option></select></td>
+        <td><input type="number" step="0.001" name="item_qty2_${idx}" id="item_qty2_${idx}" value="${data.qty2??0}" class="num-input"></td>
+        <td><select name="item_uom2_${idx}" id="item_uom2_${idx}"><option value="">----</option></select></td>
+        <td><input type="number" step="0.01" name="item_rate_${idx}" id="item_rate_${idx}" value="${data.rate??0}" oninput="poCalcRow(${idx})" class="num-input"></td>
+        <td><input type="text" name="item_gross_${idx}" id="item_gross_${idx}" value="0.00" readonly class="num-input"></td>
+        <td><input type="number" step="0.01" name="item_disc_perc_${idx}" id="item_disc_perc_${idx}" value="${data.disc_perc??0}" oninput="poCalcRow(${idx})" class="num-input"></td>
+        <td><input type="number" step="0.01" name="item_disc_amt_${idx}" id="item_disc_amt_${idx}" value="0.00" oninput="poCalcRowFromDiscAmt(${idx})" class="num-input"></td>
+        <td><input type="number" step="0.01" name="item_tax_perc_${idx}" id="item_tax_perc_${idx}" value="${data.tax_perc??18}" oninput="poCalcRow(${idx})" class="num-input"></td>
+        <td><input type="text" name="item_tax_amt_${idx}" id="item_tax_amt_${idx}" value="0.00" readonly class="num-input"></td>
+        <td><input type="text" name="item_net_${idx}" id="item_net_${idx}" value="0.00" readonly class="num-input"></td>
+        <td class="del-cell">
+          <button type="button" onclick="this.closest('tr').remove(); poRenumber(); poCalcTotals(); poRefreshSOHint();">✕</button>
+        </td>
+      </tr>`;
+  }
+
+  // ============================================================
+  // 3) ADD / DELETE / RENUMBER
+  // ============================================================
+  window.poAddRow = function (data) {
+    const body = document.getElementById('po-items-body');
+    const idx = body.querySelectorAll('tr').length;
+    body.insertAdjacentHTML('beforeend', rowHtml(idx, data));
+
+    let initTxt = '';
+    if (data && data.product_id) {
+      initTxt = (data.product_name || '') + (data.product_code ? ' | ' + data.product_code : '');
+    }
+    poInitProductSearch(idx, (data && data.product_id) ? data.product_id : '', initTxt);
+
+    if (data && data.product_id) poOnProductChange(idx);
+    poCalcRow(idx);
+    poRefreshSOHint();
+  };
+
+  window.poDeleteLastRow = function () {
+    const body = document.getElementById('po-items-body');
+    const rows = body.querySelectorAll('tr');
+    if (rows.length) rows[rows.length - 1].remove();
+    poRenumber();
+    poCalcTotals();
+    poRefreshSOHint();
+  };
+
+  window.poRenumber = function () {
+    const body = document.getElementById('po-items-body');
+    body.querySelectorAll('tr').forEach((tr, i) => {
+      const sn = tr.querySelector('td.sn');
+      if (sn) sn.textContent = i + 1;
+    });
+  };
+
+  // ============================================================
+  // 4) CALC
+  // ============================================================
+  window.poCalcRow = function (idx) {
+    const qty   = parseFloat(document.getElementById(`item_qty_${idx}`).value) || 0;
+    const rate  = parseFloat(document.getElementById(`item_rate_${idx}`).value) || 0;
+    const discP = parseFloat(document.getElementById(`item_disc_perc_${idx}`).value) || 0;
+    const taxP  = parseFloat(document.getElementById(`item_tax_perc_${idx}`).value) || 0;
+
+    const gross   = qty * rate;
+    const discAmt = gross * (discP / 100);
+    const taxable = gross - discAmt;
+    const taxAmt  = taxable * (taxP / 100);
+    const net     = taxable + taxAmt;
+
+    document.getElementById(`item_gross_${idx}`).value    = gross.toFixed(2);
+    document.getElementById(`item_disc_amt_${idx}`).value = discAmt.toFixed(2);
+    document.getElementById(`item_tax_amt_${idx}`).value  = taxAmt.toFixed(2);
+    document.getElementById(`item_net_${idx}`).value      = net.toFixed(2);
+
+    poCalcTotals();
+  };
+
+  window.poCalcRowFromDiscAmt = function (idx) {
+    const qty   = parseFloat(document.getElementById(`item_qty_${idx}`).value) || 0;
+    const rate  = parseFloat(document.getElementById(`item_rate_${idx}`).value) || 0;
+    const gross = qty * rate;
+    let discAmt = parseFloat(document.getElementById(`item_disc_amt_${idx}`).value) || 0;
+
+    if (discAmt < 0) discAmt = 0;
+    if (gross > 0 && discAmt > gross) discAmt = gross;
+
+    const discP = gross > 0 ? (discAmt / gross) * 100 : 0;
+    document.getElementById(`item_disc_perc_${idx}`).value = discP.toFixed(2);
+    document.getElementById(`item_disc_amt_${idx}`).value  = discAmt.toFixed(2);
+
+    const taxP    = parseFloat(document.getElementById(`item_tax_perc_${idx}`).value) || 0;
+    const taxable = gross - discAmt;
+    const taxAmt  = taxable * (taxP / 100);
+    const net     = taxable + taxAmt;
+
+    document.getElementById(`item_gross_${idx}`).value   = gross.toFixed(2);
+    document.getElementById(`item_tax_amt_${idx}`).value = taxAmt.toFixed(2);
+    document.getElementById(`item_net_${idx}`).value     = net.toFixed(2);
+
+    poCalcTotals();
+  };
+
+  window.poCalcTotals = function () {
+    let gross = 0, disc = 0, tax = 0, net = 0;
+    document.querySelectorAll('.po-item-row').forEach(tr => {
+      gross += parseFloat(tr.querySelector('[id^="item_gross_"]').value) || 0;
+      disc  += parseFloat(tr.querySelector('[id^="item_disc_amt_"]').value) || 0;
+      tax   += parseFloat(tr.querySelector('[id^="item_tax_amt_"]').value) || 0;
+      net   += parseFloat(tr.querySelector('[id^="item_net_"]').value) || 0;
+    });
+    document.getElementById('total_gross').textContent = gross.toFixed(2);
+    document.getElementById('total_disc').textContent  = disc.toFixed(2);
+    document.getElementById('total_tax').textContent   = tax.toFixed(2);
+    document.getElementById('total_net').textContent   = net.toFixed(2);
+  };
+
+  // ============================================================
+  // 5) QTY VALIDATION
+  // ============================================================
+  window.poIsManufacturing = function () {
+    const sel = document.querySelector('select[name="order_type"]');
+    return sel && sel.value === 'Manufacturing Based';
+  };
+
+  window.poHardClampQty = function (idx) {
+    const q = document.getElementById('item_qty_' + idx);
+    if (!q) return;
+    if ((parseFloat(q.value) || 0) < 0) q.value = '0';
+  };
+
+  function poClampQtyInput(input, max, showAlert, reason) {
+    if (!input) return;
+    let v = parseFloat(input.value);
+    if (isNaN(v) || v < 0) { input.value = '0'; return; }
+    if (max !== null && max !== undefined && v > max) {
+      input.value = max.toFixed(3);
+      if (showAlert) {
+        alert('Quantity reduced!\n' + (reason || '') +
+              '\nRequested: ' + v.toFixed(3) +
+              '\nMaximum allowed: ' + max.toFixed(3));
+      }
+    }
+  }
+
+  let _qtySeq = {};
+
+  window.poValidateQty = function (idx, showAlert) {
+    const prodHidden = document.getElementById('item_product_' + idx);
+    const qtyInput   = document.getElementById('item_qty_' + idx);
+    if (!qtyInput) return;
+
+    if ((parseFloat(qtyInput.value) || 0) < 0) {
+      qtyInput.value = '0';
+      if (showAlert) alert('Quantity cannot be negative.');
+    }
+
+    if (poIsManufacturing()) { scHideSOHint(); return; }
+    if (!prodHidden || !prodHidden.value) return;
+
+    const productId = prodHidden.value;
+    const meta      = PRODUCT_INDEX[productId] || {};
+    const remaining = (meta.remaining_qty != null) ? parseFloat(meta.remaining_qty) : null;
+
+    const storeId = window.SO_USER_BRANCH_ID || '';
+    if (!storeId) {
+      if (remaining !== null) {
+        poClampQtyInput(qtyInput, remaining, !!showAlert, 'Exceeds Sale Order remaining quantity.');
+        poCalcRow(idx);
+      }
+      return;
+    }
+
+    _qtySeq[idx] = (_qtySeq[idx] || 0) + 1;
+    const mySeq = _qtySeq[idx];
+
+    fetch(`/api/ajax/get-product-stock/?product_id=${encodeURIComponent(productId)}` +
+          `&store_id=${encodeURIComponent(storeId)}`)
+      .then(r => r.json())
+      .then(res => {
+        if (_qtySeq[idx] !== mySeq) return;
+        if (!prodHidden.value || prodHidden.value !== productId) return;
+
+        const avail = parseFloat(res.current_stock || 0);
+        if (PRODUCT_INDEX[productId]) PRODUCT_INDEX[productId]._last_stock = avail;
+
+        let max = avail;
+        let reason = 'Available stock: ' + avail.toFixed(3);
+        if (remaining !== null && remaining < avail) {
+          max = remaining;
+          reason = 'Remaining SO qty: ' + remaining.toFixed(3);
+        }
+
+        poClampQtyInput(qtyInput, max, !!showAlert, reason);
+        qtyInput.title = 'Available: ' + avail.toFixed(3) +
+                         (remaining !== null ? ' | SO Remaining: ' + remaining.toFixed(3) : '');
+        poCalcRow(idx);
+        poRefreshSOHint();
+      })
+      .catch(() => {
+        if (remaining !== null) {
+          poClampQtyInput(qtyInput, remaining, !!showAlert, 'Exceeds Sale Order remaining quantity.');
+          poCalcRow(idx);
+        }
+      });
+  };
+
+  // ============================================================
+  // 6) PRODUCT CHANGE
+  // ============================================================
+  window.poOnProductChange = function (idx) {
+    const sel = document.getElementById('item_product_' + idx);
+    if (!sel || !sel.value) return;
+    const p = PRODUCT_INDEX[sel.value];
+    if (!p) return;
+
+    document.getElementById('item_code_' + idx).value = p.code || '';
+    document.getElementById('item_name_' + idx).value = p.name || '';
+
+    const uom1 = document.getElementById('item_uom_' + idx);
+    if (uom1) uom1.innerHTML = p.pri_uom_id
+      ? `<option value="${p.pri_uom_id}" selected>${p.pri_uom_label}</option>`
+      : '<option value="">----</option>';
+
+    const uom2 = document.getElementById('item_uom2_' + idx);
+    if (uom2) uom2.innerHTML = p.sec_uom_id
+      ? `<option value="${p.sec_uom_id}" selected>${p.sec_uom_label}</option>`
+      : '<option value="">----</option>';
+
+    const discInp = document.getElementById('item_disc_perc_' + idx);
+    if (discInp) discInp.value = (p.discount ?? 0);
+
+    const taxInp = document.getElementById('item_tax_perc_' + idx);
+    if (taxInp) taxInp.value = (p.sales_tax ?? 0);
+
+    const rateInp = document.getElementById('item_rate_' + idx);
+    if (rateInp && (!rateInp.value || parseFloat(rateInp.value) === 0)) {
+      rateInp.value = (p.purchase_price ?? 0);
+    }
+
+    poCalcRow(idx);
+    poValidateQty(idx, false);
+    poRefreshSOHint();
+  };
+
+  // ============================================================
+  // 7) ORDER TYPE toggle
+  // ============================================================
+  (function () {
+    const typeSel = document.querySelector('select[name="order_type"]');
+    if (!typeSel) return;
+    typeSel.addEventListener('change', function () {
+      if (poIsManufacturing()) scHideSOHint();
+      else poRefreshSOHint();
+      document.querySelectorAll('.po-item-row').forEach((tr, i) => poValidateQty(i, false));
+    });
+  })();
+
+  // ============================================================
+  // 8) SUBMIT GUARD
+  // ============================================================
+  (function () {
+    const form = document.getElementById('po-form');
+    if (!form) return;
+    let submitting = false;
+
+    form.addEventListener('submit', function (e) {
+      if (submitting) return;
+
+      const errs = [];
+      const custHidden = document.getElementById('po_party_hidden');
+      if (!custHidden || !custHidden.value) errs.push('Party Account is required.');
+
+      const typeSel = document.querySelector('select[name="order_type"]');
+      if (!typeSel || !typeSel.value) errs.push('Type is required.');
+
+      let itemCount = 0;
+      document.querySelectorAll('.po-item-row').forEach(tr => {
+        const p = tr.querySelector('input[id^="item_product_"]');
+        const q = tr.querySelector('input[id^="item_qty_"]');
+        if (p && p.value && q && (parseFloat(q.value) || 0) > 0) itemCount++;
+      });
+      if (itemCount === 0) errs.push('At least one item row with qty > 0 is required.');
+
+      if (errs.length) {
+        e.preventDefault();
+        alert('Please fix the following before saving:\n\n• ' + errs.join('\n• '));
+        return;
+      }
+
+      if (poIsManufacturing()) return;
+
+      let negative = false;
+      document.querySelectorAll('.po-item-row').forEach((tr, i) => {
+        const q = document.getElementById('item_qty_' + i);
+        if (q && (parseFloat(q.value) || 0) < 0) { q.value = '0'; negative = true; }
+      });
+      if (negative) {
+        e.preventDefault();
+        alert('Quantity cannot be negative. Please review the item rows.');
+        return;
+      }
+
+      const storeId = window.SO_USER_BRANCH_ID || '';
+      if (!storeId) return;
+
+      const checks = [];
+      document.querySelectorAll('.po-item-row').forEach((tr, i) => {
+        const q = document.getElementById('item_qty_' + i);
+        const p = document.getElementById('item_product_' + i);
+        if (!q || !p || !p.value) return;
+        const qty = parseFloat(q.value) || 0;
+        if (qty <= 0) return;
+
+        const meta = PRODUCT_INDEX[p.value] || {};
+        const remaining = (meta.remaining_qty != null) ? parseFloat(meta.remaining_qty) : null;
+
+        checks.push(
+          fetch(`/api/ajax/get-product-stock/?product_id=${encodeURIComponent(p.value)}` +
+                `&store_id=${encodeURIComponent(storeId)}`)
+            .then(r => r.json())
+            .then(res => {
+              let max = parseFloat(res.current_stock || 0);
+              let reason = 'stock';
+              if (remaining !== null && remaining < max) { max = remaining; reason = 'SO remaining'; }
+              return {
+                idx: i, qty: qty, max: max, reason: reason,
+                name: (document.getElementById('item_name_' + i) || {}).value || '',
+              };
+            })
+        );
+      });
+
+      if (!checks.length) return;
+      e.preventDefault();
+
+      Promise.all(checks).then(results => {
+        const bad = results.filter(r => r.qty > r.max);
+        if (bad.length) {
+          alert('Quantity exceeds allowed limit:\n' +
+            bad.map(r => `• ${r.name}: requested ${r.qty}, max ${r.max.toFixed(3)} (${r.reason})`).join('\n'));
+          bad.forEach(r => {
+            const el = document.getElementById('item_qty_' + r.idx);
+            if (el) { el.style.background = '#ffe6e6'; el.focus(); }
+          });
+          return;
+        }
+        submitting = true;
+        form.submit();
+      }).catch(() => { submitting = true; form.submit(); });
+    });
+  })();
+
+  // ============================================================
+  // 9) START — date default only (NO auto-added row on update)
+  // ============================================================
+  (function () {
+    const dv = document.getElementById('id_date_visible');
+    const hd = document.querySelector('input[name=date]');
+    if (dv && !dv.value) {
+      const today = new Date().toISOString().slice(0, 10);
+      dv.value = today;
+      if (hd) hd.value = today;
+    } else if (dv && hd && !hd.value) {
+      hd.value = dv.value;
+    }
+  })();
+
+  poRefreshSOHint();
+})();
+
+/* Init product search for pre-rendered rows */
+document.querySelectorAll('.po-item-row').forEach((tr) => {
+  const idx = parseInt(tr.dataset.idx);
+  const hidden = document.getElementById('item_product_' + idx);
+  const searchInput = document.getElementById('po_prod_search_' + idx);
+  if (hidden && hidden.value) {
+    poInitProductSearch(idx, hidden.value, searchInput ? searchInput.value : '');
+  } else {
+    poInitProductSearch(idx);
+  }
+});
+poCalcTotals();
+
+/* ============ AJAX SEARCH: PARTY ACCOUNT ============ */
+(function () {
+  const input  = document.getElementById('po_party_search');
+  const hidden = document.getElementById('po_party_hidden');
+  const box    = document.getElementById('po_party_results');
+  if (!input || !hidden || !box) return;
+
+  let timer = null, active = -1;
+
+  function close() { box.classList.remove('open'); box.innerHTML = ''; active = -1; }
+
+  function render(items) {
+    active = -1;
+    if (!items.length) {
+      box.innerHTML = '<div class="ajax-search-empty">No Customer found</div>';
+      box.classList.add('open');
+      return;
+    }
+    box.innerHTML = items.map((it, i) =>
+      `<div class="ajax-search-item" data-id="${it.id}" data-text="${String(it.text).replace(/"/g,'&quot;')}" data-index="${i}">${it.text}</div>`
+    ).join('');
+    box.classList.add('open');
+  }
+
+  function select(it) { hidden.value = it.id; input.value = it.text; close(); }
+
+  function tryFetch(url) {
+    return fetch(url, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'same-origin',
+    }).then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function fetch_(q) {
+    box.innerHTML = '<div class="ajax-search-loading">Searching...</div>';
+    box.classList.add('open');
+
+    const urls = [
+      '/api/po_Customer_search/?q=' + encodeURIComponent(q),
+      '/api/po_customer_search/?q=' + encodeURIComponent(q),
+    ];
+
+    tryFetch(urls[0])
+      .catch(() => tryFetch(urls[1]))
+      .then(data => {
+        if (input.value.trim() !== q) return;
+        const items = Array.isArray(data) ? data : (data.results || []);
+        render(items);
+      })
+      .catch(err => {
+        console.error('[party-search]', err);
+        box.innerHTML = '<div class="ajax-search-empty">Search error: ' + err.message + '</div>';
+      });
+  }
+
+  input.addEventListener('input', function () {
+    if (hidden.value) hidden.value = '';
+    clearTimeout(timer);
+    const q = this.value.trim();
+    if (q.length < 1) return close();
+    timer = setTimeout(() => fetch_(q), 250);
+  });
+
+  box.addEventListener('mousedown', function (e) {
+    const row = e.target.closest('.ajax-search-item');
+    if (!row) return;
+    e.preventDefault();
+    select({ id: row.dataset.id, text: row.dataset.text });
+  });
+
+  input.addEventListener('keydown', function (e) {
+    const items = box.querySelectorAll('.ajax-search-item');
+    if (!items.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % items.length; }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + items.length) % items.length; }
+    else if (e.key === 'Enter') { if (active >= 0 && items[active]) { e.preventDefault(); select({ id: items[active].dataset.id, text: items[active].dataset.text }); } return; }
+    else if (e.key === 'Escape') { return close(); }
+    else return;
+    items.forEach((el, i) => el.classList.toggle('active', i === active));
+  });
+
+  document.addEventListener('click', e => {
+    if (!input.contains(e.target) && !box.contains(e.target)) close();
+  });
+})();
+</script>
+{% endblock %}

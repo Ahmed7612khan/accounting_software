@@ -1,0 +1,387 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cylinder — {{ cyl.cylinder_code }}</title>
+<style>
+  @page { size: A4; margin: 8mm 8mm 10mm 8mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 11px; color: #111; background: #eef1f5;
+    margin: 0; padding: 18px 0 60px;
+  }
+  .sheet {
+    width: 210mm; min-height: 297mm; background:#fff;
+    margin: 0 auto; padding: 8mm 8mm 10mm;
+    box-shadow: 0 6px 24px rgba(0,0,0,.12); border-radius: 6px;
+  }
+
+  .brand { display:flex; align-items:flex-start; gap:10px;
+           border-bottom:1px solid #333; padding-bottom:6px; margin-bottom:8px; }
+  .brand img { height:40px; width:auto; display:block; }
+  .brand .info h2 { margin:0; font-size:13px; font-weight:700; }
+  .brand .info .sub { font-size:9px; color:#444; line-height:1.35; }
+  .brand .right { margin-left:auto; text-align:right; font-size:9.5px; }
+  .brand .right .code { color:#c0392b; font-weight:700; }
+
+  .title { text-align:center; font-size:15px; font-weight:700; margin:6px 0; }
+  .machine { display:flex; justify-content:flex-end; font-size:11px;
+             font-weight:700; margin-bottom:6px; }
+  .machine span { border-bottom:1px solid #333; min-width:110px;
+                  display:inline-block; padding:0 6px; }
+
+  table.top { width:100%; border-collapse:collapse; font-size:10.5px;
+              margin-bottom:8px; }
+  table.top td, table.top th {
+    border:1px solid #333; padding:4px 6px; height:24px; vertical-align:middle;
+  }
+  table.top th { background:#f2f2f2; font-weight:700; text-align:left;
+                 white-space:nowrap; width:14%; }
+  table.top td { width:19%; }
+
+  .chk { display:inline-block; width:11px; height:11px;
+         border:1px solid #333; margin:0 3px 0 0; vertical-align:-1px;
+         position:relative; }
+  .chk.on::after { content:""; position:absolute; left:1px; top:1px;
+                   width:7px; height:7px; background:#111; }
+
+  .lay-head { text-align:center; font-size:12px; font-weight:700; margin:8px 0 2px; }
+  .lay-sub  { text-align:center; font-size:9px; color:#444; margin-bottom:4px; }
+  .lay-box  { position:relative; border:1px solid #333; height:200px;
+              margin-bottom:6px; }
+  .lay-lb-l { position:absolute; top:6px; left:8px; font-size:9px; }
+  .lay-lb-r { position:absolute; top:6px; right:8px; font-size:9px; }
+  .lay-lb-c { position:absolute; right:-67px; top:50%; transform:rotate(270deg);
+              font-size:10px; }
+  .lay-mark { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+              font-size:22px; color:#c9c9c9; font-weight:700;
+              letter-spacing:2px; }
+
+  .pw-row { display:flex; align-items:center; gap:8px; font-size:10.5px;
+            margin-bottom:4px; }
+  .pw-row .arrow { font-size:12px; }
+  .pw-row b { font-weight:700; }
+
+  .media-row { display:flex; gap:22px; font-size:10.5px; margin-bottom:4px; }
+  .mark-row { font-size:10.5px; margin-bottom:8px; }
+
+  table.mid { width:100%; border-collapse:collapse; font-size:10.5px;
+              margin-bottom:6px; }
+  table.mid td, table.mid th {
+    border:1px solid #333; padding:4px 6px; height:24px; vertical-align:middle;
+  }
+  table.mid th { background:#f2f2f2; font-weight:700; text-align:left;
+                 white-space:nowrap; width:14%; }
+
+table.grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+  margin-bottom: 6px;
+  table-layout: fixed;   /* <- essential for equal widths */
+}
+table.grid col.c-label { width: 14%; }         /* first label column */
+/* the 10 data columns share the remaining 86% equally */
+table.grid td, table.grid th {
+  border: 1px solid #333;
+  padding: 3px 2px;
+  height: 22px;
+  text-align: center;
+  vertical-align: middle;
+  overflow: hidden;
+  white-space: nowrap;
+}
+table.grid th.hd,
+table.grid td.hd {
+  background: #f2f2f2;
+  text-align: left;
+  font-weight: 700;
+  padding-left: 6px;
+}
+table.grid td.span { text-align: left; padding-left: 6px; }
+
+  .special { border:1px solid #333; margin-bottom:10px; }
+  .special .lbl { border-bottom:1px solid #333; padding:4px 8px;
+                  font-weight:700; font-size:10.5px; background:#f2f2f2; }
+  .special .txt { padding:8px; min-height:80px; font-size:10.5px;
+                  white-space:pre-wrap; }
+
+  .sign { display:flex; align-items:flex-end; gap:26px; font-size:10.5px;
+          margin-top:14px; }
+  .sign .line { flex:1; }
+  .sign .line .lbl { font-size:9px; color:#444; margin-bottom:2px; }
+  .sign .line .val { border-bottom:1px solid #333; height:22px; }
+  .sign .date-line { display:flex; gap:6px; align-items:flex-end; }
+  .sign .date-line span { border-bottom:1px solid #333; padding:0 8px;
+                          min-width:36px; text-align:center; }
+
+  .bar {
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:#222; color:#fff; padding:10px 14px; border-radius:40px;
+    box-shadow:0 8px 24px rgba(0,0,0,.25); display:flex; gap:8px; z-index:9999;
+  }
+  .bar button, .bar a {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:8px 16px; border-radius:30px; font-size:13px; font-weight:600;
+    border:none; cursor:pointer; text-decoration:none;
+  }
+  .btn-print { background:#c0392b; color:#fff; }
+  .btn-back  { background:rgba(255,255,255,.15); color:#fff; }
+
+  @media print {
+    body { background:#fff; padding:0; }
+    .sheet { width:auto; min-height:auto; margin:0; padding:0;
+             box-shadow:none; border-radius:0; }
+    .bar { display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+
+  <!-- HEADER -->
+  <div class="brand">
+    <img src="{{ company_logo }}" alt="logo">
+    <div class="info">
+      <h2>{{ company_name }}</h2>
+      <div class="sub">
+        {% if company_address %}{{ company_address }}<br>{% endif %}
+        {% if company_email %}{{ company_email }}{% endif %}
+        {% if company_phone %}{% if company_email %} · {% endif %}{{ company_phone }}{% endif %}
+      </div>
+    </div>
+    <div class="right">
+      <div class="code">Cylinder Code: {{ cyl.cylinder_code }}</div>
+      <div>Date: {{ cyl.date|date:"Y-m-d" }}</div>
+    </div>
+  </div>
+
+  <!-- TITLE -->
+  <div class="title">Gravure Cylinder Order Sheet</div>
+  <div class="machine">Machine=<span>&nbsp;</span></div>
+
+  <!-- TOP INFO -->
+  <table class="top">
+    <tr>
+      <th>Epson No:</th>
+      <td>{{ cyl.epson_job.epson_no|default:cyl.epson_job.JobNo|default:"—" }}</td>
+      <th>Design/Product:</th>
+      <td>{{ cyl.design_product|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>Cylinder No:</th>
+      <td>{{ cyl.cylinder_no|default:"—" }}</td>
+      <th>Customer Name:</th>
+      <td>{{ cyl.customer_name|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>pattern type</th>
+      <td>
+        <span class="chk {% if cyl.pattern_type == 'half_tone' %}on{% endif %}"></span> half tone
+        &nbsp;&nbsp;
+        <span class="chk {% if cyl.pattern_type == 'solid' %}on{% endif %}"></span> solid
+      </td>
+      <th>Making method</th>
+      <td>
+        <span class="chk {% if cyl.making_method == 'new' %}on{% endif %}"></span> new
+        <span class="chk {% if cyl.making_method == 'repeat' %}on{% endif %}"></span> repeat
+        <span class="chk {% if cyl.making_method == 'correcting' %}on{% endif %}"></span> correcting
+      </td>
+    </tr>
+    <tr>
+      <th>cylinder brief</th>
+      <td>
+        <span class="chk {% if cyl.cylinder_brief == 'hollow' %}on{% endif %}"></span> hollow
+        <span class="chk {% if cyl.cylinder_brief == 'new' %}on{% endif %}"></span> new
+        <span class="chk {% if cyl.cylinder_brief == 'prepared' %}on{% endif %}"></span> prepared
+      </td>
+      <th>Customers pipe Inf.</th>
+      <td>{{ cyl.customers_pip_inf|default:"—" }}</td>
+    </tr>
+  </table>
+
+  <!-- LAYOUT -->
+  <div class="lay-head">Layout &nbsp;&nbsp; Unit: mm</div>
+  <div class="lay-sub">(Please use <b>|←</b> to show the direction of pattern)</div>
+
+  <div class="lay-box">
+    <div class="lay-lb-l">&nbsp;mm bleeding</div>
+    <div class="lay-lb-r">Slitting Line 2mm Color = <b>{{ cyl.slitting_line_color|default:"—" }}</b></div>
+    <div class="lay-mark">LAYOUT</div>
+    <div class="lay-lb-c">
+      cir. {{ cyl.cir_1|default:"—" }} × {{ cyl.cir_2|default:"—" }} = {{ cyl.cir_total|default:"—" }} mm
+    </div>
+  </div>
+
+  <div class="pw-row">
+    <span class="arrow">|←</span>
+    <span>whole pattern width</span>
+    <b>{{ cyl.pattern_width_1|default:"—" }}</b> ×
+    <b>{{ cyl.pattern_width_2|default:"—" }}</b> +
+    <b>{{ cyl.pattern_width_add|default:"—" }}</b> =
+    <b>{{ cyl.pattern_width_total|default:"—" }}</b> mm
+    <span class="arrow" style="margin-left:auto;">→</span>
+  </div>
+
+  <div class="media-row">
+    <div>承印物宽 print media width: <b>{{ cyl.media_width|default:"—" }}</b> mm</div>
+    <div>Engraving width: <b>{{ cyl.engraving_width|default:"—" }}</b> mm</div>
+  </div>
+
+  <div class="mark-row">
+    Mark Line:
+    <span class="chk {% if cyl.mark_line == 'standard' %}on{% endif %}"></span> Standard
+    &nbsp;&nbsp;
+    <span class="chk {% if cyl.mark_line == 'special' %}on{% endif %}"></span> Special
+  </div>
+
+  <!-- MIDDLE -->
+  <table class="mid">
+    <tr>
+      <th>print media</th>
+      <td>{{ cyl.print_media|default:"—" }}</td>
+      <th>cylinder size</th>
+      <td>
+        length <b>{{ cyl.cylinder_size_length|default:"—" }}</b> mm
+        &nbsp;×&nbsp; cir. <b>{{ cyl.cylinder_size_cir|default:"—" }}</b> mm
+      </td>
+    </tr>
+    <tr>
+      <th>cylinder quantity</th>
+      <td><b>{{ cyl.quantity_color|default:"—" }}</b> color &nbsp;
+          <b>{{ cyl.quantity_pieces|default:"—" }}</b> pieces</td>
+      <th>method of print</th>
+      <td>
+        <span class="chk {% if cyl.method_of_print == 'reverse' %}on{% endif %}"></span> reverse
+        <span class="chk {% if cyl.method_of_print == 'surface' %}on{% endif %}"></span> surface
+      </td>
+    </tr>
+  </table>
+
+  <!-- GRID -->
+<table class="grid">
+  <colgroup>
+    <col class="c-label">
+    <col><col><col><col><col>
+    <col><col><col><col><col>
+  </colgroup>
+
+  <!-- print order (10 equal cells) -->
+  <tr>
+    <th class="hd">print order</th>
+    <td>0</td><td>1</td><td>2</td><td>3</td><td>4</td>
+    <td>5</td><td>6</td><td>7</td><td>8</td><td>9</td>
+  </tr>
+
+  <!-- color (10 equal cells) -->
+  <tr>
+    <td class="hd">color</td>
+    {% for val in cyl.grid_color_cells %}<td>{{ val }}</td>{% endfor %}
+  </tr>
+
+  <!-- quantity (10 equal cells) -->
+  <tr>
+    <td class="hd">quantity</td>
+    {% for val in cyl.grid_quantity_cells %}<td>{{ val }}</td>{% endfor %}
+  </tr>
+
+  <!-- common (10 equal cells) -->
+  <tr>
+    <td class="hd">common</td>
+    {% for val in cyl.grid_common_cells %}<td>{{ val }}</td>{% endfor %}
+  </tr>
+
+  <!-- common No. : 4 + 3 + 3 = 10 ✅ -->
+  <tr>
+    <td class="hd">common No.</td>
+    <td class="span" colspan="4">{{ cyl.common_no|default:"" }}</td>
+    <td colspan="3" style="text-align:center;">
+      seamless &nbsp;
+      <span class="chk {% if cyl.seamless %}on{% endif %}"></span>
+    </td>
+    <td colspan="3" class="span">
+      Increase by diameter &nbsp;
+      <b>{{ cyl.increase_by_diameter|default:"—" }}</b>
+    </td>
+  </tr>
+
+  <!-- casing cap : 2 + 2 + 2 + 2 + 2 = 10 ✅ -->
+  <tr>
+    <td class="hd">casing cap</td>
+    <td colspan="2" class="span">
+      outer diameter <b>{{ cyl.outer_diameter|default:"—" }}</b>
+    </td>
+    <td colspan="2" class="span">
+      inner diameter <b>{{ cyl.inner_diameter|default:"—" }}</b>
+    </td>
+    <td colspan="2" class="span">
+      taper <b>{{ cyl.taper|default:"—" }}</b>
+    </td>
+    <td colspan="2" class="span">
+      flange <b>{{ cyl.flange|default:"—" }}</b>
+    </td>
+    <td colspan="2" class="span">
+      Key Way <b>{{ cyl.key_way|default:"—" }}</b> X
+      <b>{{ cyl.key_way_x|default:"—" }}</b>
+    </td>
+  </tr>
+
+  <!-- outer bleeding : 2 + 2 + 3 + 3 = 10 ✅ -->
+  <tr>
+    <td class="hd">outer bleeding</td>
+    <td colspan="2" class="span">
+      L. <b>{{ cyl.outer_bleeding_l|default:"—" }}</b> mm
+    </td>
+    <td colspan="2" class="span">
+      R. <b>{{ cyl.outer_bleeding_r|default:"—" }}</b> mm
+    </td>
+    <td colspan="3" class="span">
+      Eye Mark color <b>{{ cyl.eye_mark_color|default:"—" }}</b>
+    </td>
+    <td colspan="3" class="span">
+      Size = <b>{{ cyl.eye_mark_size|default:"—" }}</b> X
+      <b>{{ cyl.eye_mark_size_x|default:"—" }}</b>
+    </td>
+  </tr>
+</table>
+  <!-- SPECIAL -->
+  <div class="special">
+    <div class="lbl">Special Requirement =</div>
+    <div class="txt">{{ cyl.special_requirement|default:"" }}</div>
+  </div>
+
+  <!-- SIGN -->
+  <div class="sign">
+    <div class="line">
+      <div class="lbl">客户签字 / Customers sign</div>
+      <div class="val"></div>
+    </div>
+    <div class="date-line">
+      <span>{{ cyl.sign_year|default:cyl.date|date:"Y" }}</span><span style="border:none;">年 year</span>
+      <span>{{ cyl.sign_month|default:cyl.date|date:"m" }}</span><span style="border:none;">月 month</span>
+      <span>{{ cyl.sign_day|default:cyl.date|date:"d" }}</span><span style="border:none;">日 day</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="bar">
+  <a href="/app/cylinder/{{ cyl.id }}/change/" class="btn-back">← Back</a>
+  <button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button>
+</div>
+
+<script>
+  (function () {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('print') === '1') {
+      window.addEventListener('load', function () {
+        setTimeout(function () { window.print(); }, 250);
+      });
+    }
+  })();
+</script>
+</body>
+</html>

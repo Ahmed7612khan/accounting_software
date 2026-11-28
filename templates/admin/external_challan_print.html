@@ -1,0 +1,179 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>External Challan — {{ challan.challan_id }}</title>
+<style>
+  @page { size: A4; margin: 10mm 12mm 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 11px; color: #111; background: #eef1f5;
+    margin: 0; padding: 20px 0 60px;
+  }
+  .sheet {
+    width: 210mm; min-height: 297mm; background:#fff;
+    margin: 0 auto; padding: 10mm 12mm;
+    box-shadow: 0 6px 24px rgba(0,0,0,.12); border-radius: 6px;
+  }
+  .hdr { display:flex; align-items:flex-start; gap:14px;
+         border-bottom:3px solid {{ company_color }}; padding-bottom:10px; margin-bottom:16px; }
+  .hdr .logo img { height:62px; width:auto; display:block; }
+  .hdr .info { flex:1; }
+  .hdr .info h1 { margin:0 0 4px; font-size:20px; font-weight:700; color:{{ company_color }}; }
+  .hdr .info .sub { font-size:11px; color:#555; line-height:1.5; }
+  .hdr .right { text-align:right; }
+  .hdr .right .ch-no { font-size:15px; font-weight:700; color:#c0392b; }
+  .hdr .right .date { font-size:11px; color:#444; margin-top:4px; }
+
+  .sec-title {
+    background:{{ company_color }}; color:{{ company_text_color }};
+    font-size:11px; font-weight:700; padding:6px 12px;
+    border-radius:4px; margin:16px 0 8px;
+    letter-spacing:.5px; text-transform:uppercase;
+  }
+
+  table.detail { width:100%; border-collapse:collapse; font-size:11.5px; }
+  table.detail th, table.detail td {
+    border:1px solid #d6d6d6; padding:7px 10px; text-align:left; vertical-align:top;
+  }
+  table.detail th { background:#f4f6f8; font-weight:700; width:16%; color:#333; }
+  table.detail td { width:34%; }
+
+  table.items { width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:10px; }
+  table.items th, table.items td {
+    border:1px solid #999; padding:5px 6px; vertical-align:top;
+  }
+  table.items th { background:#f0f0f0; font-weight:700; text-align:left; font-size:10px; text-transform:uppercase; }
+  table.items td.sn { text-align:center; width:28px; }
+  table.items td.num { text-align:right; }
+
+  .sign-row {
+    margin-top:50px; display:flex; justify-content:space-between; gap:40px;
+  }
+  .sign-box {
+    flex:1; text-align:center; padding-top:30px;
+    border-top:1px solid #888; font-size:11px; color:#444;
+  }
+
+  .print-bar {
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:#222; color:#fff; padding:10px 14px; border-radius:40px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); display:flex; gap:8px; z-index:9999;
+  }
+  .print-bar button, .print-bar a {
+    padding:8px 16px; border-radius:30px; font-size:13px; font-weight:600;
+    border:none; cursor:pointer; text-decoration:none;
+  }
+  .btn-print { background:{{ company_color }}; color:{{ company_text_color }}; }
+  .btn-back  { background:rgba(255,255,255,.15); color:#fff; }
+
+  @media print {
+    body { background:#fff; padding:0; }
+    .sheet { width:auto; min-height:auto; margin:0; padding:0; box-shadow:none; border-radius:0; }
+    .print-bar { display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+
+  <div class="hdr">
+    <div class="logo"><img src="{{ company_logo }}" alt="logo"></div>
+    <div class="info">
+      <h1>{{ company_name }}</h1>
+      <div class="sub">
+        {% if company_address %}{{ company_address }}<br>{% endif %}
+        {% if company_email %}{{ company_email }}{% endif %}
+        {% if company_phone %}{% if company_email %} &nbsp;|&nbsp; {% endif %}{{ company_phone }}{% endif %}
+      </div>
+    </div>
+    <div class="right">
+      <div class="ch-no">External Challan # {{ challan.challan_id }}</div>
+      <div class="date">Date: {{ challan.date|date:"Y-m-d" }}</div>
+    </div>
+  </div>
+
+  <div class="sec-title">Challan Details</div>
+  <table class="detail">
+    <tr>
+      <th>Party Account</th>
+      <td>{{ challan.party_account.Account_Name|default:"—" }}</td>
+      <th>Reference</th>
+      <td>{{ challan.reference|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>Type</th>
+      <td>{{ challan.type1 }} / {{ challan.type2 }}</td>
+      <th>Created At</th>
+      <td>{{ challan.created_at|date:"Y-m-d H:i" }}</td>
+    </tr>
+    <tr>
+      <th>Comments</th>
+      <td colspan="3">{{ challan.comments|default:"—"|linebreaksbr }}</td>
+    </tr>
+  </table>
+
+  <div class="sec-title">Items</div>
+  <table class="items">
+    <thead>
+      <tr>
+        <th class="sn">#</th>
+        <th>Store</th>
+        <th>Gatepass #</th>
+        <th>Product Code</th>
+        <th>Product Name</th>
+        <th>Description</th>
+        <th>Qty</th>
+        <th>UOM</th>
+        <th>Qty-2</th>
+        <th>UOM</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for it in items %}
+        <tr>
+          <td class="sn">{{ forloop.counter }}</td>
+          <td>{{ it.store.unit_name|default:"—" }}</td>
+          <td>{{ it.gatepass_no|default:"—" }}</td>
+          <td>{{ it.product_code|default:"—" }}</td>
+          <td>{{ it.product_name|default:"—" }}</td>
+          <td>{{ it.product_description|default:"—" }}</td>
+          <td class="num">{{ it.qty }}</td>
+          <td class="num">{{ it.uom.unit_value|default:"" }}</td>
+          <td class="num">{{ it.qty2 }}</td>
+          <td class="num">{{ it.uom2.unit_value|default:"" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="11" style="text-align:center;color:#888;padding:14px;">No items recorded.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="sign-row">
+    <div class="sign-box">Prepared By</div>
+    <div class="sign-box">Checked By</div>
+    <div class="sign-box">Authorized Signature</div>
+  </div>
+
+</div>
+
+<div class="print-bar">
+  <a href="/app/externalchallan/{{ challan.id }}/change/" class="btn-back">← Back</a>
+  <button type="button" class="btn-print" onclick="window.print()">🖨 Print / Save as PDF</button>
+</div>
+
+<script>
+  (function () {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('print') === '1') {
+      window.addEventListener('load', function () {
+        setTimeout(function () { window.print(); }, 250);
+      });
+    }
+  })();
+</script>
+</body>
+</html>

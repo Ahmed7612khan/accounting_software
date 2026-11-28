@@ -136,6 +136,7 @@ p.note_title {
 
 <body>
 
+
 <div class="invoice_container">
 
 <table width="100%">
@@ -160,7 +161,11 @@ p.note_title {
 <h2 style="color:red">{{invoice_type}} INVOICE</h2>
 
 <p>
-<div class="main_invoice_number">Invoice No : #{{invoice_number}}</div> <br>
+<div class="main_invoice_number">Invoice No : #{{invoice_number}}</div> 
+    {% if main_invoice.is_stock == 'No' %}
+        <span style="font-size: 12px; color: black; display: block;">(Normal Invoice - No Stock Effect)</span>
+    {% endif %}
+<br>
 
 {% if inv_obj_type == "purchaseinvoice" %}
 Vendor ID : #{{party.Code}}  <br>

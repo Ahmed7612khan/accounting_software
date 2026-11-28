@@ -1,9 +1,9 @@
 
-   <!-- Vendor CSS -->
-   <link href="/static/app/lib/remixicon/fonts/remixicon.css" rel="stylesheet">
+<!-- Vendor CSS -->
+<link href="/static/app/lib/remixicon/fonts/remixicon.css" rel="stylesheet">
 
-   <!-- Template CSS -->
-   <link rel="stylesheet" href="/static/app/css/sidemenu_style.min.css">
+<!-- Template CSS -->
+<link rel="stylesheet" href="/static/app/css/sidemenu_style.min.css">
 
 <nav class="skin-base animate">
 
@@ -49,6 +49,14 @@
                 </nav>
               </li>
 
+              <li class="nav-item" id="nav-item-10">
+                <a href="" class="nav-link with-sub"><i data-feather="briefcase"></i><span>Job Work</span></a>
+                <nav class="nav-sub">
+                  <a class="sub-link" href="/app/epsonjob/">Jobs</a>
+                  <a class="sub-link" href="/app/cylinder/">Cylinders</a>
+                </nav>
+              </li>
+
 
               <li class="nav-item" id="nav-item-3">
                 <a href="" class="nav-link with-sub "><i data-feather="file-text"></i><span>Internal Challan</span></a>
@@ -67,34 +75,104 @@
               
               {% if Purchase_module_is %}
 
+
+              {% if direct_Purchase_module_is %}
+
               <li class="nav-item" id="nav-item-4">
                 <a href="" class="nav-link with-sub"><i data-feather="package"></i><span>Purchase</span></a>
                 <nav class="nav-sub">
                   <a href="/app/openaccount/?Account_type__exact=Vendor" class="sub-link">Accounts Payable</a>
                   <a href="/app/purchaseinvoice/" class="sub-link">All Invoices</a>
-                  <a href="/app/purchaseinvoice/add/?invoice_type=Purchase" class="sub-link">Purchase</a>
-                  <a href="/app/purchaseinvoice/add/?invoice_type=Purchase_Return" class="sub-link">Purchase Return</a>
+                  <a href="/app/purchaseinvoice/add/?invoice_type=Purchase" class="sub-link">Purchase Invoice</a>
+                  <a href="/app/purchaseinvoice/add/?invoice_type=Purchase_Return" class="sub-link">Purchase Invoice Return</a>
                   
-                 
                 </nav>
               </li> 
+
+              {% else %}
+
+              <li class="nav-item" id="nav-item-4">
+                <a href="" class="nav-link with-sub"><i data-feather="package"></i><span>Purchase</span></a>
+                <nav class="nav-sub">
+                  <a href="/app/openaccount/?Account_type__exact=Vendor" class="sub-link">Accounts Payable</a>
+                  <a href="/app/purchaseinvoice/" class="sub-link">All Invoices</a>
+
+                  {% with com=request.user.employee_set.first.branche.Branch_Company %}
+                    {% if com.purchase_request_is_enable %}
+                      <a href="/app/purchaserequest/" class="sub-link">Purchase Requests</a>
+                    {% endif %}
+                    {% if com.purchase_order_is_enable %}
+                      <a href="/app/purchaseorder/" class="sub-link">Purchase Orders</a>
+                    {% endif %}
+                    {% if com.purchase_receiving_is_enable %}
+                      <a href="/app/externalchallan/" class="sub-link">Purchase Receiving</a>
+                    {% endif %}
+                  {% endwith %}
+
+                  <a href="/app/purchaseinvoice/add/?invoice_type=Purchase&is_stock=No" class="sub-link">Purchase Invoice</a>
+                  <a href="/app/purchaseinvoice/add/?invoice_type=Purchase_Return" class="sub-link">Purchase Invoice Return</a>
+
+                  <a href="/ledger-report/?tx_type=PR" class="sub-link">Purchase Ledger Report</a>
+
+                </nav>
+              </li> 
+
+
+              {% endif %}
+
+
+
+              
 
               {% endif %}
 
 
               {% if Sale_module_is %}
-              <li class="nav-item" id="nav-item-5">
-                <a href="" class="nav-link with-sub"><i data-feather="shopping-bag"></i><span>Sales</span></a>
-                <nav class="nav-sub">
-                  <a href="/app/openaccount/?Account_type__exact=Customer" class="sub-link">Accounts Receivable</a>
-                  <a href="/app/saleinvoice/" class="sub-link">All Invoices</a>
-                  <a href="/app/saleinvoice/add/?invoice_type=Sale" class="sub-link">Sales</a>
-                  <a href="/app/saleinvoice/add/?invoice_type=Sale_Return" class="sub-link">Sales Return</a>
-                  <a href="/app/courierserviceprovider/" class="sub-link">Courier List</a>
-                  <a href="/app/thirdpartytracking/" class="sub-link">TPL Tracking History</a>
-                 
-                </nav>
-              </li>
+
+                {% if direct_Sale_module_is %}
+
+                <li class="nav-item" id="nav-item-5">
+                  <a href="" class="nav-link with-sub"><i data-feather="shopping-bag"></i><span>Sales</span></a>
+                  <nav class="nav-sub">
+                    <a href="/app/openaccount/?Account_type__exact=Customer" class="sub-link">Accounts Receivable</a>
+                    <a href="/app/saleinvoice/" class="sub-link">All Invoices</a>
+                    <a href="/app/saleinvoice/add/?invoice_type=Sale" class="sub-link">Sales Invoice</a>
+                    <a href="/app/saleinvoice/add/?invoice_type=Sale_Return" class="sub-link">Sales Invoice Return</a>
+                    <a href="/app/courierserviceprovider/" class="sub-link">Courier List</a>
+                    <a href="/app/thirdpartytracking/" class="sub-link">TPL Tracking History</a>
+                  
+                  </nav>
+                </li>
+
+                {% else %}
+
+                <li class="nav-item" id="nav-item-5">
+                  <a href="" class="nav-link with-sub"><i data-feather="shopping-bag"></i><span>Sales</span></a>
+                  <nav class="nav-sub">
+                    <a href="/app/openaccount/?Account_type__exact=Customer" class="sub-link">Accounts Receivable</a>
+                    <a href="/app/saleinvoice/" class="sub-link">All Invoices</a>
+
+                    {% with com=request.user.employee_set.first.branche.Branch_Company %}
+                      {% if com.sale_order_is_enable %}
+                        <a href="/app/saleorder/" class="sub-link">Sale Order</a>
+                      {% endif %}
+                      {% if com.sale_challan_is_enable %}
+                        <a href="/app/salechallan/" class="sub-link">Sale Delivery Challan</a>
+                      {% endif %}
+                    {% endwith %}
+
+
+                    <a href="/app/saleinvoice/add/?invoice_type=Sale&is_stock=No" class="sub-link">Sales Invoice</a>
+                    <a href="/app/saleinvoice/add/?invoice_type=Sale_Return" class="sub-link">Sales Invoice Return</a>
+                    <a href="/ledger-report/?tx_type=SO" class="sub-link">Sale Ledger Report</a>
+                    <a href="/app/courierserviceprovider/" class="sub-link">Courier List</a>
+                    <a href="/app/thirdpartytracking/" class="sub-link">TPL Tracking History</a>
+                  
+                  </nav>
+                </li>
+
+                {% endif %}
+
 
               {% endif %}
 
@@ -112,6 +190,7 @@
                   <a href="/app/companyunits/" class="sub-link">Units</a>
                   <a href="/app/department/" class="sub-link">Depaertment</a>
                   <a href="/app/units/" class="sub-link">UOM List</a>
+                  <a href="/app/layer/" class="sub-link">Layers</a>
                   <a href="/api/barcode/" target="_blank" class="sub-link">Print Barcode</a>
            
                 </nav>
@@ -205,6 +284,7 @@
                 </nav>
               </li>
 
+
              
 
              
@@ -212,6 +292,8 @@
             
               <!-- <li class="nav-item"><a href="" class="nav-link"><i data-feather="calendar"></i><span>Calendar</span></a></li> -->
             <li class="nav-item" id="nav-item-11"><a class="nav-link" href="/api/je-report/" ><i data-feather="file-text"></i><span>Reports</span></a></li>
+            <!-- <li class="nav-item" id="nav-item-11"><a class="nav-link" href="/app/epsonjob/" ><i data-feather="briefcase"></i><span>Jobs</span></a></li>
+            <li class="nav-item" id="nav-item-11"><a class="nav-link" href="/app/cylinder/" ><i data-feather="printer"></i><span>Cylinders</span></a></li> -->
 
             <li class="nav-item" id="nav-item-12">
               <a href="{% url 'admin:logout' %}" class="nav-link show"><i data-feather="power"></i> <span>Logout</span></a>
@@ -222,7 +304,7 @@
 
     
            
-    
+     
           
           </div><!-- sidebar-body -->
           <div class="sidebar-footer">

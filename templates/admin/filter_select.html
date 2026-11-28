@@ -114,6 +114,12 @@
 
     <option {% if request.path == '/api/reports/bankbook/' %} selected {% endif %}  value="/api/reports/bankbook/">Bank Book Report</option>
 
+    <option {% if request.path == '/api/reports/purchase-request/' %} selected {% endif %}  value="/api/reports/purchase-request/">Purchase Request Report</option>
+    <option {% if request.path == '/api/reports/purchase-order/' %} selected {% endif %}  value="/api/reports/purchase-order/">Purchase Order Report</option>
+    <option {% if request.path == '/api/reports/purchase-challan/' %} selected {% endif %}  value="/api/reports/purchase-challan/">Purchase Challan Report</option>
+    <option {% if request.path == '/api/reports/sale-order/' %} selected {% endif %}  value="/api/reports/sale-order/">Sale Order Report</option>
+    <option {% if request.path == '/api/reports/sale-challan/' %} selected {% endif %}  value="/api/reports/sale-challan/">Sale Challan Report</option>
+
 
 </select>
 

@@ -1,0 +1,186 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block content %}
+<div class="module aligned">
+  <h1>Leisure Report — PR / PO / Purchase Challan / SO / Sale Challan</h1>
+
+  <!-- FILTER -->
+  <fieldset class="module aligned">
+    <div class="form-row">
+      <label for="doc_type">Document Type:</label>
+      <select id="doc_type">
+        <option value="">-- Select --</option>
+        {% for key, label in doc_types.items %}
+          <option value="{{ key }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row">
+      <label for="account_id">Account:</label>
+      <select id="account_id">
+        <option value="">-- All --</option>
+        {% for acc in all_accounts %}
+          <option value="{{ acc.id }}">{{ acc.Account_Name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row">
+      <label>From Date:</label>
+      <input type="date" id="from_date">
+    </div>
+    <div class="form-row">
+      <label>To Date:</label>
+      <input type="date" id="to_date">
+    </div>
+
+    <div class="form-row">
+      <label for="branch_id">Branch:</label>
+      <select id="branch_id">
+        <option value="All">All</option>
+        {% for b in all_branch %}
+          <option value="{{ b.id }}">{{ b.Branche_Name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row">
+      <button type="button" class="button" id="btn_load_docs">Load Documents</button>
+    </div>
+  </fieldset>
+
+  <hr/>
+
+  <!-- DOCUMENT LIST -->
+  <h2>Select Document</h2>
+  <div class="form-row">
+    <label for="doc_select">Document:</label>
+    <select id="doc_select" style="min-width:420px;">
+      <option value="">-- Pehle Load Documents dabayein --</option>
+    </select>
+    <button type="button" class="button" id="btn_show_detail">Show Detail</button>
+  </div>
+
+  <hr/>
+
+  <!-- LEISURE DETAIL -->
+  <div id="detail_area" style="display:none;">
+    <h2>Leisure Report</h2>
+    <div id="header_table"></div>
+    <br/>
+    <div id="items_table"></div>
+
+    <div style="margin-top:15px;">
+      <button type="button" class="button" id="btn_excel">Export Excel</button>
+      <button type="button" class="button" id="btn_pdf">Export PDF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const URLS = {
+    docs: "{% url 'admin:document_leisure_report_docs' %}",
+    detail: "/admin/document-leisure-report/detail/",  // niche URL register karna
+    excel: "{% url 'admin:document_leisure_report_excel' %}",
+    pdf: "{% url 'admin:document_leisure_report_pdf' %}",
+  };
+
+  const docSelect = document.getElementById("doc_select");
+  const btnLoad = document.getElementById("btn_load_docs");
+  const btnShow = document.getElementById("btn_show_detail");
+  const detailArea = document.getElementById("detail_area");
+  const headerTable = document.getElementById("header_table");
+  const itemsTable = document.getElementById("items_table");
+  const btnExcel = document.getElementById("btn_excel");
+  const btnPdf = document.getElementById("btn_pdf");
+
+  let currentDocType = null;
+  let currentDocId = null;
+
+  btnLoad.addEventListener("click", function () {
+    const docType = document.getElementById("doc_type").value;
+    if (!docType) {
+      alert("Pehle Document Type select karein.");
+      return;
+    }
+    const params = new URLSearchParams({
+      doc_type: docType,
+      account_id: document.getElementById("account_id").value,
+      from_date: document.getElementById("from_date").value,
+      to_date: document.getElementById("to_date").value,
+      branch_id: document.getElementById("branch_id").value,
+    });
+    fetch(URLS.docs + "?" + params.toString())
+      .then(r => r.json())
+      .then(data => {
+        docSelect.innerHTML = '<option value="">-- Select --</option>';
+        (data.results || []).forEach(d => {
+          const opt = document.createElement("option");
+          opt.value = d.id;
+          opt.textContent = `${d.code} | ${d.party} | ${d.date}`;
+          docSelect.appendChild(opt);
+        });
+      })
+      .catch(e => alert("Error: " + e));
+  });
+
+  btnShow.addEventListener("click", function () {
+    const docType = document.getElementById("doc_type").value;
+    const docId = docSelect.value;
+    if (!docType || !docId) {
+      alert("Document select karein.");
+      return;
+    }
+    currentDocType = docType;
+    currentDocId = docId;
+
+    fetch(`/admin/document-leisure-report/detail/${docType}/${docId}/`)
+      .then(r => r.json())
+      .then(data => {
+        renderDetail(data);
+      })
+      .catch(e => alert("Error: " + e));
+  });
+
+  function renderDetail(data) {
+    detailArea.style.display = "block";
+
+    let h = '<table class="table" style="width:100%;border-collapse:collapse;">';
+    Object.entries(data.header).forEach(([k, v]) => {
+      h += `<tr><th style="text-align:left;padding:4px;background:#f2f2f2;width:220px;">${k}</th><td style="padding:4px;">${v}</td></tr>`;
+    });
+    h += "</table>";
+    headerTable.innerHTML = h;
+
+    if (data.items && data.items.length) {
+      const cols = Object.keys(data.items[0]);
+      let t = '<table class="table" style="width:100%;border-collapse:collapse;">';
+      t += "<thead><tr>";
+      cols.forEach(c => t += `<th style="padding:6px;background:#4f81bd;color:#fff;border:1px solid #ccc;">${c}</th>`);
+      t += "</tr></thead><tbody>";
+      data.items.forEach(row => {
+        t += "<tr>";
+        cols.forEach(c => t += `<td style="padding:4px;border:1px solid #ccc;">${row[c] ?? ""}</td>`);
+        t += "</tr>";
+      });
+      t += "</tbody></table>";
+      itemsTable.innerHTML = t;
+    } else {
+      itemsTable.innerHTML = "<p>No items found.</p>";
+    }
+  }
+
+  btnExcel.addEventListener("click", function () {
+    if (!currentDocType || !currentDocId) return;
+    window.location = `${URLS.excel}?doc_type=${currentDocType}&doc_id=${currentDocId}`;
+  });
+  btnPdf.addEventListener("click", function () {
+    if (!currentDocType || !currentDocId) return;
+    window.location = `${URLS.pdf}?doc_type=${currentDocType}&doc_id=${currentDocId}`;
+  });
+})();
+</script>
+{% endblock %}

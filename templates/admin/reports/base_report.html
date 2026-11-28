@@ -1,0 +1,168 @@
+{% extends "admin/base_site.html" %}
+{% load static humanize %}
+{% block content_title %}<h1>{{ report_title }}</h1>{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'app/css/report.css' %}">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+.dashboard_header_logo{
+  display: block;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="report-wrapper">
+
+  <!-- ═══ FILTER BAR ═══ -->
+  <form method="get" class="report-filter-bar">
+    <div class="filter-row">
+      <div class="filter-group">
+        <label>Date From</label>
+        <input type="date" name="date_from" value="{{ date_from }}">
+      </div>
+      <div class="filter-group">
+        <label>Date To</label>
+        <input type="date" name="date_to" value="{{ date_to }}">
+      </div>
+
+      {% if parties %}
+      <div class="filter-group">
+        <label>Party</label>
+        <select name="party">
+          <option value="">All</option>
+          {% for p in parties %}
+            <option value="{{ p.id }}" {% if selected_party == p.id|stringformat:"s" %}selected{% endif %}>
+              {{ p.Account_Name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      {% if selected_type is not None %}
+        <div class="filter-group">
+          <label>Type</label>
+          <select name="challan_type">
+            <option value="">All</option>
+            <option value="Inventory Based" {% if selected_type == 'Inventory Based' %}selected{% endif %}>Inventory</option>
+            <option value="Manufacture Based" {% if selected_type == 'Manufacture Based' %}selected{% endif %}>Manufacture</option>
+          </select>
+        </div>
+      {% endif %}
+
+      {% if selected_type1 is not None %}
+        <div class="filter-group">
+          <label>Type 
+          {% comment %} (Inventory/Manufacturing) {% endcomment %}
+          </label>
+          <select name="type1">
+            <option value="">All</option>
+            <option value="Inventory Based"     {% if selected_type1 == 'Inventory Based' %}selected{% endif %}>Inventory Based</option>
+            <option value="Manufacturing Based" {% if selected_type1 == 'Manufacturing Based' %}selected{% endif %}>Manufacturing Based</option>
+          </select>
+        </div>
+      {% endif %}
+
+      {% comment %} {% if selected_type2 is not None %}
+        <div class="filter-group">
+          <label>Type</label>
+          <select name="type2">
+            <option value="">All</option>
+            <option value="Local"  {% if selected_type2 == 'Local' %}selected{% endif %}>Local</option>
+            <option value="Export" {% if selected_type2 == 'Export' %}selected{% endif %}>Export</option>
+          </select>
+        </div>
+      {% endif %} {% endcomment %}
+
+      <div class="filter-group">
+        <label>Code</label>
+        <input style='height: 38px !important;' type="text" name="code" value="{{ selected_code }}" placeholder="Search code...">
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn-filter">
+          <i class="fa fa-filter"></i> Apply
+        </button>
+        <a href="{{ request.path }}" class="btn-reset">
+          <i class="fa fa-times"></i> Reset
+        </a>
+      </div>
+    </div>
+  </form>
+
+  <!-- ═══ SUMMARY CARDS ═══ -->
+<div class="summary-cards">
+  <div class="summary-card card-blue">
+    <div class="card-label">Total Records</div>
+    <div class="card-value">{{ summary.total_records|intcomma }}</div>
+  </div>
+
+  {% if summary.total_amount is not None %}
+  <div class="summary-card card-green">
+    <div class="card-label">Total Amount</div>
+    <div class="card-value">{{ currency }} {{ summary.total_amount|floatformat:2|intcomma }}</div>
+  </div>
+  {% endif %}
+
+  {% if summary.total_qty is not None %}
+  <div class="summary-card card-green">
+    <div class="card-label">Total Qty</div>
+    <div class="card-value">{{ summary.total_qty|floatformat:3|intcomma }}</div>
+  </div>
+  {% endif %}
+</div>
+
+  <!-- ═══ EXPORT BUTTONS ═══ -->
+  <div class="export-bar">
+    {% with q=request.GET.urlencode %}
+      <a href="?{{ q }}{% if q %}&{% endif %}export=excel" class="btn-excel">
+        <i class="fa fa-file-excel"></i> Excel
+      </a>
+      <a href="?{{ q }}{% if q %}&{% endif %}export=pdf" class="btn-pdf">
+        <i class="fa fa-file-pdf"></i> PDF
+      </a>
+    {% endwith %}
+  </div>
+
+  <!-- ═══ DATA TABLE ═══ -->
+  <div class="report-table-wrapper">
+    <table class="report-table">
+      <thead>
+        <tr>
+          {% block table_header %}
+          <th>#</th>
+          <th>Code</th>
+          <th>Date</th>
+          <th>Party</th>
+          <th>Amount</th>
+          <th>Status</th>
+          {% endblock %}
+        </tr>
+      </thead>
+      <tbody>
+        {% block table_rows %}
+        {% for o in qs %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td><strong>{{ o.code_field }}</strong></td>
+          <td>{{ o.Date|date:"d-M-Y" }}</td>
+          <td>{{ o.vendor.Account_Name }}</td>
+          <td class="text-right">{{ currency }} {{ o.Total_Amount|floatformat:2|intcomma }}</td>
+          <td>{{ o.Status }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="empty-row">No records found for selected filters.</td></tr>
+        {% endfor %}
+        {% endblock %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{{ block.super }}
+{% endblock %}
